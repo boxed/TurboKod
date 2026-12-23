@@ -347,9 +347,9 @@ def test_lsp_classify_message() raises:
         "{\"jsonrpc\":\"2.0\",\"method\":\"window/logMessage\","
         + "\"params\":{\"type\":3,\"message\":\"hi\"}}"
     ))
-    var cn = classify_message(note^)
-    assert_equal(cn.kind, LSP_NOTIFICATION)
-    assert_equal(cn.method.value(), String("window/logMessage"))
+    var notification = classify_message(note^)
+    assert_equal(notification.kind, LSP_NOTIFICATION)
+    assert_equal(notification.method.value(), String("window/logMessage"))
     # esbonio sends ``workspace/configuration`` requests with a UUID
     # string id. Must classify as REQUEST (not NOTIFICATION) so the
     # server-request handler fires, and ``id`` must preserve the
@@ -360,12 +360,12 @@ def test_lsp_classify_message() raises:
         + "\"method\":\"workspace/configuration\","
         + "\"params\":{\"items\":[]}}"
     ))
-    var cr = classify_message(str_req^)
-    assert_equal(cr.kind, LSP_REQUEST)
-    assert_true(Bool(cr.id))
-    assert_true(cr.id.value().is_string())
-    assert_equal(cr.id.value().as_str(), String("abc-123"))
-    assert_equal(cr.method.value(), String("workspace/configuration"))
+    var classified_request = classify_message(str_req^)
+    assert_equal(classified_request.kind, LSP_REQUEST)
+    assert_true(Bool(classified_request.id))
+    assert_true(classified_request.id.value().is_string())
+    assert_equal(classified_request.id.value().as_str(), String("abc-123"))
+    assert_equal(classified_request.method.value(), String("workspace/configuration"))
 
 
 def test_lsp_parse_diagnostics_array_minimum_fields() raises:
@@ -508,10 +508,10 @@ def test_lsp_parse_code_action_result_null_or_non_array_is_empty() raises:
     """``textDocument/codeAction`` may legally respond ``null`` (no
     actions available) — the parser must hand back an empty list rather
     than raise. Same for unexpected shapes (object instead of array)."""
-    var nv = parse_json(String("null"))
-    assert_equal(len(_parse_code_action_result(nv)), 0)
-    var ov = parse_json(String("{\"unexpected\":true}"))
-    assert_equal(len(_parse_code_action_result(ov)), 0)
+    var null_value = parse_json(String("null"))
+    assert_equal(len(_parse_code_action_result(null_value)), 0)
+    var unexpected_shape = parse_json(String("{\"unexpected\":true}"))
+    assert_equal(len(_parse_code_action_result(unexpected_shape)), 0)
 
 
 def test_lsp_parse_rename_workspace_edit_multi_file() raises:
@@ -615,21 +615,21 @@ def test_lsp_parse_document_colors() raises:
         + "\"end\":{\"line\":4,\"character\":9}},"
         + "\"color\":{\"red\":0.0,\"green\":0.5,\"blue\":1.0,\"alpha\":1.0}}]"
     ))
-    var sw = _parse_document_colors(value)
-    assert_equal(len(sw), 2)
-    assert_equal(sw[0].row, 3)
-    assert_equal(sw[0].col_start, 10)
-    assert_equal(sw[0].col_end, 17)
+    var colors = _parse_document_colors(value)
+    assert_equal(len(colors), 2)
+    assert_equal(colors[0].row, 3)
+    assert_equal(colors[0].col_start, 10)
+    assert_equal(colors[0].col_end, 17)
     # Pure red → bg_rgb 0xFF0000.
-    assert_equal(sw[0].attr.bg_rgb, UInt32(0xFF0000))
+    assert_equal(colors[0].attr.bg_rgb, UInt32(0xFF0000))
     # 0.0 / 0.5 / 1.0 → ~0x0080FF.
-    var rgb2 = sw[1].attr.bg_rgb
+    var rgb2 = colors[1].attr.bg_rgb
     assert_equal(Int((rgb2 >> 16) & 0xFF), 0)
     assert_true(Int((rgb2 >> 8) & 0xFF) >= 127)
     assert_equal(Int(rgb2 & 0xFF), 255)
     assert_equal(len(_parse_document_colors(parse_json(String("null")))), 0)
     var editor = Editor(String("x\ny\n\n  #ff0000\n  blue42"))
-    editor.set_color_swatches(sw^)
+    editor.set_color_swatches(colors^)
     assert_equal(len(editor.color_highlights), 2)
 
 
@@ -659,12 +659,12 @@ def test_lsp_parse_hierarchy_result() raises:
     assert_equal(s[0].path, String("/b.py"))
     assert_equal(s[0].line, 2)
     # outgoingCalls shape (each entry wraps a ``to`` item).
-    var outg = parse_json(String(
+    var outgoing = parse_json(String(
         "[{\"to\":{\"name\":\"callee\",\"uri\":\"file:///c.py\","
         + "\"selectionRange\":{\"start\":{\"line\":3,\"character\":2},"
         + "\"end\":{\"line\":3,\"character\":8}}},\"fromRanges\":[]}]"
     ))
-    var o = _parse_hierarchy_result(outg)
+    var o = _parse_hierarchy_result(outgoing)
     assert_equal(len(o), 1)
     assert_equal(o[0].path, String("/c.py"))
     assert_equal(o[0].line, 3)
@@ -780,16 +780,16 @@ def test_lsp_parse_document_highlights() raises:
         + "\"end\":{\"line\":3,\"character\":3}},\"kind\":2}"
         + "]"
     ))
-    var occ = _parse_document_highlights(value)
-    assert_equal(len(occ), 2)
-    assert_equal(occ[0].start_line, 0)
-    assert_equal(occ[0].start_char, 4)
-    assert_equal(occ[0].end_char, 7)
-    assert_equal(occ[1].start_line, 3)
+    var occurrences = _parse_document_highlights(value)
+    assert_equal(len(occurrences), 2)
+    assert_equal(occurrences[0].start_line, 0)
+    assert_equal(occurrences[0].start_char, 4)
+    assert_equal(occurrences[0].end_char, 7)
+    assert_equal(occurrences[1].start_line, 3)
     assert_equal(len(_parse_document_highlights(parse_json(String("null")))), 0)
     # Editor accepts the ranges without disturbing buffer content.
     var editor = Editor(String("foo\nbar\nbaz\nfoo"))
-    editor.set_document_highlights(occ^)
+    editor.set_document_highlights(occurrences^)
     assert_equal(len(editor.occurrence_ranges), 2)
     editor.clear_document_highlights()
     assert_equal(len(editor.occurrence_ranges), 0)
@@ -925,15 +925,15 @@ def test_watched_changes_batch_into_one_notification() raises:
     # registered watcher nothing goes out; with one, exactly one batched
     # notification. Messages reach the mock's log in order, so once the
     # batch is there any earlier (wrong) send would be too.
-    var py = which(String("python3"))
-    assert_true(len(py.as_bytes()) > 0)
+    var python = which(String("python3"))
+    assert_true(len(python.as_bytes()) > 0)
     var dir = _temp_path(String("_watched_batch"))
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
     var log = dir + String("/sent.jsonl")
     var argv = List[String]()
-    argv.append(py)
+    argv.append(python)
     argv.append(getcwd_path() + String("/tests/fixtures/mock_lsp.py"))
     argv.append(
         getcwd_path() + String("/tests/fixtures/lsp/utf8_negotiated.json"),
@@ -1256,11 +1256,11 @@ def test_lsp_parse_folding_ranges() raises:
         + "{\"startLine\":10,\"endLine\":10},"
         + "{\"startLine\":12,\"endLine\":15}]"
     ))
-    var fr = _parse_folding_ranges(value)
-    assert_equal(len(fr), 2)
-    assert_equal(fr[0].start_line, 2)
-    assert_equal(fr[0].end_line, 8)
-    assert_equal(fr[1].start_line, 12)
+    var folding_ranges = _parse_folding_ranges(value)
+    assert_equal(len(folding_ranges), 2)
+    assert_equal(folding_ranges[0].start_line, 2)
+    assert_equal(folding_ranges[0].end_line, 8)
+    assert_equal(folding_ranges[1].start_line, 12)
     assert_equal(len(_parse_folding_ranges(parse_json(String("null")))), 0)
 
 
@@ -1273,10 +1273,10 @@ def test_lsp_parse_inline_values() raises:
         + "{\"range\":{\"start\":{\"line\":5,\"character\":0},"
         + "\"end\":{\"line\":5,\"character\":3}},\"variableName\":\"y\"}]"
     ))
-    var iv = _parse_inline_values(value)
-    assert_equal(len(iv), 1)
-    assert_equal(iv[0].start_line, 4)
-    assert_equal(iv[0].new_text, String("x = 41"))
+    var inline_values = _parse_inline_values(value)
+    assert_equal(len(inline_values), 1)
+    assert_equal(inline_values[0].start_line, 4)
+    assert_equal(inline_values[0].new_text, String("x = 41"))
     assert_equal(len(_parse_inline_values(parse_json(String("null")))), 0)
 
 
@@ -1307,10 +1307,10 @@ def test_lsp_parse_inline_completion() raises:
     """The first inline-completion item's insertText is extracted from
     both the list form ({items:[...]}) and a bare item array, string or
     {value} insertText."""
-    var lst = parse_json(String(
+    var list_json = parse_json(String(
         "{\"items\":[{\"insertText\":\"foo()\"},{\"insertText\":\"bar\"}]}"
     ))
-    assert_equal(_parse_inline_completion(lst), String("foo()"))
+    assert_equal(_parse_inline_completion(list_json), String("foo()"))
     var arr = parse_json(String("[{\"insertText\":{\"value\":\"baz\"}}]"))
     assert_equal(_parse_inline_completion(arr), String("baz"))
     assert_equal(
@@ -1353,11 +1353,11 @@ def test_lsp_parse_prepare_rename_placeholder() raises:
     be a bare ``Range`` (no placeholder), or ``{defaultBehavior:true}``.
     Only the explicit placeholder is extracted; the others return empty so
     the host seeds the prompt from the word under the cursor."""
-    var with_ph = parse_json(String(
+    var with_placeholder = parse_json(String(
         "{\"range\":{\"start\":{\"line\":1,\"character\":2},"
         + "\"end\":{\"line\":1,\"character\":5}},\"placeholder\":\"myvar\"}"
     ))
-    assert_equal(_parse_prepare_rename_placeholder(with_ph), String("myvar"))
+    assert_equal(_parse_prepare_rename_placeholder(with_placeholder), String("myvar"))
     var bare_range = parse_json(String(
         "{\"start\":{\"line\":1,\"character\":2},"
         + "\"end\":{\"line\":1,\"character\":5}}"
@@ -1691,12 +1691,12 @@ def test_lsp_parse_completion_result_extracts_additional_text_edits() raises:
     assert_equal(len(items), 1)
     assert_equal(items[0].insert_text, String("foo"))
     assert_equal(len(items[0].additional_text_edits), 1)
-    var aux = items[0].additional_text_edits[0]
-    assert_equal(aux.start_line, 0)
-    assert_equal(aux.start_char, 0)
-    assert_equal(aux.end_line, 0)
-    assert_equal(aux.end_char, 0)
-    assert_equal(aux.new_text, String("import foo\n"))
+    var extra_edits = items[0].additional_text_edits[0]
+    assert_equal(extra_edits.start_line, 0)
+    assert_equal(extra_edits.start_char, 0)
+    assert_equal(extra_edits.end_line, 0)
+    assert_equal(extra_edits.end_char, 0)
+    assert_equal(extra_edits.new_text, String("import foo\n"))
 
 
 def test_lsp_parse_completion_result_captures_data_for_resolve() raises:
@@ -1734,11 +1734,11 @@ def test_lsp_parse_additional_text_edits_from_resolved_item() raises:
         + "\"end\":{\"line\":0,\"character\":0}}}"
         + "]}"
     ))
-    var aux = _parse_additional_text_edits(resolved)
-    assert_equal(len(aux), 1)
-    assert_equal(aux[0].new_text, String("from bar import foo\n"))
-    assert_equal(aux[0].start_line, 0)
-    assert_equal(aux[0].end_char, 0)
+    var extra_edits = _parse_additional_text_edits(resolved)
+    assert_equal(len(extra_edits), 1)
+    assert_equal(extra_edits[0].new_text, String("from bar import foo\n"))
+    assert_equal(extra_edits[0].start_line, 0)
+    assert_equal(extra_edits[0].end_char, 0)
 
 
 def test_lsp_parse_completion_result_extracts_text_edit_range() raises:
@@ -2160,24 +2160,24 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
             continue
         if not Bool(msg.params):
             continue
-        var pv = msg.params.value().copy()
-        var uri_v = pv.object_get(String("uri"))
+        var published = msg.params.value().copy()
+        var uri_v = published.object_get(String("uri"))
         if not uri_v or uri_v.value().as_str() != doc_uri:
             continue
-        var diagnostics_v = pv.object_get(String("diagnostics"))
+        var diagnostics_v = published.object_get(String("diagnostics"))
         if not diagnostics_v or not diagnostics_v.value().is_array():
             continue
         if diagnostics_v.value().array_len() == 0:
             continue
-        diagnostic_params = Optional[JsonValue](pv^)
+        diagnostic_params = Optional[JsonValue](published^)
         break
     if not diagnostic_params:
         var err = client.process.drain_stderr()
         client.terminate()
         raise Error(String("ty: no diagnostics published; stderr=") + err)
 
-    var pv = diagnostic_params.value().copy()
-    var diagnostics = pv.object_get(String("diagnostics")).value().copy()
+    var published = diagnostic_params.value().copy()
+    var diagnostics = published.object_get(String("diagnostics")).value().copy()
     var first_diagnostic = diagnostics.array_at(0)
     var range_v = first_diagnostic.object_get(String("range")).value().copy()
 
@@ -2190,9 +2190,9 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
     # ty 0.0.34 returns ``result: null`` instead of the import quickfix.
     var min_diagnostic = json_object()
     min_diagnostic.put(String("range"), range_v.copy())
-    var sev_v = first_diagnostic.object_get(String("severity"))
-    if sev_v and sev_v.value().is_int():
-        min_diagnostic.put(String("severity"), json_int(sev_v.value().as_int()))
+    var severity_value = first_diagnostic.object_get(String("severity"))
+    if severity_value and severity_value.value().is_int():
+        min_diagnostic.put(String("severity"), json_int(severity_value.value().as_int()))
     var msg_v = first_diagnostic.object_get(String("message"))
     if msg_v and msg_v.value().is_string():
         min_diagnostic.put(String("message"), json_str(msg_v.value().as_str()))
@@ -2259,8 +2259,8 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
             var new_text_v = te.object_get(String("newText"))
             if not new_text_v:
                 continue
-            var nt = new_text_v.value().as_str()
-            if String("from typing import Any") in nt:
+            var new_text = new_text_v.value().as_str()
+            if String("from typing import Any") in new_text:
                 found_typing_any = True
                 break
         if found_typing_any:
@@ -2393,17 +2393,17 @@ def test_position_remapper_leaves_an_unreadable_files_columns_alone() raises:
     """A location in a file that can't be read keeps its columns: there is
     no text to convert against. It used to be read as empty text, which
     clamped every column to 0."""
-    var rm = _PositionRemapper(POS_UTF16)
+    var remapper = _PositionRemapper(POS_UTF16)
     var value = parse_json(String(
         "{\"uri\":\"file:///no/such/dir/x.py\",\"range\":"
         + "{\"start\":{\"line\":3,\"character\":5},"
         + "\"end\":{\"line\":3,\"character\":9}}}"
     ))
-    rm.begin_walk()
-    rm.walk(value, String(""), True, List[_OpenDoc]())
-    var rng = value.object_get(String("range")).value().copy()
-    var start = rng.object_get(String("start")).value().copy()
-    var end = rng.object_get(String("end")).value().copy()
+    remapper.begin_walk()
+    remapper.walk(value, String(""), True, List[_OpenDoc]())
+    var range_json = value.object_get(String("range")).value().copy()
+    var start = range_json.object_get(String("start")).value().copy()
+    var end = range_json.object_get(String("end")).value().copy()
     assert_equal(start.object_get(String("character")).value().as_int(), 5)
     assert_equal(end.object_get(String("character")).value().as_int(), 9)
 
@@ -2413,9 +2413,9 @@ def test_a_spawned_child_does_not_inherit_the_parents_pipes() raises:
     child holding a sibling's stdin write end would keep that sibling from
     ever seeing EOF. ``[ -e /dev/fd/N ]`` stats without opening, so the
     shell can't reuse the number for a descriptor of its own."""
-    var fds = pipe_pair()
-    var r = Int(fds[0])
-    var w = Int(fds[1])
+    var pipe = pipe_pair()
+    var r = Int(pipe[0])
+    var w = Int(pipe[1])
     var argv = List[String]()
     argv.append(String("sh"))
     argv.append(String("-c"))
@@ -2424,8 +2424,8 @@ def test_a_spawned_child_does_not_inherit_the_parents_pipes() raises:
         + String("; do [ -e /dev/fd/$f ] && echo leaked $f; done; echo done")
     )
     var res = capture_command(argv)
-    _ = close_fd(fds[0])
-    _ = close_fd(fds[1])
+    _ = close_fd(pipe[0])
+    _ = close_fd(pipe[1])
     assert_equal(res.stdout, String("done\n"))
 
 

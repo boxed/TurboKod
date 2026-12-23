@@ -202,11 +202,11 @@ def test_emoji_double_width() raises:
     # The byte→cell map and cell count agree with put_text: bytes are
     # a(1) + emoji(4) + b(1); 'b' lands at cell 3.
     var s = String("a🚀b")
-    var cm = utf8_byte_cell_map(s)
-    assert_equal(len(cm), 6)
-    assert_equal(cm[0], 0)
-    assert_equal(cm[1], 1)
-    assert_equal(cm[5], 3)
+    var cell_map = utf8_byte_cell_map(s)
+    assert_equal(len(cell_map), 6)
+    assert_equal(cell_map[0], 0)
+    assert_equal(cell_map[1], 1)
+    assert_equal(cell_map[5], 3)
     assert_equal(text_cells(s), 4)
 
     # A wide glyph that can't fit before ``max_x`` is dropped rather than
@@ -488,27 +488,27 @@ def test_normalize_ctrl_letter_preserves_cmd_bracket() raises:
     # CSI 27 ; 9 ; 91 ~  — modifyOtherKeys=2 form for Cmd+[. Lands
     # as (0x5B, MOD_META): Cmd preserved, and not collapsed to ESC.
     var seq = String("\x1b[27;9;91~")
-    var ev_consumed = parse_input(seq)
-    assert_equal(ev_consumed[0].kind, EVENT_KEY)
-    assert_equal(ev_consumed[0].key, UInt32(ord("[")))
-    assert_equal(ev_consumed[0].mods, MOD_META)
+    var consumed_event = parse_input(seq)
+    assert_equal(consumed_event[0].kind, EVENT_KEY)
+    assert_equal(consumed_event[0].key, UInt32(ord("[")))
+    assert_equal(consumed_event[0].mods, MOD_META)
     # Cmd+2 stays MOD_META.
     var seq_two = String("\x1b[27;9;50~")
-    var ev_two = parse_input(seq_two)
-    assert_equal(ev_two[0].key, UInt32(ord("2")))
-    assert_equal(ev_two[0].mods, MOD_META)
+    var two_event = parse_input(seq_two)
+    assert_equal(two_event[0].key, UInt32(ord("2")))
+    assert_equal(two_event[0].mods, MOD_META)
     # Ctrl+2 (mod = 1 + 4 = 5) lands separately as MOD_CTRL.
     var seq_ctrl_two = String("\x1b[27;5;50~")
-    var ev_ctrl_two = parse_input(seq_ctrl_two)
-    assert_equal(ev_ctrl_two[0].key, UInt32(ord("2")))
-    assert_equal(ev_ctrl_two[0].mods, MOD_CTRL)
+    var ctrl_two_event = parse_input(seq_ctrl_two)
+    assert_equal(ctrl_two_event[0].key, UInt32(ord("2")))
+    assert_equal(ctrl_two_event[0].mods, MOD_CTRL)
     # Ctrl+S delivered as the modifyOtherKeys form lands canonical:
     # (ord('s'), MOD_CTRL) — Cmd+S's shape (test_core) but with CTRL
     # instead of META so the two are addressable separately.
     var seq_ctrl_s = String("\x1b[27;5;115~")
-    var ev_ctrl_s = parse_input(seq_ctrl_s)
-    assert_equal(ev_ctrl_s[0].key, UInt32(ord("s")))
-    assert_equal(ev_ctrl_s[0].mods, MOD_CTRL)
+    var ctrl_s_event = parse_input(seq_ctrl_s)
+    assert_equal(ctrl_s_event[0].key, UInt32(ord("s")))
+    assert_equal(ctrl_s_event[0].mods, MOD_CTRL)
 
 
 def test_format_hotkey_renders_combinations() raises:
@@ -904,18 +904,18 @@ def test_restore_caps_to_most_recently_focused() raises:
     wa.window.restore_rect = Rect(2, 1, 30, 12)
     wa.window.last_focus_ms = 100
     session.windows.append(wa^)
-    var wb = SessionWindow()
-    wb.path = String("b.txt")
-    wb.window.rect = Rect(32, 1, 60, 12)
-    wb.window.restore_rect = Rect(32, 1, 60, 12)
-    wb.window.last_focus_ms = 300
-    session.windows.append(wb^)
-    var wc = SessionWindow()
-    wc.path = String("c.txt")
-    wc.window.rect = Rect(2, 14, 30, 25)
-    wc.window.restore_rect = Rect(2, 14, 30, 25)
-    wc.window.last_focus_ms = 200
-    session.windows.append(wc^)
+    var second_window = SessionWindow()
+    second_window.path = String("b.txt")
+    second_window.window.rect = Rect(32, 1, 60, 12)
+    second_window.window.restore_rect = Rect(32, 1, 60, 12)
+    second_window.window.last_focus_ms = 300
+    session.windows.append(second_window^)
+    var third_window = SessionWindow()
+    third_window.path = String("c.txt")
+    third_window.window.rect = Rect(2, 14, 30, 25)
+    third_window.window.restore_rect = Rect(2, 14, 30, 25)
+    third_window.window.last_focus_ms = 200
+    session.windows.append(third_window^)
     session.z_order.append(0); session.z_order.append(2); session.z_order.append(1)
     session.focused = 0
     assert_true(save_session(root, session))
@@ -949,12 +949,12 @@ def test_discard_line_round_trip_against_real_git() raises:
         String("init"), String("-q"), String("-b"), String("main"),
     )
     assert_equal(_run_git(dir, init_args^), 0)
-    var cfg1 = string_list(
+    var email_args = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
-    _ = _run_git(dir, cfg1^)
-    var cfg2 = string_list(String("config"), String("user.name"), String("Test"))
-    _ = _run_git(dir, cfg2^)
+    _ = _run_git(dir, email_args^)
+    var name_args = string_list(String("config"), String("user.name"), String("Test"))
+    _ = _run_git(dir, name_args^)
     var f = join_path(dir, String("a.txt"))
     assert_true(write_file(f, String("alpha\nbeta\ngamma\n")))
     var add_initial = string_list(String("add"), String("a.txt"))
@@ -1100,9 +1100,9 @@ def test_debug_logs_go_to_the_users_own_temp_folder() raises:
     # A fixed name in the shared /tmp: another user's link there made the
     # trace write over a file of ours
     var path = debug_log_path(String("turbokod-dap.log"))
-    var tmp = getenv_value(String("TMPDIR"))
-    if tmp.byte_length() > 0:
-        assert_true(path.startswith(tmp.rstrip("/") + "/"))
+    var temporary_dir = getenv_value(String("TMPDIR"))
+    if temporary_dir.byte_length() > 0:
+        assert_true(path.startswith(temporary_dir.rstrip("/") + "/"))
         assert_false("//" in path)
     assert_true(path.endswith(String("/turbokod-dap.log")))
 
@@ -1431,11 +1431,11 @@ def test_tab_bar_wheel_and_arrows_scroll_until_focus_moves() raises:
     assert_true(_tab_hit(bar, rect, 0))
     # Nothing scrolls when everything fits.
     var wide = Canvas(200, 1)
-    var wrect = Rect(0, 0, 200, 1)
-    var wbar = TabBar()
-    wbar.paint(wide, wrect, items, 9)
-    assert_equal(wbar.scroll, 0)
-    assert_false(wbar.scroll_by(5))
+    var wide_rect = Rect(0, 0, 200, 1)
+    var wide_bar = TabBar()
+    wide_bar.paint(wide, wide_rect, items, 9)
+    assert_equal(wide_bar.scroll, 0)
+    assert_false(wide_bar.scroll_by(5))
 
 
 def main() raises:

@@ -211,7 +211,7 @@ takes a request and never replies (`workspace_symbol_hangs.json`):
   `_FIND_SYMBOL_LSP_TIMEOUT_MS`, then settles on the verified text match
   and says which server didn't answer. The quick-fix menu
   (`_CA_RESOLVE_TIMEOUT_MS`) and the spelling library probes
-  (`_LIBPROBE_TIMEOUT_MS`) already worked this way.
+  (`_LIBRARY_PROBE_TIMEOUT_MS`) already worked this way.
 - **The status bar must not say "ready".** `LspManager` keeps the requests
   the server still owes an answer (`_awaited`: added in `_send_request`,
   settled by the response or by our own `$/cancelRequest`) and when it last

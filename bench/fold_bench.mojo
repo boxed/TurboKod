@@ -100,11 +100,11 @@ def fold_simd_into(bytes: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
 # ------------------------------------------------------------- searches
 
 
-def find_bytes(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
+def find_bytes(haystack: Span[UInt8, _], needle: Span[UInt8, _], start: Int) -> Int:
     """The nested-loop shape the plain find paths had before
     case_fold.mojo: inner ``break`` on the first mismatching byte."""
-    var length = len(nb)
-    var h = len(hb)
+    var length = len(needle)
+    var h = len(haystack)
     if length == 0:
         return start
     if length > h:
@@ -112,7 +112,7 @@ def find_bytes(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
     for offset in range(start, h - length + 1):
         var hit = True
         for byte_offset in range(length):
-            if hb[offset + byte_offset] != nb[byte_offset]:
+            if haystack[offset + byte_offset] != needle[byte_offset]:
                 hit = False
                 break
         if hit:
@@ -120,11 +120,11 @@ def find_bytes(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
     return -1
 
 
-def find_ci_branchy(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
+def find_ci_branchy(haystack: Span[UInt8, _], needle: Span[UInt8, _], start: Int) -> Int:
     """The shape case_fold.mojo replaced: fold both sides *inside*
     the innermost loop."""
-    var length = len(nb)
-    var h = len(hb)
+    var length = len(needle)
+    var h = len(haystack)
     if length == 0:
         return start
     if length > h:
@@ -132,8 +132,8 @@ def find_ci_branchy(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
     for offset in range(start, h - length + 1):
         var hit = True
         for byte_offset in range(length):
-            var a = Int(hb[offset + byte_offset])
-            var c = Int(nb[byte_offset])
+            var a = Int(haystack[offset + byte_offset])
+            var c = Int(needle[byte_offset])
             if 0x41 <= a and a <= 0x5A: a += 0x20
             if 0x41 <= c and c <= 0x5A: c += 0x20
             if a != c:
@@ -144,18 +144,18 @@ def find_ci_branchy(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
     return -1
 
 
-def find_simd(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
+def find_simd(haystack: Span[UInt8, _], needle: Span[UInt8, _], start: Int) -> Int:
     """First+last byte SIMD prefilter, then verify. Haystack and needle
     are both already folded, so this is a plain byte search."""
-    var length = len(nb)
-    var h = len(hb)
+    var length = len(needle)
+    var h = len(haystack)
     if length == 0:
         return start
     if length > h:
         return -1
-    var p = hb.unsafe_ptr()
-    var first = SIMD[DType.uint8, _W](nb[0])
-    var last = SIMD[DType.uint8, _W](nb[length - 1])
+    var p = haystack.unsafe_ptr()
+    var first = SIMD[DType.uint8, _W](needle[0])
+    var last = SIMD[DType.uint8, _W](needle[length - 1])
     var last_i = h - length
     var offset = start
     while offset + _W <= last_i + 1:
@@ -168,17 +168,17 @@ def find_simd(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
                     var at = offset + lane
                     var ok = True
                     for byte_offset in range(1, length - 1):
-                        if p[unsafe_offset=at + byte_offset] != nb[byte_offset]:
+                        if p[unsafe_offset=at + byte_offset] != needle[byte_offset]:
                             ok = False
                             break
                     if ok:
                         return at
         offset += _W
     while offset <= last_i:
-        if p[unsafe_offset=offset] == nb[0]:
+        if p[unsafe_offset=offset] == needle[0]:
             var ok = True
             for byte_offset in range(1, length):
-                if p[unsafe_offset=offset + byte_offset] != nb[byte_offset]:
+                if p[unsafe_offset=offset + byte_offset] != needle[byte_offset]:
                     ok = False
                     break
             if ok:
@@ -187,14 +187,14 @@ def find_simd(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
     return -1
 
 
-def count_newlines(bytes: Span[UInt8, _], upto: Int) -> Int:
+def count_newlines(bytes: Span[UInt8, _], end: Int) -> Int:
     """Line number of a byte offset: SIMD popcount of ``\\n``."""
     var p = bytes.unsafe_ptr()
     var acc = SIMD[DType.uint8, _W](0)
     var offset = 0
     var total = 0
     var chunks = 0
-    while offset + _W <= upto:
+    while offset + _W <= end:
         var v = p.unsafe_offset(offset).unsafe_load[width=_W]()
         acc += v.eq(SIMD[DType.uint8, _W](0x0A)).cast[DType.uint8]() & 1
         offset += _W
@@ -204,7 +204,7 @@ def count_newlines(bytes: Span[UInt8, _], upto: Int) -> Int:
             total += Int(acc.reduce_add())
             acc = SIMD[DType.uint8, _W](0)
     total += Int(acc.reduce_add())
-    while offset < upto:
+    while offset < end:
         if p[unsafe_offset=offset] == 0x0A:
             total += 1
         offset += 1
@@ -217,8 +217,8 @@ def count_newlines(bytes: Span[UInt8, _], upto: Int) -> Int:
 def _rate(bytes_done: Int, ms: Int) -> String:
     if ms <= 0:
         return String("  (unmeasurable)")
-    var mbs = (Float64(bytes_done) / 1048576.0) / (Float64(ms) / 1000.0)
-    var s = String(Int(mbs)) + String(" MiB/s")
+    var megabytes_per_second = (Float64(bytes_done) / 1048576.0) / (Float64(ms) / 1000.0)
+    var s = String(Int(megabytes_per_second)) + String(" MiB/s")
     while len(s.as_bytes()) < 14:
         var joined = String(" ") + s
         s = joined^
@@ -252,13 +252,13 @@ def main() raises:
     var blob = String("")
     for ref name in names:
         blob += read_file(String("src/turbokod/") + name)
-    var nbytes = len(blob.as_bytes())
+    var byte_count = len(blob.as_bytes())
     var lines = split_lines(blob)
-    print("corpus:", nbytes, "bytes,", len(lines), "lines")
+    print("corpus:", byte_count, "bytes,", len(lines), "lines")
 
     var blob_bytes = blob.as_bytes()
     var first_non_ascii = -1
-    for offset in range(nbytes):
+    for offset in range(byte_count):
         if blob_bytes[offset] >= 0x80:
             first_non_ascii = offset
             break
@@ -266,13 +266,13 @@ def main() raises:
     print("")
 
     var needle = String("SelectionHistory")
-    var needle_lc = String("selectionhistory")
-    var needle_lc_bytes = needle_lc.as_bytes()
+    var needle_lower = String("selectionhistory")
+    var needle_lower_bytes = needle_lower.as_bytes()
 
     # --- 1. raw fold throughput ---------------------------------------
-    print("--- 1. case-fold throughput (", nbytes, "bytes x 200 reps) ---")
+    print("--- 1. case-fold throughput (", byte_count, "bytes x 200 reps) ---")
     var reps = 200
-    var scratch = List[UInt8](capacity=nbytes)
+    var scratch = List[UInt8](capacity=byte_count)
     var sink = 0
 
     var t0 = monotonic_ms()
@@ -282,7 +282,7 @@ def main() raises:
     var t1 = monotonic_ms()
     sink += len(scratch)
     print("branchy, whole buffer:      ", _ms(t1 - t0),
-          _rate(nbytes * reps, t1 - t0))
+          _rate(byte_count * reps, t1 - t0))
 
     t0 = monotonic_ms()
     for _ in range(reps):
@@ -291,21 +291,21 @@ def main() raises:
     t1 = monotonic_ms()
     print("branchy + stop-early break: ", _ms(t1 - t0),
           _rate(first_non_ascii * reps, t1 - t0),
-          " (bailed at byte", first_non_ascii, "of", nbytes, ")")
+          " (bailed at byte", first_non_ascii, "of", byte_count, ")")
 
     t0 = monotonic_ms()
     for _ in range(reps):
         sink += Int(fold_branchless_into(blob.as_bytes(), scratch))
     t1 = monotonic_ms()
     print("scalar branchless:          ", _ms(t1 - t0),
-          _rate(nbytes * reps, t1 - t0))
+          _rate(byte_count * reps, t1 - t0))
 
     t0 = monotonic_ms()
     for _ in range(reps):
         sink += Int(fold_simd_into(blob.as_bytes(), scratch))
     t1 = monotonic_ms()
     print("explicit SIMD (32B lanes):  ", _ms(t1 - t0),
-          _rate(nbytes * reps, t1 - t0))
+          _rate(byte_count * reps, t1 - t0))
     print("")
 
     # --- 2. whole-file case-insensitive search ------------------------
@@ -313,30 +313,30 @@ def main() raises:
     reps = 10
 
     # 2a. the old path: split_lines + libonig (?i) per line
-    var rx = OnigRegex(String("(?i)") + needle)
+    var regex = OnigRegex(String("(?i)") + needle)
     t0 = monotonic_ms()
     var hits = 0
     for _ in range(reps):
         var ls = split_lines(blob)
         for ref line in ls:
-            var m = rx.search(line)
+            var m = regex.search(line)
             if m and m.value().start >= 0:
                 hits += 1
     t1 = monotonic_ms()
     print("today: split + libonig (?i):", _ms(t1 - t0),
-          _rate(nbytes * reps, t1 - t0), " hits:", hits // reps)
+          _rate(byte_count * reps, t1 - t0), " hits:", hits // reps)
 
     # 2b. same, but lines pre-split (isolate the regex cost)
     t0 = monotonic_ms()
     hits = 0
     for _ in range(reps):
         for ref line in lines:
-            var m = rx.search(line)
+            var m = regex.search(line)
             if m and m.value().start >= 0:
                 hits += 1
     t1 = monotonic_ms()
     print("  libonig (?i) alone:       ", _ms(t1 - t0),
-          _rate(nbytes * reps, t1 - t0), " hits:", hits // reps)
+          _rate(byte_count * reps, t1 - t0), " hits:", hits // reps)
 
     # 2c. per-line branchy ci scan, no allocation
     t0 = monotonic_ms()
@@ -347,7 +347,7 @@ def main() raises:
                 hits += 1
     t1 = monotonic_ms()
     print("  per-line branchy ci scan: ", _ms(t1 - t0),
-          _rate(nbytes * reps, t1 - t0), " hits:", hits // reps)
+          _rate(byte_count * reps, t1 - t0), " hits:", hits // reps)
 
     # 2d. fold the blob once (SIMD), then SIMD byte search over the blob,
     #     deriving line numbers from hit offsets.
@@ -357,15 +357,15 @@ def main() raises:
         sink += Int(fold_simd_into(blob.as_bytes(), scratch))
         var pos = 0
         while True:
-            var at = find_simd(scratch, needle_lc_bytes, pos)
+            var at = find_simd(scratch, needle_lower_bytes, pos)
             if at < 0:
                 break
             hits += 1
             sink += count_newlines(scratch, at)
-            pos = at + len(needle_lc_bytes)
+            pos = at + len(needle_lower_bytes)
     t1 = monotonic_ms()
     print("  fold once + SIMD search:  ", _ms(t1 - t0),
-          _rate(nbytes * reps, t1 - t0), " hits:", hits // reps)
+          _rate(byte_count * reps, t1 - t0), " hits:", hits // reps)
 
     # 2e. same but scalar byte search (no SIMD in the search)
     t0 = monotonic_ms()
@@ -374,14 +374,14 @@ def main() raises:
         sink += Int(fold_simd_into(blob.as_bytes(), scratch))
         var pos = 0
         while True:
-            var at = find_bytes(scratch, needle_lc_bytes, pos)
+            var at = find_bytes(scratch, needle_lower_bytes, pos)
             if at < 0:
                 break
             hits += 1
-            pos = at + len(needle_lc_bytes)
+            pos = at + len(needle_lower_bytes)
     t1 = monotonic_ms()
     print("  fold once + scalar search:", _ms(t1 - t0),
-          _rate(nbytes * reps, t1 - t0), " hits:", hits // reps)
+          _rate(byte_count * reps, t1 - t0), " hits:", hits // reps)
     print("")
 
     # --- 3. picker filtering ------------------------------------------
@@ -398,7 +398,7 @@ def main() raises:
         cand_bytes += len(candidate.as_bytes())
     print("candidates:", len(cands), " total bytes:", cand_bytes)
     var q = String("Selection")
-    var q_lc = String("selection")
+    var query_lower = String("selection")
     var keystrokes = 10
 
     t0 = monotonic_ms()
@@ -425,7 +425,7 @@ def main() raises:
     hits = 0
     for _ in range(keystrokes):
         for ref candidate in folded_cands:
-            if find_bytes(candidate.as_bytes(), q_lc.as_bytes(), 0) >= 0:
+            if find_bytes(candidate.as_bytes(), query_lower.as_bytes(), 0) >= 0:
                 hits += 1
     t1 = monotonic_ms()
     print("  prefolded + byte search:  ", _ms(t1 - t0),
@@ -438,7 +438,7 @@ def main() raises:
     hits = 0
     for _ in range(keystrokes):
         for ref candidate in folded_cands:
-            if find_simd(candidate.as_bytes(), q_lc.as_bytes(), 0) >= 0:
+            if find_simd(candidate.as_bytes(), query_lower.as_bytes(), 0) >= 0:
                 hits += 1
     t1 = monotonic_ms()
     print("  prefolded + SIMD per cand:", _ms(t1 - t0),
@@ -467,7 +467,7 @@ def main() raises:
     for _ in range(keystrokes):
         var pos = 0
         while True:
-            var at = find_simd(flat, q_lc.as_bytes(), pos)
+            var at = find_simd(flat, query_lower.as_bytes(), pos)
             if at < 0:
                 break
             hits += 1
@@ -490,12 +490,12 @@ def main() raises:
     # --- 4. the real quick_open_match on a project-sized path list ----
     print("")
     print("--- 4. quick_open filtering, 20k candidates (x10) ---")
-    var qq = String("des/sel")
+    var path_query = String("des/sel")
     t0 = monotonic_ms()
     hits = 0
     for _ in range(keystrokes):
         for ref candidate in cands:
-            if quick_open_match(candidate, qq):
+            if quick_open_match(candidate, path_query):
                 hits += 1
     t1 = monotonic_ms()
     print("per-candidate query split:  ", _ms(t1 - t0),
@@ -504,7 +504,7 @@ def main() raises:
 
     # Same work with the query split hoisted out of the per-candidate
     # loop (it currently re-splits + re-allocates for every candidate).
-    var parts = split_query_to_parts_pub(qq)
+    var parts = split_query_to_parts_pub(path_query)
     t0 = monotonic_ms()
     hits = 0
     for _ in range(keystrokes):
@@ -529,9 +529,9 @@ def main() raises:
     # ... and hoisted + prefolded candidates + SIMD prefilter.
     var folded_parts = List[String]()
     for pi in range(len(parts)):
-        var pbuf = List[UInt8](capacity=len(parts[pi].as_bytes()))
-        sink += Int(fold_simd_into(parts[pi].as_bytes(), pbuf))
-        folded_parts.append(String(StringSpan(unsafe_from_utf8=pbuf)))
+        var folded = List[UInt8](capacity=len(parts[pi].as_bytes()))
+        sink += Int(fold_simd_into(parts[pi].as_bytes(), folded))
+        folded_parts.append(String(StringSpan(unsafe_from_utf8=folded)))
     t0 = monotonic_ms()
     hits = 0
     for _ in range(keystrokes):
@@ -580,19 +580,19 @@ def main() raises:
                 hits += 1
     t1 = monotonic_ms()
     print("LineSearcher (new):         ", _ms(t1 - t0),
-          _rate(nbytes * reps, t1 - t0), " hits:", hits // reps)
+          _rate(byte_count * reps, t1 - t0), " hits:", hits // reps)
 
-    var rx2 = OnigRegex(String("(?i)") + needle)
+    var second_regex = OnigRegex(String("(?i)") + needle)
     t0 = monotonic_ms()
     hits = 0
     for _ in range(reps):
         for ref line in lines:
-            var m = rx2.search(line)
+            var m = second_regex.search(line)
             if m and m.value().start >= 0:
                 hits += 1
     t1 = monotonic_ms()
     print("raw libonig (?i) (old):     ", _ms(t1 - t0),
-          _rate(nbytes * reps, t1 - t0), " hits:", hits // reps)
+          _rate(byte_count * reps, t1 - t0), " hits:", hits // reps)
 
     # Case-sensitive literal: old path was a scalar nested-loop byte scan.
     var ls_cs = LineSearcher(needle, SearchOptions(True, False, False))
@@ -604,7 +604,7 @@ def main() raises:
                 hits += 1
     t1 = monotonic_ms()
     print("LineSearcher Cc-on (new):   ", _ms(t1 - t0),
-          _rate(nbytes * reps, t1 - t0), " hits:", hits // reps)
+          _rate(byte_count * reps, t1 - t0), " hits:", hits // reps)
 
     t0 = monotonic_ms()
     hits = 0
@@ -614,7 +614,7 @@ def main() raises:
                 hits += 1
     t1 = monotonic_ms()
     print("scalar byte scan (old):     ", _ms(t1 - t0),
-          _rate(nbytes * reps, t1 - t0), " hits:", hits // reps)
+          _rate(byte_count * reps, t1 - t0), " hits:", hits // reps)
 
     print("")
     print("(sink", sink, ")")

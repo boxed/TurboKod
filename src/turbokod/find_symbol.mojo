@@ -420,7 +420,7 @@ struct FindSymbol(Movable):
             var name = _extract_identifier(text, col)
             if len(name.as_bytes()) == 0:
                 continue
-            var prio = seed_priority(path, is_definition_site(
+            var priority = seed_priority(path, is_definition_site(
                 text.as_bytes(), col - 1, col - 1 + len(name.as_bytes()),
             ))
             var seen_at = _list_index_of(self.seen_names, name)
@@ -429,8 +429,8 @@ struct FindSymbol(Movable):
                 # particular order, so the row we hold may be a mention
                 # in the changelog while this one is the definition —
                 # swap the location, keep the row.
-                if prio < self.seen_priority[seen_at]:
-                    self.seen_priority[seen_at] = prio
+                if priority < self.seen_priority[seen_at]:
+                    self.seen_priority[seen_at] = priority
                     for entry_index in range(len(self.entries)):
                         if self.entries[entry_index].name == name:
                             self.entries[entry_index] = FindSymbolMatch(
@@ -439,7 +439,7 @@ struct FindSymbol(Movable):
                             break
                 continue
             self.seen_names.append(name)
-            self.seen_priority.append(prio)
+            self.seen_priority.append(priority)
             self.entries.append(FindSymbolMatch(name, path, line_no, col))
             added = True
         if not added:
@@ -939,12 +939,12 @@ def opens_container(text: String, line: Int, container: String) -> Bool:
     var bytes = text.as_bytes()
     var length = len(bytes)
     var p = 0
-    var ln = 0
-    while ln < line and p < length:
+    var line_number = 0
+    while line_number < line and p < length:
         if bytes[p] == 0x0A:
-            ln += 1
+            line_number += 1
         p += 1
-    if ln != line or line < 0:
+    if line_number != line or line < 0:
         return False
     return _container_opener_name(bytes, p + _line_indent(bytes, p)) == container
 

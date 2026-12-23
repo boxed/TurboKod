@@ -322,8 +322,8 @@ def _host_frame(mut desktop: Desktop, panels: Rect):
     """What the native host does each tick: the project window's frame,
     then the floating panels' window's."""
     _paint(desktop)
-    var pc = Canvas(panels.b.x, panels.b.y)
-    desktop.paint_panels(pc, panels)
+    var panel_canvas = Canvas(panels.b.x, panels.b.y)
+    desktop.paint_panels(panel_canvas, panels)
 
 
 def _panels_click(mut desktop: Desktop, point: Point, panels: Rect) raises:
@@ -534,9 +534,9 @@ def test_dock_menu_from_the_panels_window_opens_there() raises:
     var main = Canvas(_WIDE.b.x, _WIDE.b.y)
     desktop.paint(main, _WIDE)
     assert_false(_has_text(main, String("Dock Left")))
-    var pc = Canvas(panels.b.x, panels.b.y)
-    desktop.paint_panels(pc, panels)
-    assert_true(_has_text(pc, String("Dock Left")))
+    var panel_canvas = Canvas(panels.b.x, panels.b.y)
+    desktop.paint_panels(panel_canvas, panels)
+    assert_true(_has_text(panel_canvas, String("Dock Left")))
     # Esc in the panels' window dismisses it.
     _ = desktop.handle_panels_event(Event.key_event(KEY_ESC), panels)
     assert_false(desktop.tab_context_menu.active)

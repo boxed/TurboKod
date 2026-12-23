@@ -60,14 +60,14 @@ def _start_mock(
     mut manager: LspManager, scenario: String, root: String, log_path: String,
 ) raises:
     """Spawn the mock with ``scenario`` and pump until READY."""
-    var py = which(String("python3"))
-    if len(py.as_bytes()) == 0:
+    var python = which(String("python3"))
+    if len(python.as_bytes()) == 0:
         raise Error("python3 is not on PATH")
     # Scenario + log go on argv, not the environment: ``LspProcess.spawn``
     # forwards an *allowlist* of parent env vars, so anything test-specific
     # never reaches the child.
     var argv = List[String]()
-    argv.append(py)
+    argv.append(python)
     argv.append(getcwd_path() + String("/") + _MOCK)
     argv.append(_scenario_path(scenario))
     if len(log_path.as_bytes()) > 0:
@@ -159,11 +159,11 @@ def _pos_of(params: JsonValue, key: String) -> Tuple[Int, Int]:
     var p = params.object_get(key)
     if not p or not p.value().is_object():
         return (-1, -1)
-    var ln = p.value().object_get(String("line"))
-    var ch = p.value().object_get(String("character"))
-    if not ln or not ch or not ln.value().is_int() or not ch.value().is_int():
+    var line_value = p.value().object_get(String("line"))
+    var character_value = p.value().object_get(String("character"))
+    if not line_value or not character_value or not line_value.value().is_int() or not character_value.value().is_int():
         return (-1, -1)
-    return (ln.value().as_int(), ch.value().as_int())
+    return (line_value.value().as_int(), character_value.value().as_int())
 
 
 def _scratch_dir(name: String) raises -> String:
@@ -245,9 +245,9 @@ def test_server_without_negotiation_gets_utf16_columns_converted() raises:
     ))
     _pump(manager)
     var sent = _log_messages(log)
-    var dp = _sent_params(sent, String("textDocument/definition"))
-    assert_true(Bool(dp))
-    var pos = _pos_of(dp.value(), String("position"))
+    var definition_params = _sent_params(sent, String("textDocument/definition"))
+    assert_true(Bool(definition_params))
+    var pos = _pos_of(definition_params.value(), String("position"))
     assert_equal(pos[0], 1)
     assert_equal(pos[1], 15)   # byte 17 → utf-16 unit 15
 
@@ -281,9 +281,9 @@ def test_server_negotiating_utf8_passes_columns_through() raises:
     ))
     _pump(manager)
     var sent = _log_messages(log)
-    var dp = _sent_params(sent, String("textDocument/definition"))
-    assert_true(Bool(dp))
-    var pos = _pos_of(dp.value(), String("position"))
+    var definition_params = _sent_params(sent, String("textDocument/definition"))
+    assert_true(Bool(definition_params))
+    var pos = _pos_of(definition_params.value(), String("position"))
     assert_equal(pos[1], 17)   # unchanged
     manager.shutdown()
 
@@ -615,9 +615,9 @@ def test_adversarial_wrong_types_degrade_without_crashing() raises:
     # Four malformed symbols, one valid.
     assert_true(manager.request_document_symbols(path, text))
     _pump(manager)
-    var syms = manager.take_symbols()
-    assert_equal(len(syms), 1)
-    assert_equal(syms[0].name, String("ok"))
+    var symbols = manager.take_symbols()
+    assert_equal(len(symbols), 1)
+    assert_equal(symbols[0].name, String("ok"))
 
     # Four malformed TextEdits, one valid.
     assert_true(manager.request_formatting(path, text))
@@ -849,7 +849,7 @@ def test_adversarial_server_requests_are_position_converted() raises:
     manager.notify_opened(path, text)
     _pump(manager)
 
-    assert_true(manager.has_pending_applyedit())
+    assert_true(manager.has_pending_apply_edit())
     var groups = manager.take_applyedit()
     assert_equal(len(groups), 1)
     assert_equal(uri_to_path(groups[0].uri), path)
@@ -1343,7 +1343,7 @@ def test_a_silent_server_is_reported_as_not_responding() raises:
     var manager = LspManager()
     _start_mock(manager, String("workspace_symbol_hangs.json"), dir, String(""))
     # Idle, nothing asked: not unresponsive however long it stays quiet.
-    manager._last_rx_ms -= 60_000
+    manager._last_received_ms -= 60_000
     assert_equal(manager.unresponsive_secs(), -1)
 
     assert_true(manager.request_workspace_symbols(String("quiet")))
@@ -1356,7 +1356,7 @@ def test_a_silent_server_is_reported_as_not_responding() raises:
     assert_equal(len(manager._awaited), 1)
 
     # Twelve seconds of nothing since it went out.
-    manager._last_rx_ms -= 12_000
+    manager._last_received_ms -= 12_000
     manager._awaited[0].sent_ms -= 12_000
     assert_true(manager.unresponsive_secs() >= 12)
     assert_true(manager.is_unresponsive())
@@ -1407,7 +1407,7 @@ def _go_silent(mut desktop: Desktop, index: Int, ms: Int) raises:
     back ``ms``: that long since it last said anything, with every request
     sent in that silence."""
     assert_true(desktop.lsp_managers[index].request_workspace_symbols(String("quiet")))
-    desktop.lsp_managers[index]._last_rx_ms -= ms
+    desktop.lsp_managers[index]._last_received_ms -= ms
     for ref request in desktop.lsp_managers[index]._awaited:
         request.sent_ms -= ms
 
@@ -1446,7 +1446,7 @@ def test_a_server_silent_for_a_minute_is_restarted_then_stopped() raises:
     assert_true(desktop.lsp_managers[0].is_ready())
 
     # Over a minute: a new process in the same slot, the old one closing.
-    desktop.lsp_managers[0]._last_rx_ms -= 2_000
+    desktop.lsp_managers[0]._last_received_ms -= 2_000
     for ref request in desktop.lsp_managers[0]._awaited:
         request.sent_ms -= 2_000
     desktop.lsp_tick(_SCREEN)
@@ -1649,12 +1649,12 @@ def test_file_rename_and_delete_notify_the_server() raises:
     _pump(manager, 20)
 
     var sent = _log_messages(log)
-    var rn = _sent_params(sent, String("workspace/didRenameFiles"))
-    assert_true(Bool(rn))
-    var rfiles = rn.value().object_get(String("files"))
-    assert_true(Bool(rfiles))
-    assert_equal(rfiles.value().array_len(), 1)
-    var entry = rfiles.value().array_at(0)
+    var rename_params = _sent_params(sent, String("workspace/didRenameFiles"))
+    assert_true(Bool(rename_params))
+    var renamed_files = rename_params.value().object_get(String("files"))
+    assert_true(Bool(renamed_files))
+    assert_equal(renamed_files.value().array_len(), 1)
+    var entry = renamed_files.value().array_at(0)
     var old_uri = entry.object_get(String("oldUri"))
     var new_uri = entry.object_get(String("newUri"))
     assert_true(Bool(old_uri))
@@ -1662,14 +1662,14 @@ def test_file_rename_and_delete_notify_the_server() raises:
     assert_equal(uri_to_path(old_uri.value().as_str()), path)
     assert_equal(uri_to_path(new_uri.value().as_str()), moved)
 
-    var dl = _sent_params(sent, String("workspace/didDeleteFiles"))
-    assert_true(Bool(dl))
-    var dfiles = dl.value().object_get(String("files"))
-    assert_true(Bool(dfiles))
-    assert_equal(dfiles.value().array_len(), 1)
-    var duri = dfiles.value().array_at(0).object_get(String("uri"))
-    assert_true(Bool(duri))
-    assert_equal(uri_to_path(duri.value().as_str()), moved)
+    var delete_params = _sent_params(sent, String("workspace/didDeleteFiles"))
+    assert_true(Bool(delete_params))
+    var deleted_files = delete_params.value().object_get(String("files"))
+    assert_true(Bool(deleted_files))
+    assert_equal(deleted_files.value().array_len(), 1)
+    var deleted_uri = deleted_files.value().array_at(0).object_get(String("uri"))
+    assert_true(Bool(deleted_uri))
+    assert_equal(uri_to_path(deleted_uri.value().as_str()), moved)
     manager.shutdown()
 
 

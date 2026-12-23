@@ -66,14 +66,14 @@ struct LanguageEditor(Movable, UIDialog):
     def value(self) -> LanguageServerOverride:
         """The edited record. Each command line splits the way a shell
         would (quotes keep a token together)."""
-        var ov = LanguageServerOverride()
-        ov.language_id = String(self.language_id.strip())
-        ov.file_types = split_args(self.file_types)
+        var override = LanguageServerOverride()
+        override.language_id = String(self.language_id.strip())
+        override.file_types = split_args(self.file_types)
         for ref candidate in self.candidates:
             var argv = split_args(candidate)
             if len(argv) > 0:
-                ov.argvs.append(argv^)
-        return ov^
+                override.argvs.append(argv^)
+        return override^
 
     def ui(self) -> UINode:
         var head = List[UINode]()

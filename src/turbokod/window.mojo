@@ -45,13 +45,13 @@ def _grow_to_min(rect: Rect) -> Rect:
     """Extend ``rect`` toward bottom-right so it is at least
     ``MIN_WINDOW_W`` wide and ``MIN_WINDOW_H`` tall. Used at construction
     time, before there's a workspace to clamp against."""
-    var bx = rect.b.x
+    var right = rect.b.x
     var by = rect.b.y
-    if bx - rect.a.x < MIN_WINDOW_W:
-        bx = rect.a.x + MIN_WINDOW_W
+    if right - rect.a.x < MIN_WINDOW_W:
+        right = rect.a.x + MIN_WINDOW_W
     if by - rect.a.y < MIN_WINDOW_H:
         by = rect.a.y + MIN_WINDOW_H
-    return Rect(rect.a.x, rect.a.y, bx, by)
+    return Rect(rect.a.x, rect.a.y, right, by)
 
 
 def _fit_min_in_workspace(rect: Rect, workspace: Rect) -> Rect:
@@ -64,13 +64,13 @@ def _fit_min_in_workspace(rect: Rect, workspace: Rect) -> Rect:
     invariant degrades gracefully rather than crashing."""
     var ax = rect.a.x
     var ay = rect.a.y
-    var bx = rect.b.x
+    var right = rect.b.x
     var by = rect.b.y
-    if bx - ax < MIN_WINDOW_W:
-        bx = ax + MIN_WINDOW_W
-        if bx > workspace.b.x:
-            bx = workspace.b.x
-            ax = bx - MIN_WINDOW_W
+    if right - ax < MIN_WINDOW_W:
+        right = ax + MIN_WINDOW_W
+        if right > workspace.b.x:
+            right = workspace.b.x
+            ax = right - MIN_WINDOW_W
             if ax < workspace.a.x:
                 ax = workspace.a.x
     if by - ay < MIN_WINDOW_H:
@@ -80,7 +80,7 @@ def _fit_min_in_workspace(rect: Rect, workspace: Rect) -> Rect:
             ay = by - MIN_WINDOW_H
             if ay < workspace.a.y:
                 ay = workspace.a.y
-    return Rect(ax, ay, bx, by)
+    return Rect(ax, ay, right, by)
 
 
 def _scale_coord(c: Int, old_origin: Int, old_size: Int, new_origin: Int, new_size: Int) -> Int:
@@ -110,24 +110,24 @@ def _scale_rect(rect: Rect, old_ws: Rect, new_ws: Rect) -> Rect:
     var new_w = new_ws.width()
     var new_h = new_ws.height()
     var ax = _scale_coord(rect.a.x, old_ws.a.x, old_w, new_ws.a.x, new_w)
-    var bx = _scale_coord(rect.b.x, old_ws.a.x, old_w, new_ws.a.x, new_w)
+    var right = _scale_coord(rect.b.x, old_ws.a.x, old_w, new_ws.a.x, new_w)
     var ay = _scale_coord(rect.a.y, old_ws.a.y, old_h, new_ws.a.y, new_h)
     var by = _scale_coord(rect.b.y, old_ws.a.y, old_h, new_ws.a.y, new_h)
     if ax < new_ws.a.x: ax = new_ws.a.x
     if ay < new_ws.a.y: ay = new_ws.a.y
-    if bx > new_ws.b.x: bx = new_ws.b.x
+    if right > new_ws.b.x: right = new_ws.b.x
     if by > new_ws.b.y: by = new_ws.b.y
-    if bx <= ax: bx = ax + 1
+    if right <= ax: right = ax + 1
     if by <= ay: by = ay + 1
-    if bx > new_ws.b.x:
-        bx = new_ws.b.x
-        if ax >= bx: ax = bx - 1
+    if right > new_ws.b.x:
+        right = new_ws.b.x
+        if ax >= right: ax = right - 1
         if ax < new_ws.a.x: ax = new_ws.a.x
     if by > new_ws.b.y:
         by = new_ws.b.y
         if ay >= by: ay = by - 1
         if ay < new_ws.a.y: ay = new_ws.a.y
-    return _fit_min_in_workspace(Rect(ax, ay, bx, by), new_ws)
+    return _fit_min_in_workspace(Rect(ax, ay, right, by), new_ws)
 
 
 def paint_close_button(mut canvas: Canvas, top_left: Point, border: Attr):
@@ -214,8 +214,8 @@ def paint_window_title(
     var title_len = display_columns(title)
     if rect.width() < title_len + 2:
         return
-    var tx = rect.a.x + (rect.width() - title_len) // 2
-    _ = canvas.put_text(Point(tx, rect.a.y), title, enforced)
+    var title_x = rect.a.x + (rect.width() - title_len) // 2
+    _ = canvas.put_text(Point(title_x, rect.a.y), title, enforced)
 
 
 def paint_window_title_at(
@@ -1079,7 +1079,7 @@ def paint_attention_outline(
     var pct = attention_flash_strength(age_ms)
     if pct <= 0 or rect.is_empty():
         return
-    var hl = _resolved_rgb(LIGHT_YELLOW, False, 0, palette)
+    var highlight = _resolved_rgb(LIGHT_YELLOW, False, 0, palette)
     var ink = _resolved_rgb(BLACK, False, 0, palette)
     var r = rect.intersect(canvas.bounds())
     for y in range(r.a.y, r.b.y):
@@ -1091,7 +1091,7 @@ def paint_attention_outline(
             var bg = _resolved_rgb(
                 a.bg, (a.color_mode & BG_TRUECOLOR) != 0, a.bg_rgb, palette,
             )
-            var out = a.with_bg_rgb(blend_rgb(bg, hl, pct))
+            var out = a.with_bg_rgb(blend_rgb(bg, highlight, pct))
             if y == rect.a.y:
                 var fg = _resolved_rgb(
                     a.fg, (a.color_mode & FG_TRUECOLOR) != 0, a.fg_rgb,
@@ -1508,7 +1508,7 @@ struct DockedPanelStack(Movable):
 
     def paint_headers(
         mut self, mut canvas: Canvas,
-        left: Int, right_excl: Int,
+        left: Int, right_end: Int,
         layout: List[Int],
         section_attr: Attr,
         focused_index: Int = -1,
@@ -1522,7 +1522,7 @@ struct DockedPanelStack(Movable):
         with a ``> `` marker — pass the host's currently-focused section
         index, or ``-1`` to skip the focus marker entirely.
 
-        The header is painted inside ``[left, right_excl)`` and clips
+        The header is painted inside ``[left, right_end)`` and clips
         to that range via a Painter, so a too-narrow column collapses
         the buttons gracefully (they just don't paint).
         """
@@ -1533,7 +1533,7 @@ struct DockedPanelStack(Movable):
             # Header always paints, even when the section's effective
             # height is 1 (header-only): the title strip is the bit the
             # user clicks to restore.
-            var header_rect = Rect(left, top, right_excl, top + 1)
+            var header_rect = Rect(left, top, right_end, top + 1)
             if header_rect.width() < 1:
                 continue
             var p = Painter(header_rect)
@@ -1996,8 +1996,8 @@ struct Window(Copyable, Movable):
             + String(":") + String(self.editor.selections[0].col + 1)
         var pos_x = self.rect.a.x + 4
         var pos_len = display_columns(pos_text)
-        var sb_left = pos_x + pos_len + 1
-        var sb_right = self.rect.b.x - 2
+        var bar_left = pos_x + pos_len + 1
+        var bar_right = self.rect.b.x - 2
         # ``visible`` is derived from ``max_scroll_x`` (the same content-width
         # range ``clamp_scroll`` uses) — not the raw interior width — so the
         # bar is present exactly when the text overflows the gutters, the thumb
@@ -2008,7 +2008,7 @@ struct Window(Copyable, Movable):
         if visible < 1:
             visible = 1
         return HScrollbar(
-            self.rect.b.y - 1, sb_left, sb_right,
+            self.rect.b.y - 1, bar_left, bar_right,
             total, visible, self.editor.scroll_x,
         )
 
@@ -2054,18 +2054,18 @@ struct Window(Copyable, Movable):
         does not move; same convention as wheel scrolling."""
         if not self.is_editor: return
         var max_y = self.editor.max_scroll_y(self.editor_view())
-        var ny = self.editor.scroll_y + lines
-        if ny < 0: ny = 0
-        if ny > max_y: ny = max_y
-        self.editor.scroll_y = ny
+        var scroll_y = self.editor.scroll_y + lines
+        if scroll_y < 0: scroll_y = 0
+        if scroll_y > max_y: scroll_y = max_y
+        self.editor.scroll_y = scroll_y
 
     def h_scroll_by(mut self, cols: Int):
         if not self.is_editor: return
         var max_x = self.editor.max_scroll_x(self.editor_view())
-        var nx = self.editor.scroll_x + cols
-        if nx < 0: nx = 0
-        if nx > max_x: nx = max_x
-        self.editor.scroll_x = nx
+        var scroll_x = self.editor.scroll_x + cols
+        if scroll_x < 0: scroll_x = 0
+        if scroll_x > max_x: scroll_x = max_x
+        self.editor.scroll_x = scroll_x
 
     def v_scroll_to_track_pos(mut self, track_pos: Int):
         """Jump so the buffer row whose minimap projection falls at
@@ -2150,8 +2150,8 @@ struct Window(Copyable, Movable):
         var padded_len = display_columns(String(" ") + display_title + String(" "))
         if self.rect.width() < padded_len + 6:
             return False
-        var tx = self.rect.a.x + (self.rect.width() - padded_len) // 2
-        var name_start = tx + 1
+        var title_x = self.rect.a.x + (self.rect.width() - padded_len) // 2
+        var name_start = title_x + 1
         var name_len = display_columns(display_title)
         return name_start <= point.x and point.x < name_start + name_len
 
@@ -2540,9 +2540,9 @@ struct WindowManager(Movable):
         if current < 0 or current >= length:
             current = 0
         var step = 1 if forward else length - 1
-        var nxt = (current + step) % length
-        self.focused = nxt
-        self._raise_in_z(nxt)
+        var next_index = (current + step) % length
+        self.focused = next_index
+        self._raise_in_z(next_index)
 
     def close_focused(mut self) -> Bool:
         """Close the focused window. Focus moves to whichever window was
@@ -2651,7 +2651,7 @@ struct WindowManager(Movable):
         for z_index in range(first, len(self.z_order)):
             var window_index = self.z_order[z_index]
             var sub = subdued[window_index] if window_index < len(subdued) else False
-            var fwin = windows_active and (window_index == self.focused)
+            var is_focused = windows_active and (window_index == self.focused)
             var title = titles[window_index]
             # While the pointer is over this window's title label,
             # reveal the file's full path in place of the centered
@@ -2669,11 +2669,11 @@ struct WindowManager(Movable):
                 var path = self.windows[window_index].editor.file_path
                 if len(path.as_bytes()) > 0:
                     var number_len = display_columns(String(window_index + 1))
-                    var maxc = self.windows[window_index].rect.width() \
+                    var max_cols = self.windows[window_index].rect.width() \
                         - 2 * (number_len + 5) - 2
-                    title = _fit_title_path(path, maxc)
+                    title = _fit_title_path(path, max_cols)
             self.windows[window_index].paint(
-                canvas, title, fwin, window_index + 1, sub,
+                canvas, title, is_focused, window_index + 1, sub,
             )
 
     def handle_key(mut self, event: Event) -> Bool:
@@ -2733,8 +2733,8 @@ struct WindowManager(Movable):
             self._title_hover_index = -1
             if hit >= 0 and self.windows[hit].is_editor \
                     and len(self.windows[hit].editor.file_path.as_bytes()) > 0:
-                var dtitles = compute_display_titles(self.windows)
-                if self.windows[hit].title_text_hit(event.pos, dtitles[hit]):
+                var titles = compute_display_titles(self.windows)
+                if self.windows[hit].title_text_hit(event.pos, titles[hit]):
                     self._title_hover_index = hit
             if hit >= 0 and self.windows[hit].is_editor:
                 _ = self.windows[hit].handle_mouse_in_body(event)
@@ -2803,29 +2803,29 @@ struct WindowManager(Movable):
         # Scroll bars overlay the right and bottom borders, so hit-test them
         # before the resize-edge check.
         if self.windows[self.focused].is_editor:
-            var vh = self.windows[self.focused].v_scrollbar_hit(event.pos)
-            if vh[0] != 0:
-                if vh[0] == 1:
+            var vertical_hit = self.windows[self.focused].v_scrollbar_hit(event.pos)
+            if vertical_hit[0] != 0:
+                if vertical_hit[0] == 1:
                     self.windows[self.focused].v_scroll_by(-1)
-                elif vh[0] == 5:
+                elif vertical_hit[0] == 5:
                     self.windows[self.focused].v_scroll_by(1)
-                elif vh[0] == 2 or vh[0] == 4:
-                    self.windows[self.focused].v_scroll_to_track_pos(vh[1])
+                elif vertical_hit[0] == 2 or vertical_hit[0] == 4:
+                    self.windows[self.focused].v_scroll_to_track_pos(vertical_hit[1])
                 else:  # 3 — on thumb
                     self._v_scrolling_index = self.focused
-                    self._v_drag_offset = vh[1]
+                    self._v_drag_offset = vertical_hit[1]
                 return True
-            var hh = self.windows[self.focused].h_scrollbar_hit(event.pos)
-            if hh[0] != 0:
-                if hh[0] == 1:
+            var horizontal_hit = self.windows[self.focused].h_scrollbar_hit(event.pos)
+            if horizontal_hit[0] != 0:
+                if horizontal_hit[0] == 1:
                     self.windows[self.focused].h_scroll_by(-1)
-                elif hh[0] == 5:
+                elif horizontal_hit[0] == 5:
                     self.windows[self.focused].h_scroll_by(1)
-                elif hh[0] == 2 or hh[0] == 4:
-                    self.windows[self.focused].h_scroll_to_track_pos(hh[1])
+                elif horizontal_hit[0] == 2 or horizontal_hit[0] == 4:
+                    self.windows[self.focused].h_scroll_to_track_pos(horizontal_hit[1])
                 else:
                     self._h_scrolling_index = self.focused
-                    self._h_drag_offset = hh[1]
+                    self._h_drag_offset = horizontal_hit[1]
                 return True
         var edges = self.windows[self.focused].resize_edges_hit(event.pos)
         if edges[0] or edges[1] or edges[2]:
@@ -2850,34 +2850,34 @@ struct WindowManager(Movable):
         if self._dragging_index >= 0:
             var width = self.windows[self._dragging_index].rect.width()
             var height = self.windows[self._dragging_index].rect.height()
-            var nx = event.pos.x - self._drag_dx
-            var ny = event.pos.y - self._drag_dy
-            if nx < workspace.a.x: nx = workspace.a.x
-            if ny < workspace.a.y: ny = workspace.a.y
-            if nx + width > workspace.b.x: nx = workspace.b.x - width
-            if ny + height > workspace.b.y: ny = workspace.b.y - height
-            self.windows[self._dragging_index].rect = Rect(nx, ny, nx + width, ny + height)
+            var new_x = event.pos.x - self._drag_dx
+            var new_y = event.pos.y - self._drag_dy
+            if new_x < workspace.a.x: new_x = workspace.a.x
+            if new_y < workspace.a.y: new_y = workspace.a.y
+            if new_x + width > workspace.b.x: new_x = workspace.b.x - width
+            if new_y + height > workspace.b.y: new_y = workspace.b.y - height
+            self.windows[self._dragging_index].rect = Rect(new_x, new_y, new_x + width, new_y + height)
             self.windows[self._dragging_index].is_maximized = False
             return True
         if self._resizing_index >= 0:
             var rect = self.windows[self._resizing_index].rect
             var ax = rect.a.x
             var ay = rect.a.y
-            var bx = rect.b.x
+            var right = rect.b.x
             var by = rect.b.y
             if self._resize_left:
                 ax = event.pos.x
                 if ax < workspace.a.x: ax = workspace.a.x
-                if bx - ax < MIN_WINDOW_W: ax = bx - MIN_WINDOW_W
+                if right - ax < MIN_WINDOW_W: ax = right - MIN_WINDOW_W
             if self._resize_right:
-                bx = event.pos.x + 1
-                if bx > workspace.b.x: bx = workspace.b.x
-                if bx - ax < MIN_WINDOW_W: bx = ax + MIN_WINDOW_W
+                right = event.pos.x + 1
+                if right > workspace.b.x: right = workspace.b.x
+                if right - ax < MIN_WINDOW_W: right = ax + MIN_WINDOW_W
             if self._resize_bottom:
                 by = event.pos.y + 1
                 if by > workspace.b.y: by = workspace.b.y
                 if by - ay < MIN_WINDOW_H: by = ay + MIN_WINDOW_H
-            self.windows[self._resizing_index].rect = Rect(ax, ay, bx, by)
+            self.windows[self._resizing_index].rect = Rect(ax, ay, right, by)
             self.windows[self._resizing_index].is_maximized = False
             return True
         if self._v_scrolling_index >= 0:

@@ -72,9 +72,9 @@ struct _Layout(ImplicitlyCopyable, Movable):
     + hint line are anchored to the bottom so the listing grows
     with the dialog.
     """
-    var label_pt: Point
+    var label_point: Point
     var input_rect: Rect
-    var save_button_pt: Point
+    var save_button_point: Point
     """Top-left of the ``Save`` button, anchored to the right edge
     of the input row. Shadow extends one column right and one row
     down — the down row is the blank gap before ``current_dir_y``,
@@ -212,7 +212,7 @@ struct SaveAsDialog(Movable):
         # Close button shares the same chrome as editor windows.
         paint_close_button(canvas, Point(rect.a.x, rect.a.y), border)
         # Filename label + editable strip.
-        _ = painter.put_text(canvas, layout.label_pt, String("File:"), bg)
+        _ = painter.put_text(canvas, layout.label_point, String("File:"), bg)
         self._focus.update(_SLOT_INPUT, layout.input_rect, True)
         self._focus.update(_SLOT_LISTING, layout.list_rect, True)
         self.filename.paint(
@@ -224,7 +224,7 @@ struct SaveAsDialog(Movable):
         # narrow dialog can't spill the shadow past the frame.
         var save_face = Attr(BLACK, GREEN)
         self._save_button.move_to(
-            layout.save_button_pt.x, layout.save_button_pt.y,
+            layout.save_button_point.x, layout.save_button_point.y,
         )
         paint_shadow_button(
             canvas, self._save_button, save_face, LIGHT_GRAY, rect.b.x - 1,
@@ -358,7 +358,7 @@ struct SaveAsDialog(Movable):
         # the hit rect when no capture is held, so the fall-through
         # path stays intact.
         self._save_button.move_to(
-            layout.save_button_pt.x, layout.save_button_pt.y,
+            layout.save_button_point.x, layout.save_button_point.y,
         )
         var save_status = self._save_button.handle_mouse(event)
         if save_status == BUTTON_FIRED:

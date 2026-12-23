@@ -196,10 +196,10 @@ struct ConfirmDialog(Movable):
             if button_index > 0:
                 total += gap
             total += self._buttons[button_index].total_width()
-        var bx = centered_row_start(rect, total)
+        var button_x = centered_row_start(rect, total)
         for button_index in range(len(self._buttons)):
-            self._buttons[button_index].move_to(bx, by)
-            bx += self._buttons[button_index].total_width() + gap
+            self._buttons[button_index].move_to(button_x, by)
+            button_x += self._buttons[button_index].total_width() + gap
             # Use hit_rect (face + shadow) so the focusable area matches
             # exactly where the button's own handle_mouse fires — otherwise
             # a click on a button's shadow cell fires the action without
@@ -236,9 +236,9 @@ struct ConfirmDialog(Movable):
         if key == KEY_LEFT:
             self._focus.cycle(backward=True)
             return True
-        var lk = _lower_ascii(key)
+        var letter = _lower_ascii(key)
         for key_index in range(len(self._keys)):
-            if self._keys[key_index] != 0 and self._keys[key_index] == lk:
+            if self._keys[key_index] != 0 and self._keys[key_index] == letter:
                 self._resolve(key_index)
                 return True
         return True

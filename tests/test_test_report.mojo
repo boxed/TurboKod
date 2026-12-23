@@ -283,8 +283,8 @@ def _painted_view(w: Int, height: Int) raises -> Tuple[TestResultsView, Canvas]:
 
 def test_results_view_splits_side_by_side_when_landscape() raises:
     assert_true(is_landscape(80, 12))
-    var vg = _painted_view(80, 12)
-    ref grid = vg[1]
+    var painted = _painted_view(80, 12)
+    ref grid = painted[1]
     var top = _row(grid, 0)
     assert_true(top.startswith(" 2/4 "))
     assert_true("█" in top)
@@ -297,14 +297,14 @@ def test_results_view_splits_side_by_side_when_landscape() raises:
     assert_true(_row(grid, 3).startswith(" ✗ t.py::b"))
     assert_true("failed in 0 ms" in _row(grid, 3))
     assert_true("assert 1 == 2" in _row(grid, 5))
-    assert_equal(vg[0].selected, 1)
-    assert_equal(vg[0].title_suffix(), String(" · 2/4 · 1 failed"))
+    assert_equal(painted[0].selected, 1)
+    assert_equal(painted[0].title_suffix(), String(" · 2/4 · 1 failed"))
 
 
 def test_results_view_stacks_when_portrait() raises:
     assert_false(is_landscape(40, 30))
-    var vg = _painted_view(40, 30)
-    ref grid = vg[1]
+    var painted = _painted_view(40, 30)
+    ref grid = painted[1]
     assert_true(_row(grid, 2).startswith(" ✓ t.py::a"))
     assert_true(_row(grid, 3).startswith(" ✗ t.py::b"))
     # The list takes 2/5 of the 28 rows below the header, then a rule.
@@ -313,9 +313,9 @@ def test_results_view_stacks_when_portrait() raises:
 
 
 def test_results_view_click_and_keys_pick_a_test() raises:
-    var vg = _painted_view(80, 12)
-    var v = vg[0].copy()
-    var grid = vg[1].copy()
+    var painted = _painted_view(80, 12)
+    var v = painted[0].copy()
+    var grid = painted[1].copy()
     # Click the first list row.
     var event = Event.mouse_event(Point(3, 2), MOUSE_BUTTON_LEFT, True, False)
     assert_true(v.handle_mouse(event, True))
@@ -331,9 +331,9 @@ def test_results_view_click_and_keys_pick_a_test() raises:
 
 
 def test_results_view_detail_links_open_the_test() raises:
-    var vg = _painted_view(80, 12)
-    var v = vg[0].copy()
-    var grid = vg[1].copy()
+    var painted = _painted_view(80, 12)
+    var v = painted[0].copy()
+    var grid = painted[1].copy()
     v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
     # The detail's header (x 33 = list 32 + rule) opens the test.
     var event = Event.mouse_event(Point(35, 2), MOUSE_BUTTON_LEFT, True, False)
@@ -352,8 +352,8 @@ def test_results_view_detail_links_open_the_test() raises:
 
 
 def test_results_view_list_double_click_opens_the_test() raises:
-    var vg = _painted_view(80, 12)
-    var v = vg[0].copy()
+    var painted = _painted_view(80, 12)
+    var v = painted[0].copy()
     # The second list row (t.py::b), double-clicked: picked and opened.
     var at = Point(4, 3)
     _ = v.handle_mouse(
@@ -373,9 +373,9 @@ def test_results_view_list_double_click_opens_the_test() raises:
 
 
 def test_results_view_detail_text_selects() raises:
-    var vg = _painted_view(80, 12)
-    var v = vg[0].copy()
-    var grid = vg[1].copy()
+    var painted = _painted_view(80, 12)
+    var v = painted[0].copy()
+    var grid = painted[1].copy()
     v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
     # The message "assert 1 == 2" is detail row 5, its text from x 34.
     assert_true("assert 1 == 2" in _row(grid, 5))
@@ -879,12 +879,12 @@ def test_test_pane_scrollback_has_a_scroll_bar() raises:
     assert_equal(pane.vt.cols(), cols)
     assert_true(pane.scroll_bar.bar.metrics().present)
     # The bar sits right of the grid.
-    var bx = pane.scroll_bar.bar.x
-    assert_true(bx >= pane.selection._last_body.b.x)
+    var bar_x = pane.scroll_bar.bar.x
+    assert_true(bar_x >= pane.selection._last_body.b.x)
     # Its up arrow scrolls one row into history.
     var top = pane.scroll_bar.bar.top
     _ = pane.handle_mouse(
-        Event.mouse_event(Point(bx, top), MOUSE_BUTTON_LEFT, True, False),
+        Event.mouse_event(Point(bar_x, top), MOUSE_BUTTON_LEFT, True, False),
         panel,
     )
     assert_equal(pane.vt.view_offset(), 1)

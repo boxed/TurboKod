@@ -686,12 +686,12 @@ struct SymbolIndex(Movable):
             var entry_start = len(new_off)
             for e in range(Int(seg.entry_start), Int(seg.entry_end)):
                 var off = Int(self.entry_offset[e])
-                var ln = self._entry_length(e)
+                var length = self._entry_length(e)
                 new_off.append(Int32(len(new_blob)))
                 new_line.append(self.entry_line[e])
                 new_col.append(self.entry_col[e])
                 new_def.append(self.entry_is_definition[e])
-                for offset in range(off, off + ln):
+                for offset in range(off, off + length):
                     new_blob.append(self.blob[offset])
                 new_blob.append(0)
             new_segments.append(_Segment(
@@ -761,7 +761,7 @@ struct SymbolIndex(Movable):
         for _ in range(slot_cap):
             slots.append(Int32(0))
             slot_out.append(Int32(0))
-        var out_prio = List[Int32]()
+        var out_priority = List[Int32]()
         var mask = slot_cap - 1
         var pos = 0
         while len(out) < cap:
@@ -770,34 +770,34 @@ struct SymbolIndex(Movable):
                 break
             var e = self._entry_at(at)
             var off = Int(self.entry_offset[e])
-            var ln = self._entry_length(e)
+            var length = self._entry_length(e)
             # Resume past this entry's terminating NUL whether or not we
             # keep it, so progress is guaranteed.
-            pos = off + ln + 1
+            pos = off + length + 1
             # A needle of identifier bytes cannot straddle the NUL
             # separator, so this is defensive rather than load-bearing —
             # but a hit *can* land in a retired segment, and those are
             # not results.
-            if at < off or at + len(bytes) > off + ln:
+            if at < off or at + len(bytes) > off + length:
                 continue
             var seg = self._entry_segment(e)
             if not self.segments[seg].live:
                 continue
-            var name_span = Span(self.blob)[off:off + ln]
+            var name_span = Span(self.blob)[off:off + length]
             var fid = Int(self.segments[seg].file_id)
-            var prio = self.file_definition_priority[fid] if self.entry_is_definition[e] \
+            var priority = self.file_definition_priority[fid] if self.entry_is_definition[e] \
                 else self.file_mention_priority[fid]
             var h = Int(_hash_bytes(name_span)) & mask
             var dup = False
             while Int(slots[h]) != 0:
                 var previous = Int(slots[h]) - 1
-                if self._entry_length(previous) == ln \
+                if self._entry_length(previous) == length \
                         and self._entry_equals(previous, name_span):
                     dup = True
                     var k = Int(slot_out[h])
-                    if prio < out_prio[k]:
+                    if priority < out_priority[k]:
                         slots[h] = Int32(e + 1)
-                        out_prio[k] = prio
+                        out_priority[k] = priority
                         out[k] = SymbolHit(
                             out[k].name, self.files[fid],
                             Int(self.entry_line[e]), Int(self.entry_col[e]),
@@ -808,7 +808,7 @@ struct SymbolIndex(Movable):
                 continue
             slots[h] = Int32(e + 1)
             slot_out[h] = Int32(len(out))
-            out_prio.append(prio)
+            out_priority.append(priority)
             out.append(SymbolHit(
                 String(StringSpan(unsafe_from_utf8=name_span)),
                 self.files[fid],
@@ -827,7 +827,7 @@ struct SymbolIndex(Movable):
         list the host narrows by enclosing class instead. At most one
         site per file — segments are deduped by name."""
         var out = List[SymbolHit]()
-        var prios = List[Int32]()
+        var priorities = List[Int32]()
         var bytes = name.as_bytes()
         if len(bytes) == 0:
             return out^
@@ -838,15 +838,15 @@ struct SymbolIndex(Movable):
                 break
             var e = self._entry_at(at)
             var off = Int(self.entry_offset[e])
-            var ln = self._entry_length(e)
-            pos = off + ln + 1
-            if at != off or ln != len(bytes) or not self.entry_is_definition[e]:
+            var length = self._entry_length(e)
+            pos = off + length + 1
+            if at != off or length != len(bytes) or not self.entry_is_definition[e]:
                 continue
             var seg = self._entry_segment(e)
             if not self.segments[seg].live:
                 continue
             var fid = Int(self.segments[seg].file_id)
-            var prio = self.file_definition_priority[fid]
+            var priority = self.file_definition_priority[fid]
             var hit = SymbolHit(
                 name, self.files[fid],
                 Int(self.entry_line[e]), Int(self.entry_col[e]),
@@ -854,13 +854,13 @@ struct SymbolIndex(Movable):
             # Insertion sort: a name is defined in a handful of files.
             var rank = len(out)
             out.append(hit)
-            prios.append(prio)
-            while rank > 0 and prios[rank - 1] > prio:
+            priorities.append(priority)
+            while rank > 0 and priorities[rank - 1] > priority:
                 out[rank] = out[rank - 1]
-                prios[rank] = prios[rank - 1]
+                priorities[rank] = priorities[rank - 1]
                 rank -= 1
             out[rank] = hit
-            prios[rank] = prio
+            priorities[rank] = priority
         return out^
 
     # --- submit-time verification ----------------------------------------

@@ -112,10 +112,10 @@ def find_symbol_rows(f: FindSymbol, first: Int, end: Int) -> List[List[String]]:
     return out^
 
 
-def symbol_pick_rows(sp: SymbolPick, first: Int, end: Int) -> List[List[String]]:
+def symbol_pick_rows(symbol_pick: SymbolPick, first: Int, end: Int) -> List[List[String]]:
     var out = List[List[String]]()
     for matched_item_index in range(first, end):
-        ref e = sp.entries[sp.matched[matched_item_index]]
+        ref e = symbol_pick.entries[symbol_pick.matched[matched_item_index]]
         var detail = String("line ") + String(e.line + 1)
         if len(e.container.as_bytes()) > 0:
             var joined = e.container + String(" · ") + detail
@@ -124,19 +124,19 @@ def symbol_pick_rows(sp: SymbolPick, first: Int, end: Int) -> List[List[String]]
     return out^
 
 
-def reference_pick_rows(rp: ReferencePick, first: Int, end: Int) -> List[List[String]]:
+def reference_pick_rows(reference_pick: ReferencePick, first: Int, end: Int) -> List[List[String]]:
     var out = List[List[String]]()
     for entry_index in range(first, end):
-        ref e = rp.entries[entry_index]
-        var rel = project_relative(rp.project_root, e.path)
+        ref e = reference_pick.entries[entry_index]
+        var rel = project_relative(reference_pick.project_root, e.path)
         out.append([basename(rel) + String(":") + String(e.line + 1), parent_path(rel)])
     return out^
 
 
-def doc_pick_rows(dp: DocPick, first: Int, end: Int) -> List[List[String]]:
+def doc_pick_rows(doc_pick: DocPick, first: Int, end: Int) -> List[List[String]]:
     var out = List[List[String]]()
     for matched_item_index in range(first, end):
-        ref e = dp.entries[dp.matched[matched_item_index]]
+        ref e = doc_pick.entries[doc_pick.matched[matched_item_index]]
         out.append([e.name, e.type_name])
     return out^
 
@@ -147,12 +147,12 @@ def project_find_rows(
     """Each match's line, its hit marked, with ``path:line`` as detail."""
     var out = List[List[String]]()
     var spans = List[UISpan]()
-    var qn = len(p.query.text.as_bytes())
+    var query_length = len(p.query.text.as_bytes())
     for found_index in range(first, end):
         var hit = p.row_hit(found_index)
         out.append([hit[0], p.matches[found_index].rel + String(":") + String(p.matches[found_index].line_no)])
-        if hit[1] >= 0 and qn > 0:
-            spans.append(UISpan(found_index, 0, hit[1], hit[1] + qn, Int(WHITE), Int(RED)))
+        if hit[1] >= 0 and query_length > 0:
+            spans.append(UISpan(found_index, 0, hit[1], hit[1] + query_length, Int(WHITE), Int(RED)))
     return (out^, spans^)
 
 

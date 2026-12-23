@@ -56,25 +56,25 @@ def encoding_from_name(name: String) -> UInt8:
     return POS_UTF16
 
 
-def encoding_name(enc: UInt8) -> String:
-    if enc == POS_UTF8:
+def encoding_name(encoding: UInt8) -> String:
+    if encoding == POS_UTF8:
         return String("utf-8")
-    if enc == POS_UTF32:
+    if encoding == POS_UTF32:
         return String("utf-32")
     return String("utf-16")
 
 
-def _units_for_codepoint(cp: Int, enc: UInt8) -> Int:
-    """Code units one codepoint occupies in ``enc``. UTF-16 needs a
+def _units_for_codepoint(cp: Int, encoding: UInt8) -> Int:
+    """Code units one codepoint occupies in ``encoding``. UTF-16 needs a
     surrogate pair for anything outside the BMP; UTF-32 is always 1."""
-    if enc == POS_UTF32:
+    if encoding == POS_UTF32:
         return 1
     if cp >= 0x10000:
         return 2
     return 1
 
 
-def _step(bytes: Span[UInt8, _], index: Int, enc: UInt8) -> Tuple[Int, Int]:
+def _step(bytes: Span[UInt8, _], index: Int, encoding: UInt8) -> Tuple[Int, Int]:
     """``(bytes, units)`` of the codepoint at byte ``index`` of ``bytes`` — decoded
     the way ``codepoint_at`` does: a malformed or truncated sequence is
     its lead byte alone (one unit)."""
@@ -96,10 +96,10 @@ def _step(bytes: Span[UInt8, _], index: Int, enc: UInt8) -> Tuple[Int, Int]:
     if size < 4:
         return (size, 1)
     var cp = ((c & 0x07) << 18) | ((Int(bytes[index + 1]) & 0x3F) << 12)
-    return (4, _units_for_codepoint(cp, enc))
+    return (4, _units_for_codepoint(cp, encoding))
 
 
-def byte_to_units_span(bytes: Span[UInt8, _], byte_col: Int, enc: UInt8) -> Int:
+def byte_to_units_span(bytes: Span[UInt8, _], byte_col: Int, encoding: UInt8) -> Int:
     """``byte_to_units`` over a line's bytes — no ``String`` per call."""
     var length = len(bytes)
     if byte_col <= 0:
@@ -107,7 +107,7 @@ def byte_to_units_span(bytes: Span[UInt8, _], byte_col: Int, enc: UInt8) -> Int:
     var limit = byte_col
     if limit > length:
         limit = length
-    if enc == POS_UTF8:
+    if encoding == POS_UTF8:
         return limit
     var units = 0
     var offset = 0
@@ -117,7 +117,7 @@ def byte_to_units_span(bytes: Span[UInt8, _], byte_col: Int, enc: UInt8) -> Int:
             units += 1
             offset += 1
             continue
-        var st = _step(bytes, offset, enc)
+        var st = _step(bytes, offset, encoding)
         if offset + st[0] > limit:
             # ``byte_col`` fell inside this codepoint — snap to its start.
             break
@@ -126,12 +126,12 @@ def byte_to_units_span(bytes: Span[UInt8, _], byte_col: Int, enc: UInt8) -> Int:
     return units
 
 
-def units_to_byte_span(bytes: Span[UInt8, _], units: Int, enc: UInt8) -> Int:
+def units_to_byte_span(bytes: Span[UInt8, _], units: Int, encoding: UInt8) -> Int:
     """``units_to_byte`` over a line's bytes — no ``String`` per call."""
     var length = len(bytes)
     if units <= 0:
         return 0
-    if enc == POS_UTF8:
+    if encoding == POS_UTF8:
         return units if units < length else length
     var seen = 0
     var offset = 0
@@ -142,7 +142,7 @@ def units_to_byte_span(bytes: Span[UInt8, _], units: Int, enc: UInt8) -> Int:
             seen += 1
             offset += 1
             continue
-        var st = _step(bytes, offset, enc)
+        var st = _step(bytes, offset, encoding)
         if seen + st[1] > units:
             # ``units`` splits a surrogate pair — snap to the codepoint start.
             return offset
@@ -151,27 +151,27 @@ def units_to_byte_span(bytes: Span[UInt8, _], units: Int, enc: UInt8) -> Int:
     return length
 
 
-def byte_to_units(line: String, byte_col: Int, enc: UInt8) -> Int:
+def byte_to_units(line: String, byte_col: Int, encoding: UInt8) -> Int:
     """Convert a byte column on ``line`` to a wire ``character`` offset.
 
     ``byte_col`` is clamped to the line length; a column landing inside a
     codepoint snaps down to that codepoint's start (its units are not
     counted) so we never report half a character."""
-    return byte_to_units_span(line.as_bytes(), byte_col, enc)
+    return byte_to_units_span(line.as_bytes(), byte_col, encoding)
 
 
-def units_to_byte(line: String, units: Int, enc: UInt8) -> Int:
+def units_to_byte(line: String, units: Int, encoding: UInt8) -> Int:
     """Convert a wire ``character`` offset on ``line`` to a byte column.
 
     Past-end offsets clamp to the line length (per spec). An offset that
     lands between the two halves of a UTF-16 surrogate pair snaps to the
     start of that codepoint."""
-    return units_to_byte_span(line.as_bytes(), units, enc)
+    return units_to_byte_span(line.as_bytes(), units, encoding)
 
 
-def line_units(line: String, enc: UInt8) -> Int:
-    """Total code units in ``line`` under ``enc``."""
-    return byte_to_units(line, len(line.as_bytes()), enc)
+def line_units(line: String, encoding: UInt8) -> Int:
+    """Total code units in ``line`` under ``encoding``."""
+    return byte_to_units(line, len(line.as_bytes()), encoding)
 
 
 struct LineTable(Copyable, Movable):
@@ -223,19 +223,19 @@ struct LineTable(Copyable, Movable):
         var rect = self._bounds(row)
         return byte_slice(self.text, rect[0], rect[1])
 
-    def col_to_wire(self, row: Int, byte_col: Int, enc: UInt8) -> Int:
+    def col_to_wire(self, row: Int, byte_col: Int, encoding: UInt8) -> Int:
         """Byte column on ``row`` → wire ``character``. Identity fast path
         for utf-8 so a remap pass over a big edit list costs nothing when
         the server honored our encoding request. Converts over the row's
         bytes in place: no ``String`` per Position."""
-        if enc == POS_UTF8:
+        if encoding == POS_UTF8:
             return byte_col
         var rect = self._bounds(row)
-        return byte_to_units_span(self.text.as_bytes()[rect[0]:rect[1]], byte_col, enc)
+        return byte_to_units_span(self.text.as_bytes()[rect[0]:rect[1]], byte_col, encoding)
 
-    def wire_to_col(self, row: Int, units: Int, enc: UInt8) -> Int:
+    def wire_to_col(self, row: Int, units: Int, encoding: UInt8) -> Int:
         """Wire ``character`` on ``row`` → byte column."""
-        if enc == POS_UTF8:
+        if encoding == POS_UTF8:
             return units
         var rect = self._bounds(row)
-        return units_to_byte_span(self.text.as_bytes()[rect[0]:rect[1]], units, enc)
+        return units_to_byte_span(self.text.as_bytes()[rect[0]:rect[1]], units, encoding)

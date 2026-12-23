@@ -197,7 +197,7 @@ struct FileLocation(ImplicitlyCopyable, Movable):
     var character: Int   # 0-based byte offset on that line
 
 
-comptime _LIBPROBE_TIMEOUT_MS = 10_000
+comptime _LIBRARY_PROBE_TIMEOUT_MS = 10_000
 
 
 @fieldwise_init
@@ -231,7 +231,7 @@ struct LibraryProbe(ImplicitlyCopyable, Movable):
     var location: Optional[FileLocation]
     var tag: Int
     var answered: Bool
-    """False when the server never answered (``_LIBPROBE_TIMEOUT_MS``),
+    """False when the server never answered (``_LIBRARY_PROBE_TIMEOUT_MS``),
     which says nothing about the word."""
 
 
@@ -586,8 +586,8 @@ struct _PositionRemapper(Copyable, Movable):
     var from_disk: List[Bool]
     var missing: List[String]
 
-    def __init__(out self, enc: UInt8):
-        self.enc = enc
+    def __init__(out self, encoding: UInt8):
+        self.enc = encoding
         self.paths = List[String]()
         self.tables = List[LineTable]()
         self.from_disk = List[Bool]()
@@ -657,9 +657,9 @@ struct _PositionRemapper(Copyable, Movable):
         var ti = value.object_index(String("targetUri"))
         if ti >= 0 and value.obj_v[ti].value.is_string():
             return value.obj_v[ti].value.str_v
-        var tdi = value.object_index(String("textDocument"))
-        if tdi >= 0 and value.obj_v[tdi].value.is_object():
-            ref td = value.obj_v[tdi].value
+        var document_index = value.object_index(String("textDocument"))
+        if document_index >= 0 and value.obj_v[document_index].value.is_object():
+            ref td = value.obj_v[document_index].value
             var ui = td.object_index(String("uri"))
             if ui >= 0 and td.obj_v[ui].value.is_string():
                 return td.obj_v[ui].value.str_v
@@ -692,21 +692,21 @@ struct _PositionRemapper(Copyable, Movable):
             return
         if not value.is_object():
             return
-        var ln = value.object_index(String("line"))
-        var ch = value.object_index(String("character"))
-        if ln >= 0 and ch >= 0 and value.obj_v[ln].value.is_int() \
-                and value.obj_v[ch].value.is_int():
+        var line_index = value.object_index(String("line"))
+        var character_index = value.object_index(String("character"))
+        if line_index >= 0 and character_index >= 0 and value.obj_v[line_index].value.is_int() \
+                and value.obj_v[character_index].value.is_int():
             if slot == _SLOT_UNRESOLVED:
                 slot = self._slot_for(_uri_to_path(uri), docs)
             if slot < 0:
                 return
-            var row = value.obj_v[ln].value.int_v
-            var col = value.obj_v[ch].value.int_v
+            var row = value.obj_v[line_index].value.int_v
+            var col = value.obj_v[character_index].value.int_v
             if to_bytes:
                 col = self.tables[slot].wire_to_col(row, col, self.enc)
             else:
                 col = self.tables[slot].col_to_wire(row, col, self.enc)
-            value.obj_v[ch].value.int_v = col
+            value.obj_v[character_index].value.int_v = col
             return
         var own = self._own_uri(value)
         if len(own.as_bytes()) > 0:
@@ -727,10 +727,10 @@ struct _PositionRemapper(Copyable, Movable):
                     and member.value.is_object():
                 ref changes = member.value
                 for ref current_member in changes.obj_v:
-                    var curi = current_member.key
-                    var cslot = _SLOT_UNRESOLVED
+                    var current_uri = current_member.key
+                    var current_slot = _SLOT_UNRESOLVED
                     self._walk(
-                        current_member.value, curi, cslot, to_bytes, docs,
+                        current_member.value, current_uri, current_slot, to_bytes, docs,
                     )
                 continue
             self._walk(member.value, uri, slot, to_bytes, docs)
@@ -913,7 +913,7 @@ struct LspManager(Copyable, Movable):
     # nothing — ty deadlocked that way, and every request then waited
     # forever behind a status bar saying "ready".
     var _awaited: List[_Awaited]
-    var _last_rx_ms: Int
+    var _last_received_ms: Int
     # Server-driven invalidation (``workspace/*/refresh``). The server tells
     # us its previous answers for a whole class of feature are stale — after
     # a build finishes, a dependency resolves, a config file changes. We used
@@ -993,8 +993,8 @@ struct LspManager(Copyable, Movable):
     # words are library symbols (``Desktop._maybe_probe_library_word``,
     # ``_library_check_step``). Slots of their own so they never disturb
     # a user's Cmd+click; answers queue in arrival order.
-    var _libprobes: List[_InflightProbe]
-    var _libprobe_done: List[LibraryProbe]
+    var _library_probes: List[_InflightProbe]
+    var _library_probes_done: List[LibraryProbe]
     # ``textDocument/prepareRename`` round-trip that gates the rename
     # flow. ``_prepare_rename_state``: 0 = unsupported / errored (host
     # falls back to a direct prompt), 1 = renameable (seed prompt with
@@ -1055,7 +1055,7 @@ struct LspManager(Copyable, Movable):
     # slot each one fills run in parallel lists; the list emptying is what
     # publishes ``_code_actions``.
     var _ca_resolve: _ResolveFanout
-    var _ca_accum: List[CodeAction]
+    var _code_actions_resolving: List[CodeAction]
     var _ca_resolve_deadline_ms: Int
     # Pending ``textDocument/rename`` request state. Same shape as the
     # code-action slots: an inflight id, an echoed origin path so a stale
@@ -1067,7 +1067,7 @@ struct LspManager(Copyable, Movable):
     # the same edit-application path rename/code-actions use.
     # ``.text`` is the buffer the edits are for; the host drops them if
     # the buffer has moved on (typing, a merged outside write) by the time
-    # they arrive. Same for ``_willsave.text``.
+    # they arrive. Same for ``_will_save.text``.
     var _formatting: _EditSlot
     # ``textDocument/onTypeFormatting`` — format-as-you-type. Fired when a
     # server-declared trigger char (``}``/``;``/newline/…) is typed; the
@@ -1075,7 +1075,7 @@ struct LspManager(Copyable, Movable):
     # applied without saving (distinct from the on-save formatting slot).
     # ``.text`` matters even more here: the next keystroke usually lands
     # before the edits do.
-    var _ontype: _EditSlot
+    var _on_type: _EditSlot
     # ``textDocument/moniker`` — cross-repo symbol identity (scheme +
     # identifier). Rendered as a one-line status string; parked here.
     var _moniker: _Slot[String]
@@ -1104,11 +1104,11 @@ struct LspManager(Copyable, Movable):
     # debug frame. We render the ``InlineValueText`` variant (server gives
     # the text directly) as end-of-line annotations, parked here as (row,
     # text) carriers. (The variable-lookup / evaluable-expression variants
-    # go to ``_inlineval_exprs`` for a DAP ``evaluate``.)
-    var _inlineval: _EditSlot
+    # go to ``_inline_value_exprs`` for a DAP ``evaluate``.)
+    var _inline_value: _EditSlot
     # The variable-lookup / evaluable-expression inline values: (row, expr)
     # carriers the host evaluates via DAP, then renders as ``expr = value``.
-    var _inlineval_exprs: List[TextEditEntry]
+    var _inline_value_exprs: List[TextEditEntry]
     # ``textDocument/foldingRange`` — collapsible regions. Parked as range
     # carriers (start_line..end_line). The editor marks region starts; full
     # collapse (which needs fold-aware cursor/scroll/layout) is deferred.
@@ -1135,11 +1135,11 @@ struct LspManager(Copyable, Movable):
     var _inflight_codelens_resolve_id: String
     var _codelens_resolve_queue: List[JsonValue]
     var _codelens_resolve_row: Int
-    var _codelens_accum: List[TextEditEntry]
+    var _codelens_resolving: List[TextEditEntry]
     # ``textDocument/documentLink`` — clickable links (range + target uri),
     # parked as range carriers with ``new_text`` = the target. Links
     # without a ``target`` are held back until ``documentLink/resolve``
-    # fills it in (``_dl_resolve`` below).
+    # fills it in (``_doclink_resolve`` below).
     var _doclinks: _EditSlot
     # ``documentLink/resolve`` fan-out. Unlike the code-action one this does
     # *not* gate publication: links are decorative, so the list is published
@@ -1147,8 +1147,8 @@ struct LspManager(Copyable, Movable):
     # the full list every time, because the host replaces its link set on
     # each take — handing it only the newly-resolved ones would drop the
     # rest.
-    var _dl_resolve: _ResolveFanout
-    var _dl_accum: List[TextEditEntry]
+    var _doclink_resolve: _ResolveFanout
+    var _doclinks_resolving: List[TextEditEntry]
     # Server-initiated status: ``$/progress`` (work-done progress) and
     # ``window/showMessage``. Parked for the host to surface in the status
     # bar — progress only when ``lsp_server_progress`` is on.
@@ -1165,7 +1165,7 @@ struct LspManager(Copyable, Movable):
     # in ``_hierarchy`` (whose id is the prepare request's) and surfaced
     # through the references picker.
     var _hierarchy: _Slot[List[FileLocation]]
-    var _inflight_hier_followup_id: String
+    var _inflight_hierarchy_followup_id: String
     var _hierarchy_followup: String
     var _hierarchy_word: String
     # ``textDocument/documentColor`` — per-color swatch ``Highlight``s
@@ -1188,8 +1188,8 @@ struct LspManager(Copyable, Movable):
     # ``textDocument/willSaveWaitUntil`` — the server returns a
     # ``TextEdit[]`` to apply before the buffer is written (e.g. organize
     # imports / final-newline). Parked like the formatting edits; the host
-    # applies them then writes (see ``_drain_willsave``).
-    var _willsave: _EditSlot
+    # applies them then writes (see ``_drain_will_save``).
+    var _will_save: _EditSlot
     # ``window/showMessageRequest`` — a server request that blocks until the
     # client replies with the chosen ``MessageActionItem`` (or null). We
     # park the message + action titles + the request id, surface a modal,
@@ -1209,8 +1209,8 @@ struct LspManager(Copyable, Movable):
     # Server-driven ``workspace/applyEdit`` (e.g. after executeCommand):
     # the parsed WorkspaceEdit, parked for the host to apply project-wide.
     # We optimistically reply ``applied: true`` and apply next frame.
-    var _applyedit_file_edits: List[CodeActionFileEdit]
-    var _applyedit_pending: Bool
+    var _apply_edit_file_edits: List[CodeActionFileEdit]
+    var _apply_edit_pending: Bool
     var _root_uri: String
     var _language_id: String
     var _argv: List[String]      # captured argv from start_with for the info dialog
@@ -1276,7 +1276,7 @@ struct LspManager(Copyable, Movable):
         self._remap = _PositionRemapper(POS_UTF8)
         self._req_uris = List[_IdText]()
         self._awaited = List[_Awaited]()
-        self._last_rx_ms = 0
+        self._last_received_ms = 0
         self._refresh_doc_features = False
         self._refresh_diagnostics = False
         self._close_stage = _CLOSE_IDLE
@@ -1302,8 +1302,8 @@ struct LspManager(Copyable, Movable):
         self._log_checked_ms = -_LOG_RECHECK_MS
         self._nav = _Slot[Optional[FileLocation]]()
         self._nav_word = String("")
-        self._libprobes = List[_InflightProbe]()
-        self._libprobe_done = List[LibraryProbe]()
+        self._library_probes = List[_InflightProbe]()
+        self._library_probes_done = List[LibraryProbe]()
         self._prepare_rename = _Slot[String]()
         self._prepare_rename_state = 0
         self._references = _Slot[List[FileLocation]]()
@@ -1321,11 +1321,11 @@ struct LspManager(Copyable, Movable):
         self._hover_col = 0
         self._code_actions = _Slot[List[CodeAction]]()
         self._ca_resolve = _ResolveFanout()
-        self._ca_accum = List[CodeAction]()
+        self._code_actions_resolving = List[CodeAction]()
         self._ca_resolve_deadline_ms = 0
         self._rename = _Slot[List[CodeActionFileEdit]]()
         self._formatting = _EditSlot()
-        self._ontype = _EditSlot()
+        self._on_type = _EditSlot()
         self._moniker = _Slot[String]()
         self._color_presentation = _Slot[List[String]]()
         self._color_presentation_edits = List[TextEditEntry]()
@@ -1337,8 +1337,8 @@ struct LspManager(Copyable, Movable):
         self._inline_completion_row = 0
         self._inline_completion_col = 0
         self._linked = _EditSlot()
-        self._inlineval = _EditSlot()
-        self._inlineval_exprs = List[TextEditEntry]()
+        self._inline_value = _EditSlot()
+        self._inline_value_exprs = List[TextEditEntry]()
         self._folding = _EditSlot()
         self._doc_highlight = _EditSlot()
         self._signature = _Slot[String]()
@@ -1347,23 +1347,23 @@ struct LspManager(Copyable, Movable):
         self._inflight_codelens_resolve_id = String("")
         self._codelens_resolve_queue = List[JsonValue]()
         self._codelens_resolve_row = 0
-        self._codelens_accum = List[TextEditEntry]()
+        self._codelens_resolving = List[TextEditEntry]()
         self._doclinks = _EditSlot()
-        self._dl_resolve = _ResolveFanout()
-        self._dl_accum = List[TextEditEntry]()
+        self._doclink_resolve = _ResolveFanout()
+        self._doclinks_resolving = List[TextEditEntry]()
         self._progress_note = String("")
         self._has_progress_note = False
         self._server_message = String("")
         self._has_server_message = False
         self._selection_range = _EditSlot()
         self._hierarchy = _Slot[List[FileLocation]]()
-        self._inflight_hier_followup_id = String("")
+        self._inflight_hierarchy_followup_id = String("")
         self._hierarchy_followup = String("")
         self._hierarchy_word = String("")
         self._colors = _Slot[List[Highlight]]()
         self._pull_diagnostics = List[_IdText]()
         self._pulled_paths = List[String]()
-        self._willsave = _EditSlot()
+        self._will_save = _EditSlot()
         self._message_request_pending = False
         self._message_request_id = Optional[JsonValue]()
         self._message_request_message = String("")
@@ -1373,8 +1373,8 @@ struct LspManager(Copyable, Movable):
         self._show_doc_external = False
         self._show_doc_line = 0
         self._show_doc_char = 0
-        self._applyedit_file_edits = List[CodeActionFileEdit]()
-        self._applyedit_pending = False
+        self._apply_edit_file_edits = List[CodeActionFileEdit]()
+        self._apply_edit_pending = False
         self._root_uri = String("")
         self._language_id = String("")
         self._argv = List[String]()
@@ -1598,11 +1598,11 @@ struct LspManager(Copyable, Movable):
         var trace_info = stat_file(debug_log_path(String("turbokod-lsp.log")))
         if trace_info.ok:
             var trace_path = trace_path_str + String("\0")
-            var tfd = external_call["creat", Int32](
+            var trace_fd = external_call["creat", Int32](
                 trace_path.unsafe_ptr(), Int32(0o644),
             )
-            if Int(tfd) >= 0:
-                client.process.own_trace_fd(tfd)
+            if Int(trace_fd) >= 0:
+                client.process.own_trace_fd(trace_fd)
                 var header = String("session start argv:")
                 for ref argument in argv:
                     header = header + String(" ") + argument
@@ -1688,9 +1688,9 @@ struct LspManager(Copyable, Movable):
         converted to the negotiated encoding exactly once, and so the
         request's document is remembered for remapping the response."""
         var uri = String("")
-        var tdi = params.object_index(String("textDocument"))
-        if tdi >= 0:
-            uri = json_get_string(params.obj_v[tdi].value, String("uri"))
+        var document_index = params.object_index(String("textDocument"))
+        if document_index >= 0:
+            uri = json_get_string(params.obj_v[document_index].value, String("uri"))
         var id = self._send_wire(method, params, True)
         if len(id.as_bytes()) > 0:
             if len(self._awaited) >= _AWAITED_MAX:
@@ -1732,7 +1732,7 @@ struct LspManager(Copyable, Movable):
         if self.state != _STATE_READY:
             return -1
         for ref request in self._awaited:
-            if request.sent_ms < self._last_rx_ms:
+            if request.sent_ms < self._last_received_ms:
                 continue
             return monotonic_ms() - request.sent_ms
         return -1
@@ -2002,9 +2002,9 @@ struct LspManager(Copyable, Movable):
                     return True
                 if not maybe:
                     break
-                var inc = maybe.take()
-                if inc.kind == LSP_RESPONSE and inc.id \
-                        and json_rpc_id(inc.id.value()) \
+                var incoming = maybe.take()
+                if incoming.kind == LSP_RESPONSE and incoming.id \
+                        and json_rpc_id(incoming.id.value()) \
                             == self._close_shutdown_id:
                     acked = True
                     break
@@ -2332,30 +2332,30 @@ struct LspManager(Copyable, Movable):
         if self.state != _STATE_READY \
                 or not self.server_supports_will_save_wait_until():
             return False
-        self._willsave.text = text.copy()
+        self._will_save.text = text.copy()
         self._send_open_or_change(path, text^)
         var params = self._doc_params(path)
         params.put(String("reason"), json_int(reason))
-        return self._willsave.start(
+        return self._will_save.start(
             self._request_replacing(
-                self._willsave.id.copy(),
+                self._will_save.id.copy(),
                 String("textDocument/willSaveWaitUntil"), params,
             ),
             path,
         )
 
-    def has_pending_willsave(self) -> Bool:
-        return self._willsave.ready
+    def has_pending_will_save(self) -> Bool:
+        return self._will_save.ready
 
-    def pending_willsave_path(self) -> String:
-        return self._willsave.path
+    def pending_will_save_path(self) -> String:
+        return self._will_save.path
 
-    def pending_willsave_text(self) -> String:
+    def pending_will_save_text(self) -> String:
         """The buffer text the pending willSaveWaitUntil was made against."""
-        return self._willsave.text
+        return self._will_save.text
 
-    def take_willsave_edits(mut self) -> List[TextEditEntry]:
-        return self._willsave.take()
+    def take_will_save_edits(mut self) -> List[TextEditEntry]:
+        return self._will_save.take()
 
     def request_definition(
         mut self, path: String, line: Int, character: Int,
@@ -2556,7 +2556,7 @@ struct LspManager(Copyable, Movable):
         ``tag`` comes back with the answer (who asked). False while
         ``limit`` probes are already in flight or the server isn't
         ready."""
-        if self.state != _STATE_READY or len(self._libprobes) >= limit:
+        if self.state != _STATE_READY or len(self._library_probes) >= limit:
             return False
         self._send_open_or_change(path, text^)
         var params = self._position_params(path, line, character)
@@ -2565,44 +2565,44 @@ struct LspManager(Copyable, Movable):
             id = self._send_request(String("textDocument/definition"), params)
         except:
             return False
-        self._libprobes.append(_InflightProbe(id^, word^, tag, monotonic_ms()))
+        self._library_probes.append(_InflightProbe(id^, word^, tag, monotonic_ms()))
         return True
 
     def library_probes_inflight(self) -> Int:
-        return len(self._libprobes)
+        return len(self._library_probes)
 
     def library_probes_inflight_tagged(self, tag: Int) -> Int:
         var n = 0
-        for ref probe in self._libprobes:
+        for ref probe in self._library_probes:
             if probe.tag == tag:
                 n += 1
         return n
 
     def has_library_probe(self) -> Bool:
         """True iff a probe's answer is parked."""
-        return len(self._libprobe_done) > 0
+        return len(self._library_probes_done) > 0
 
     def take_library_probe(mut self) -> LibraryProbe:
         """Move out the oldest parked answer."""
-        return self._libprobe_done.pop(0)
+        return self._library_probes_done.pop(0)
 
     def _expire_library_probes(mut self):
         """Give up on probes the server hasn't answered in time, so a
         wedged server can't stall Project ▸ Spelling's library check."""
         var now = monotonic_ms()
         var probe_index = 0
-        while probe_index < len(self._libprobes):
-            if now - self._libprobes[probe_index].sent_ms < _LIBPROBE_TIMEOUT_MS:
+        while probe_index < len(self._library_probes):
+            if now - self._library_probes[probe_index].sent_ms < _LIBRARY_PROBE_TIMEOUT_MS:
                 probe_index += 1
                 continue
-            var p = self._libprobes.pop(probe_index)
-            self._libprobe_done.append(LibraryProbe(
+            var p = self._library_probes.pop(probe_index)
+            self._library_probes_done.append(LibraryProbe(
                 p.word, Optional[FileLocation](), p.tag, False,
             ))
 
-    def _libprobe_slot(self, id: String) -> Int:
-        for probe_index in range(len(self._libprobes)):
-            if self._libprobes[probe_index].id == id:
+    def _library_probe_slot(self, id: String) -> Int:
+        for probe_index in range(len(self._library_probes)):
+            if self._library_probes[probe_index].id == id:
                 return probe_index
         return -1
 
@@ -2643,9 +2643,9 @@ struct LspManager(Copyable, Movable):
         """Return ``(state, placeholder)`` and clear the pending flag.
         ``state``: 0 unsupported/error, 1 renameable, 2 not renameable."""
         var st = self._prepare_rename_state
-        var ph = self._prepare_rename.take()
+        var placeholder = self._prepare_rename.take()
         self._prepare_rename_state = 0
-        return (st, ph^)
+        return (st, placeholder^)
 
     def request_references(
         mut self, path: String, line: Int, character: Int,
@@ -3092,15 +3092,15 @@ struct LspManager(Copyable, Movable):
         grows edits underneath it. When nothing needs resolving — the common
         case, and every server that isn't rust-analyzer — this publishes
         immediately and costs a single empty-list check."""
-        self._ca_accum = actions^
+        self._code_actions_resolving = actions^
         self._ca_resolve = _ResolveFanout()
         if not self.server_supports_code_action_resolve():
             self._publish_code_actions_if_settled()
             return
         var raws = List[JsonValue]()
         var slots = List[Int]()
-        for code_action_index in range(len(self._ca_accum)):
-            ref a = self._ca_accum[code_action_index]
+        for code_action_index in range(len(self._code_actions_resolving)):
+            ref a = self._code_actions_resolving[code_action_index]
             if len(a.file_edits) == 0 and a.unresolved:
                 raws.append(a.unresolved.value().copy())
                 slots.append(code_action_index)
@@ -3123,8 +3123,8 @@ struct LspManager(Copyable, Movable):
         outstanding. Idempotent — safe to call after every resolve."""
         if self._ca_resolve.pending() > 0:
             return
-        var settled = self._ca_accum^
-        self._ca_accum = List[CodeAction]()
+        var settled = self._code_actions_resolving^
+        self._code_actions_resolving = List[CodeAction]()
         self._code_actions.publish(settled^)
         self._ca_resolve_deadline_ms = 0
 
@@ -3305,12 +3305,12 @@ struct LspManager(Copyable, Movable):
         )
         if not p_opt or not p_opt.value().is_object():
             return String("")
-        var prov = p_opt.value().copy()
+        var provider = p_opt.value().copy()
         var out = String("")
-        var first = prov.object_get(String("firstTriggerCharacter"))
+        var first = provider.object_get(String("firstTriggerCharacter"))
         if first and first.value().is_string():
             out = out + first.value().as_str()
-        var more = prov.object_get(String("moreTriggerCharacter"))
+        var more = provider.object_get(String("moreTriggerCharacter"))
         if more and more.value().is_array():
             var arr = more.value().copy()
             for ref element in arr.arr_v:
@@ -3328,27 +3328,27 @@ struct LspManager(Copyable, Movable):
         saving."""
         if self.state != _STATE_READY:
             return False
-        self._ontype.text = text.copy()
+        self._on_type.text = text.copy()
         self._send_open_or_change(path, text^)
         var params = self._position_params(path, line, character)
         params.put(String("ch"), json_str(ch))
         params.put(String("options"), _formatting_options(tab_size, insert_spaces))
-        return self._ontype.start(
+        return self._on_type.start(
             self._request_replacing(
-                self._ontype.id.copy(), String("textDocument/onTypeFormatting"), params), path,
+                self._on_type.id.copy(), String("textDocument/onTypeFormatting"), params), path,
         )
 
-    def has_pending_ontype(self) -> Bool:
-        return self._ontype.ready
+    def has_pending_on_type(self) -> Bool:
+        return self._on_type.ready
 
-    def pending_ontype_path(self) -> String:
-        return self._ontype.path
+    def pending_on_type_path(self) -> String:
+        return self._on_type.path
 
-    def pending_ontype_text(self) -> String:
-        return self._ontype.text
+    def pending_on_type_text(self) -> String:
+        return self._on_type.text
 
-    def take_ontype_edits(mut self) -> List[TextEditEntry]:
-        return self._ontype.take()
+    def take_on_type_edits(mut self) -> List[TextEditEntry]:
+        return self._on_type.take()
 
     def request_moniker(
         mut self, path: String, line: Int, character: Int, var text: String,
@@ -3501,25 +3501,25 @@ struct LspManager(Copyable, Movable):
         var stopped = _lsp_range(stopped_line, 0, stopped_line, 0)
         context.put(String("stoppedLocation"), stopped)
         params.put(String("context"), context)
-        if not self._inlineval.start(
+        if not self._inline_value.start(
             self._request_replacing(
-                self._inlineval.id.copy(), String("textDocument/inlineValue"), params),
+                self._inline_value.id.copy(), String("textDocument/inlineValue"), params),
         ):
             return False
-        self._inlineval_exprs = List[TextEditEntry]()
+        self._inline_value_exprs = List[TextEditEntry]()
         return True
 
     def has_inline_values(self) -> Bool:
-        return self._inlineval.ready
+        return self._inline_value.ready
 
     def take_inline_values(mut self) -> List[TextEditEntry]:
-        return self._inlineval.take()
+        return self._inline_value.take()
 
     def take_inline_value_exprs(mut self) -> List[TextEditEntry]:
         """The variable-lookup / evaluable inline values as (row, expr)
         carriers for the host to evaluate via DAP. Cleared on take."""
-        var out = self._inlineval_exprs^
-        self._inlineval_exprs = List[TextEditEntry]()
+        var out = self._inline_value_exprs^
+        self._inline_value_exprs = List[TextEditEntry]()
         return out^
 
     def request_folding_ranges(
@@ -3635,7 +3635,7 @@ struct LspManager(Copyable, Movable):
             return False
         self._inflight_codelens_resolve_id = String("")
         self._codelens_resolve_queue = List[JsonValue]()
-        self._codelens_accum = List[TextEditEntry]()
+        self._codelens_resolving = List[TextEditEntry]()
         return True
 
     def server_supports_codelens_resolve(self) -> Bool:
@@ -3705,23 +3705,23 @@ struct LspManager(Copyable, Movable):
         computed during the parse walk — nothing here re-derives which links
         needed resolving, so there is no second filter to drift out of step
         and pair a target with the wrong link."""
-        self._dl_accum = parsed.links.copy()
-        self._dl_resolve = _ResolveFanout()
+        self._doclinks_resolving = parsed.links.copy()
+        self._doclink_resolve = _ResolveFanout()
         # Publish immediately: a resolvable link is merely missing until its
         # target arrives, so there's nothing to gain from making the ones we
         # already have wait on a round-trip.
         self._publish_document_links()
         if not self.server_supports_document_link_resolve():
             return
-        self._dl_resolve = self._send_resolves(
+        self._doclink_resolve = self._send_resolves(
             String("documentLink/resolve"), parsed.unresolved_raw,
             parsed.unresolved_slots,
         )
-        if self._dl_resolve.pending() > 0:
+        if self._doclink_resolve.pending() > 0:
             if self._logging():
                 _lsp_debug_write(
                     String("→ documentLink/resolve x")
-                    + String(self._dl_resolve.pending())
+                    + String(self._doclink_resolve.pending())
                     + String(" lang=") + self._language_id,
                 )
 
@@ -3752,7 +3752,7 @@ struct LspManager(Copyable, Movable):
         outright. A server that never answers the resolve therefore degrades
         to exactly the old behavior."""
         var out = List[TextEditEntry]()
-        for ref link in self._dl_accum:
+        for ref link in self._doclinks_resolving:
             if len(link.new_text.as_bytes()) > 0:
                 out.append(link)
         self._doclinks.publish(out^)
@@ -3860,10 +3860,10 @@ struct LspManager(Copyable, Movable):
         if not self._hierarchy.start(sent):
             return False
         # A superseded flow already past its prepare step is cancelled too.
-        if len(self._inflight_hier_followup_id.as_bytes()) > 0:
-            var followup = self._inflight_hier_followup_id^
-            self._inflight_hier_followup_id = String("")
-            self._send_cancel(followup^, self._hierarchy_followup.copy())
+        if len(self._inflight_hierarchy_followup_id.as_bytes()) > 0:
+            var followup_id = self._inflight_hierarchy_followup_id^
+            self._inflight_hierarchy_followup_id = String("")
+            self._send_cancel(followup_id^, self._hierarchy_followup.copy())
         self._hierarchy_followup = followup_method
         self._hierarchy_word = word^
         return True
@@ -3919,15 +3919,15 @@ struct LspManager(Copyable, Movable):
         self._refresh_diagnostics = False
         return was
 
-    def has_pending_applyedit(self) -> Bool:
-        return self._applyedit_pending
+    def has_pending_apply_edit(self) -> Bool:
+        return self._apply_edit_pending
 
     def take_applyedit(mut self) -> List[CodeActionFileEdit]:
         """Move out a server-driven ``workspace/applyEdit`` payload (parsed
         per-file edit groups). The host applies it project-wide."""
-        var out = self._applyedit_file_edits^
-        self._applyedit_file_edits = List[CodeActionFileEdit]()
-        self._applyedit_pending = False
+        var out = self._apply_edit_file_edits^
+        self._apply_edit_file_edits = List[CodeActionFileEdit]()
+        self._apply_edit_pending = False
         return out^
 
     # --- frame-tick driver -------------------------------------------------
@@ -4025,7 +4025,7 @@ struct LspManager(Copyable, Movable):
             if not maybe:
                 return resolved
             var msg = maybe.take()
-            self._last_rx_ms = monotonic_ms()
+            self._last_received_ms = monotonic_ms()
             if msg.kind == LSP_NOTIFICATION:
                 if msg.method and msg.params:
                     var method = msg.method.value()
@@ -4139,10 +4139,10 @@ struct LspManager(Copyable, Movable):
                 )
                 continue
             if id == self._inflight_completion_resolve_id:
-                var r_aux = List[TextEditEntry]()
+                var extra_edits = List[TextEditEntry]()
                 var r_detail = String("")
                 if msg.result and msg.result.value().is_object():
-                    r_aux = _parse_additional_text_edits(msg.result.value())
+                    extra_edits = _parse_additional_text_edits(msg.result.value())
                     r_detail = json_get_string(
                         msg.result.value(), String("detail"), r_detail,
                     )
@@ -4150,9 +4150,9 @@ struct LspManager(Copyable, Movable):
                     _lsp_debug_write(
                         String("← resolve response id=") + id
                         + String(" lang=") + self._language_id
-                        + String(" aux=") + String(len(r_aux)),
+                        + String(" aux=") + String(len(extra_edits)),
                     )
-                self._completion_resolve_aux = r_aux^
+                self._completion_resolve_aux = extra_edits^
                 self._completion_resolve_detail = r_detail^
                 self._has_completion_resolve_result = True
                 self._inflight_completion_resolve_id = String("")
@@ -4187,13 +4187,13 @@ struct LspManager(Copyable, Movable):
                     var resolved_edit = _parse_workspace_edit(
                         _code_action_edit_of(msg.result.value()),
                     )
-                    self._ca_accum[ca_slot].file_edits = \
+                    self._code_actions_resolving[ca_slot].file_edits = \
                         resolved_edit.file_edits.copy()
                     # A resolve may also be where the Command shows up.
-                    if len(self._ca_accum[ca_slot].command.as_bytes()) == 0:
+                    if len(self._code_actions_resolving[ca_slot].command.as_bytes()) == 0:
                         var cmd = _code_action_command_of(msg.result.value())
-                        self._ca_accum[ca_slot].command = cmd[0]
-                        self._ca_accum[ca_slot].command_args = cmd[1].copy()
+                        self._code_actions_resolving[ca_slot].command = cmd[0]
+                        self._code_actions_resolving[ca_slot].command_args = cmd[1].copy()
                 self._ca_resolve.drop(id)
                 self._publish_code_actions_if_settled()
                 continue
@@ -4225,13 +4225,13 @@ struct LspManager(Copyable, Movable):
                     )
                 self._nav.finish(nav^)
                 continue
-            var lp_slot = self._libprobe_slot(id)
-            if lp_slot >= 0:
+            var library_slot = self._library_probe_slot(id)
+            if library_slot >= 0:
                 var probe = Optional[FileLocation]()
                 if msg.result:
                     probe = _parse_definition_result(msg.result.value())
-                var p = self._libprobes.pop(lp_slot)
-                self._libprobe_done.append(LibraryProbe(
+                var p = self._library_probes.pop(library_slot)
+                self._library_probes_done.append(LibraryProbe(
                     p.word, probe, p.tag, True,
                 ))
                 continue
@@ -4240,16 +4240,16 @@ struct LspManager(Copyable, Movable):
                 # success with null → not renameable (2); an error
                 # response (method unsupported) → fall back (0).
                 var st = 0
-                var ph = String("")
+                var placeholder = String("")
                 if msg.result:
-                    ref rv = msg.result.value()
-                    if rv.is_null():
+                    ref result = msg.result.value()
+                    if result.is_null():
                         st = 2
-                    elif rv.is_object():
+                    elif result.is_object():
                         st = 1
-                        ph = _parse_prepare_rename_placeholder(rv)
+                        placeholder = _parse_prepare_rename_placeholder(result)
                 self._prepare_rename_state = st
-                self._prepare_rename.finish(ph^)
+                self._prepare_rename.finish(placeholder^)
                 continue
             if self._formatting.owns(id):
                 self._formatting.settle[_parse_text_edits](msg.result)
@@ -4257,8 +4257,8 @@ struct LspManager(Copyable, Movable):
                     String("formatting"), id, String("edits"), len(self._formatting.value),
                 )
                 continue
-            if self._ontype.owns(id):
-                self._ontype.settle[_parse_text_edits](msg.result)
+            if self._on_type.owns(id):
+                self._on_type.settle[_parse_text_edits](msg.result)
                 continue
             if self._moniker.owns(id):
                 self._moniker.settle[_parse_monikers](msg.result)
@@ -4291,14 +4291,14 @@ struct LspManager(Copyable, Movable):
             if self._linked.owns(id):
                 self._linked.settle[_parse_linked_ranges](msg.result)
                 continue
-            if self._inlineval.owns(id):
-                var iv = List[TextEditEntry]()
-                var ive = List[TextEditEntry]()
+            if self._inline_value.owns(id):
+                var values = List[TextEditEntry]()
+                var value_exprs = List[TextEditEntry]()
                 if msg.result:
-                    iv = _parse_inline_values(msg.result.value())
-                    ive = _parse_inline_value_exprs(msg.result.value())
-                self._inlineval_exprs = ive^
-                self._inlineval.finish(iv^)
+                    values = _parse_inline_values(msg.result.value())
+                    value_exprs = _parse_inline_value_exprs(msg.result.value())
+                self._inline_value_exprs = value_exprs^
+                self._inline_value.finish(values^)
                 continue
             if self._folding.owns(id):
                 self._folding.settle[_parse_folding_ranges](msg.result)
@@ -4313,14 +4313,14 @@ struct LspManager(Copyable, Movable):
                 self._inlay.settle[_parse_inlay_hints](msg.result)
                 continue
             if self._codelens.owns(id):
-                self._codelens_accum = List[TextEditEntry]()
+                self._codelens_resolving = List[TextEditEntry]()
                 self._codelens_resolve_queue = List[JsonValue]()
                 if msg.result:
-                    self._codelens_accum = _parse_code_lens(msg.result.value())
+                    self._codelens_resolving = _parse_code_lens(msg.result.value())
                     if self.server_supports_codelens_resolve():
                         self._codelens_resolve_queue = \
                             _collect_unresolved_lenses(msg.result.value())
-                self._codelens.finish(self._codelens_accum.copy())
+                self._codelens.finish(self._codelens_resolving.copy())
                 # Kick off resolving lenses that shipped without a title.
                 self._send_next_codelens_resolve()
                 continue
@@ -4329,12 +4329,12 @@ struct LspManager(Copyable, Movable):
                 if msg.result and msg.result.value().is_object():
                     var title = _codelens_title_of(msg.result.value())
                     if len(title.as_bytes()) > 0:
-                        self._codelens_accum.append(TextEditEntry(
+                        self._codelens_resolving.append(TextEditEntry(
                             self._codelens_resolve_row, 0,
                             self._codelens_resolve_row, 0,
                             String("‹") + title + String("›"),
                         ))
-                        self._codelens.publish(self._codelens_accum.copy())
+                        self._codelens.publish(self._codelens_resolving.copy())
                 # Chain the next queued lens, if any.
                 self._send_next_codelens_resolve()
                 continue
@@ -4345,13 +4345,13 @@ struct LspManager(Copyable, Movable):
                 self._doclinks.id = String("")
                 self._start_document_link_resolves(parsed)
                 continue
-            var dl_slot = self._dl_resolve.slot(id)
-            if dl_slot >= 0:
+            var link_slot = self._doclink_resolve.slot(id)
+            if link_slot >= 0:
                 if msg.result and msg.result.value().is_object():
                     var target = _document_link_target_of(msg.result.value())
                     if len(target.as_bytes()) > 0:
-                        self._dl_accum[dl_slot].new_text = target
-                self._dl_resolve.drop(id)
+                        self._doclinks_resolving[link_slot].new_text = target
+                self._doclink_resolve.drop(id)
                 # Re-publish the whole list, not just this link.
                 self._publish_document_links()
                 continue
@@ -4373,58 +4373,58 @@ struct LspManager(Copyable, Movable):
                     # handing it a field of ``self`` directly aliases.
                     var hier_method = self._hierarchy_followup
                     try:
-                        self._inflight_hier_followup_id = \
+                        self._inflight_hierarchy_followup_id = \
                             self._send_request(hier_method, hierarchy_params)
                     except:
-                        self._inflight_hier_followup_id = String("")
+                        self._inflight_hierarchy_followup_id = String("")
                         self._hierarchy.finish(List[FileLocation]())
                 else:
                     # No symbol here → empty result so the host can notice.
                     self._hierarchy.finish(List[FileLocation]())
                 continue
-            if len(self._inflight_hier_followup_id.as_bytes()) > 0 \
-                    and id == self._inflight_hier_followup_id:
+            if len(self._inflight_hierarchy_followup_id.as_bytes()) > 0 \
+                    and id == self._inflight_hierarchy_followup_id:
                 var hits = List[FileLocation]()
                 if msg.result:
                     hits = _parse_hierarchy_result(msg.result.value())
                 self._hierarchy.finish(hits^)
-                self._inflight_hier_followup_id = String("")
+                self._inflight_hierarchy_followup_id = String("")
                 continue
             if self._colors.owns(id):
                 self._colors.settle[_parse_document_colors](msg.result)
                 continue
             var pull_slot = -1
-            for pk in range(len(self._pull_diagnostics)):
-                if self._pull_diagnostics[pk].key == id:
-                    pull_slot = pk
+            for pull_index in range(len(self._pull_diagnostics)):
+                if self._pull_diagnostics[pull_index].key == id:
+                    pull_slot = pull_index
                     break
             if pull_slot >= 0:
                 # Pull-diagnostics report. A "full" report (or any object
                 # carrying ``items``) replaces the bucket — an empty
                 # ``items`` array is a valid "all clear". An "unchanged"
                 # report means reuse what we have, so leave the bucket be.
-                var ppath = self._pull_diagnostics.pop(pull_slot).text
+                var pull_path = self._pull_diagnostics.pop(pull_slot).text
                 if msg.result and msg.result.value().is_object():
                     var rep = msg.result.value().copy()
                     var kind = json_get_string(rep, String("kind"))
                     if kind != String("unchanged"):
                         var items_opt = rep.object_get(String("items"))
-                        var pdiags = List[Diagnostic]()
+                        var pull_diagnostics = List[Diagnostic]()
                         if items_opt and items_opt.value().is_array():
-                            pdiags = _parse_diagnostics_array(items_opt.value())
+                            pull_diagnostics = _parse_diagnostics_array(items_opt.value())
                         if self._logging():
                             _lsp_debug_write(
                                 String("← pull diagnostic response id=") + id
-                                + String(" path=") + ppath
-                                + String(" count=") + String(len(pdiags)),
+                                + String(" path=") + pull_path
+                                + String(" count=") + String(len(pull_diagnostics)),
                             )
-                        self._store_diagnostics(ppath, pdiags^)
-                self._clear_diagnostic_inflight(ppath, 0)
+                        self._store_diagnostics(pull_path, pull_diagnostics^)
+                self._clear_diagnostic_inflight(pull_path, 0)
                 continue
-            if self._willsave.owns(id):
-                self._willsave.settle[_parse_text_edits](msg.result)
+            if self._will_save.owns(id):
+                self._will_save.settle[_parse_text_edits](msg.result)
                 self._log_response(
-                    String("willSaveWaitUntil"), id, String("edits"), len(self._willsave.value),
+                    String("willSaveWaitUntil"), id, String("edits"), len(self._will_save.value),
                 )
                 continue
         return resolved
@@ -4665,17 +4665,17 @@ struct LspManager(Copyable, Movable):
         var m = msg_opt.value().as_str()
         if len(m.as_bytes()) == 0:
             return
-        var sev = String("L")
+        var severity = String("L")
         var type_opt = params.object_get(String("type"))
         if type_opt and type_opt.value().is_int():
             var t = type_opt.value().as_int()
             if t == 1:
-                sev = String("E")
+                severity = String("E")
             elif t == 2:
-                sev = String("W")
+                severity = String("W")
             elif t == 3:
-                sev = String("I")
-        self._append_log(String("[") + sev + String("] ") + m)
+                severity = String("I")
+        self._append_log(String("[") + severity + String("] ") + m)
 
     def _append_log(mut self, var line: String):
         """Append one line (a newline is added) to the 16 KB-capped log
@@ -4887,8 +4887,8 @@ struct LspManager(Copyable, Movable):
                     )
                     if regs_opt and regs_opt.value().is_array():
                         var regs = regs_opt.value().copy()
-                        for ri in range(regs.array_len()):
-                            var reg = regs.array_at(ri)
+                        for registration_index in range(regs.array_len()):
+                            var reg = regs.array_at(registration_index)
                             if not reg.is_object():
                                 continue
                             var m_opt = reg.object_get(String("method"))
@@ -4949,8 +4949,8 @@ struct LspManager(Copyable, Movable):
                         edits = _parse_workspace_edit_file_edits(edit_opt.value())
                 var edit_count = len(edits)
                 var applied = edit_count > 0
-                self._applyedit_file_edits = edits^
-                self._applyedit_pending = applied
+                self._apply_edit_file_edits = edits^
+                self._apply_edit_pending = applied
                 var response = json_object()
                 response.put(String("applied"), json_bool(applied))
                 self._log_server_request(
@@ -4965,11 +4965,11 @@ struct LspManager(Copyable, Movable):
                 # showMessage with a mandatory (null) reply — surface it and
                 # answer null now. A second request while one is pending is
                 # declined (null) so the first isn't orphaned.
-                var rmsg = String("")
-                var ractions = List[String]()
+                var message = String("")
+                var actions = List[String]()
                 if msg.params and msg.params.value().is_object():
                     var p = msg.params.value().copy()
-                    rmsg = json_get_string(p, String("message"), rmsg)
+                    message = json_get_string(p, String("message"), message)
                     var a_opt = p.object_get(String("actions"))
                     if a_opt and a_opt.value().is_array():
                         var arr = a_opt.value().copy()
@@ -4978,17 +4978,17 @@ struct LspManager(Copyable, Movable):
                             if item.is_object():
                                 var t_opt = item.object_get(String("title"))
                                 if t_opt and t_opt.value().is_string():
-                                    ractions.append(t_opt.value().as_str())
-                if self._message_request_pending or len(ractions) == 0:
-                    if not self._message_request_pending and len(rmsg.as_bytes()) > 0:
+                                    actions.append(t_opt.value().as_str())
+                if self._message_request_pending or len(actions) == 0:
+                    if not self._message_request_pending and len(message.as_bytes()) > 0:
                         self._server_message = self._language_id \
-                            + String(": ") + rmsg
+                            + String(": ") + message
                         self._has_server_message = True
                     self._reply(id, json_null())
                     return
                 self._message_request_id = Optional[JsonValue](id.copy())
-                self._message_request_message = rmsg^
-                self._message_request_actions = ractions^
+                self._message_request_message = message^
+                self._message_request_actions = actions^
                 self._message_request_pending = True
                 self._log_server_request(
                     method, id_label, String(" actions=") + String(len(self._message_request_actions)),
@@ -5096,11 +5096,11 @@ struct LspManager(Copyable, Movable):
                 self._capabilities = Optional[JsonValue](
                     caps_opt.value().copy(),
                 )
-                var enc_opt = caps_opt.value().object_get(
+                var encoding_value = caps_opt.value().object_get(
                     String("positionEncoding"),
                 )
-                if enc_opt and enc_opt.value().is_string():
-                    self._position_encoding = enc_opt.value().as_str()
+                if encoding_value and encoding_value.value().is_string():
+                    self._position_encoding = encoding_value.value().as_str()
         self._position_encoding_tag = encoding_from_name(self._position_encoding)
         self._remap.enc = self._position_encoding_tag
         # Normalize the display string too, so an unrecognized value is
@@ -5327,8 +5327,8 @@ def _find_sphinx_source_dir(root: String) -> Optional[String]:
     candidates.append(join_path(root, String("doc")))
     candidates.append(root)
     for ref candidate in candidates:
-        var conf_path = join_path(candidate, String("conf.py"))
-        if stat_file(conf_path).ok:
+        var config_path = join_path(candidate, String("conf.py"))
+        if stat_file(config_path).ok:
             return Optional[String](candidate)
     return Optional[String]()
 
@@ -5444,9 +5444,9 @@ def _parse_prepare_rename_placeholder(value: JsonValue) -> String:
     placeholder)."""
     if not value.is_object():
         return String("")
-    var ph_opt = value.object_get(String("placeholder"))
-    if ph_opt and ph_opt.value().is_string():
-        return ph_opt.value().as_str()
+    var placeholder_value = value.object_get(String("placeholder"))
+    if placeholder_value and placeholder_value.value().is_string():
+        return placeholder_value.value().as_str()
     return String("")
 
 
@@ -5472,17 +5472,17 @@ def _parse_one_definition(value: JsonValue) -> Optional[FileLocation]:
     var ui = value.object_index(String("uri"))
     if ui < 0:
         ui = value.object_index(String("targetUri"))
-    var ri = value.object_index(String("range"))
-    if ri < 0:
-        ri = value.object_index(String("targetSelectionRange"))
-    if ri < 0:
-        ri = value.object_index(String("targetRange"))
-    if ui < 0 or ri < 0 or not value.obj_v[ui].value.is_string():
+    var range_index = value.object_index(String("range"))
+    if range_index < 0:
+        range_index = value.object_index(String("targetSelectionRange"))
+    if range_index < 0:
+        range_index = value.object_index(String("targetRange"))
+    if ui < 0 or range_index < 0 or not value.obj_v[ui].value.is_string():
         return Optional[FileLocation]()
     var path = _uri_to_path(value.obj_v[ui].value.str_v)
     if len(path.as_bytes()) == 0:
         return Optional[FileLocation]()
-    var start = _start_pos_of(value.obj_v[ri].value)
+    var start = _start_pos_of(value.obj_v[range_index].value)
     if start[0] < 0:
         return Optional[FileLocation]()
     return Optional[FileLocation](FileLocation(
@@ -5708,30 +5708,30 @@ def _parse_completion_items(arr: JsonValue, mut out: List[CompletionItem]):
         var rs_char = 0
         var re_line = 0
         var re_char = 0
-        var fmt = json_get_int(entry, String("insertTextFormat"), 1)
-        if fmt != 2:
+        var format = json_get_int(entry, String("insertTextFormat"), 1)
+        if format != 2:
             # Per LSP spec, when ``textEdit`` is provided the value of
             # ``insertText`` is ignored — textEdit is authoritative for
             # both the text to insert and the range to replace. Fall
             # back to ``insertText`` only when textEdit is absent, and
             # fall back to the label only when both are absent.
             var got_te = False
-            var tei = entry.object_index(String("textEdit"))
-            if tei >= 0 and entry.obj_v[tei].value.is_object():
-                ref te = entry.obj_v[tei].value
-                var nti = te.object_index(String("newText"))
-                if nti >= 0 and te.obj_v[nti].value.is_string():
-                    insert_text = te.obj_v[nti].value.as_str()
+            var text_edit_index = entry.object_index(String("textEdit"))
+            if text_edit_index >= 0 and entry.obj_v[text_edit_index].value.is_object():
+                ref te = entry.obj_v[text_edit_index].value
+                var new_text_index = te.object_index(String("newText"))
+                if new_text_index >= 0 and te.obj_v[new_text_index].value.is_string():
+                    insert_text = te.obj_v[new_text_index].value.as_str()
                     got_te = True
                 # ``TextEdit`` carries ``range``; ``InsertReplaceEdit``
                 # carries ``insert`` and ``replace`` — prefer ``replace``
                 # so accepting overwrites existing text rather than
                 # leaving a suffix behind the cursor.
-                var rgi = te.object_index(String("range"))
-                if rgi < 0:
-                    rgi = te.object_index(String("replace"))
-                if rgi >= 0:
-                    var r = _parse_range(te.obj_v[rgi].value)
+                var range_index = te.object_index(String("range"))
+                if range_index < 0:
+                    range_index = te.object_index(String("replace"))
+                if range_index >= 0:
+                    var r = _parse_range(te.obj_v[range_index].value)
                     if r:
                         rs_line = r.value()[0]
                         rs_char = r.value()[1]
@@ -5746,7 +5746,7 @@ def _parse_completion_items(arr: JsonValue, mut out: List[CompletionItem]):
         # the primary edit (typically the auto-import line). Often empty
         # on the initial list and only filled in by ``completionItem/
         # resolve`` — see ``_parse_additional_text_edits``.
-        var aux_edits = _parse_additional_text_edits(entry)
+        var extra_edits = _parse_additional_text_edits(entry)
         # ``data``: opaque server-defined payload echoed back verbatim in
         # ``completionItem/resolve``. Keep its raw JSON so we can re-emit
         # it unchanged — the server keys the resolve lookup off it, and a
@@ -5758,7 +5758,7 @@ def _parse_completion_items(arr: JsonValue, mut out: List[CompletionItem]):
         out.append(CompletionItem(
             label, insert_text, kind, detail, sort_text,
             has_range, rs_line, rs_char, re_line, re_char,
-            aux_edits^, data_raw^,
+            extra_edits^, data_raw^,
         ))
 
 
@@ -5934,11 +5934,11 @@ def _parse_workspace_edit(edit: JsonValue) -> WorkspaceEditParse:
     if not edit.is_object():
         return WorkspaceEditParse(file_edits^, 0)
 
-    var dc_opt = edit.object_get(String("documentChanges"))
-    if dc_opt and dc_opt.value().is_array():
-        var dc = dc_opt.value().copy()
+    var changes_value = edit.object_get(String("documentChanges"))
+    if changes_value and changes_value.value().is_array():
+        var document_changes = changes_value.value().copy()
         var unsupported = 0
-        for ref entry in dc.arr_v:
+        for ref entry in document_changes.arr_v:
             if not entry.is_object():
                 continue
             # A ``kind`` string marks a resource operation (create / rename
@@ -6001,10 +6001,10 @@ def _parse_diagnostics_array(value: JsonValue) -> List[Diagnostic]:
     for ref entry in value.arr_v:
         if not entry.is_object():
             continue
-        var ri = entry.object_index(String("range"))
-        if ri < 0:
+        var range_index = entry.object_index(String("range"))
+        if range_index < 0:
             continue
-        var r = _parse_range(entry.obj_v[ri].value)
+        var r = _parse_range(entry.obj_v[range_index].value)
         guard case .some(rt) = r else:
             continue
         var severity = json_get_int(entry, String("severity"), DIAGNOSTIC_SEVERITY_INFO)
@@ -6017,11 +6017,11 @@ def _parse_diagnostics_array(value: JsonValue) -> List[Diagnostic]:
         var code = String("")
         var ci = entry.object_index(String("code"))
         if ci >= 0:
-            ref cv = entry.obj_v[ci].value
-            if cv.is_string():
-                code = cv.str_v
-            elif cv.is_int():
-                code = String(cv.int_v)
+            ref change = entry.obj_v[ci].value
+            if change.is_string():
+                code = change.str_v
+            elif change.is_int():
+                code = String(change.int_v)
         out.append(Diagnostic(
             rt[0], rt[1], rt[2], rt[3], severity, message^, source^, code^,
         ))
@@ -6033,12 +6033,12 @@ def _position_of(value: JsonValue) -> Optional[Tuple[Int, Int]]:
     it isn't one."""
     if not value.is_object():
         return None
-    var ln = value.object_index(String("line"))
-    var ch = value.object_index(String("character"))
-    if ln < 0 or ch < 0 or not value.obj_v[ln].value.is_int() \
-            or not value.obj_v[ch].value.is_int():
+    var line_index = value.object_index(String("line"))
+    var character_index = value.object_index(String("character"))
+    if line_index < 0 or character_index < 0 or not value.obj_v[line_index].value.is_int() \
+            or not value.obj_v[character_index].value.is_int():
         return None
-    return (value.obj_v[ln].value.int_v, value.obj_v[ch].value.int_v)
+    return (value.obj_v[line_index].value.int_v, value.obj_v[character_index].value.int_v)
 
 
 def _parse_range(value: JsonValue) -> Optional[Tuple[Int, Int, Int, Int]]:
@@ -6048,24 +6048,24 @@ def _parse_range(value: JsonValue) -> Optional[Tuple[Int, Int, Int, Int]]:
     through here."""
     if not value.is_object():
         return None
-    var si = value.object_index(String("start"))
-    var ei = value.object_index(String("end"))
-    if si < 0 or ei < 0:
+    var start_index = value.object_index(String("start"))
+    var end_index = value.object_index(String("end"))
+    if start_index < 0 or end_index < 0:
         return None
-    var sp = _position_of(value.obj_v[si].value)
-    var ep = _position_of(value.obj_v[ei].value)
-    if not sp or not ep:
+    var start = _position_of(value.obj_v[start_index].value)
+    var end = _position_of(value.obj_v[end_index].value)
+    if not start or not end:
         return None
-    return (sp.value()[0], sp.value()[1], ep.value()[0], ep.value()[1])
+    return (start.value()[0], start.value()[1], end.value()[0], end.value()[1])
 
 
 def _start_pos_of(rng: JsonValue) -> Tuple[Int, Int]:
     """Extract ``(line, character)`` from a Range's ``start``. Returns
     ``(-1, -1)`` when the shape doesn't match — caller filters those out."""
-    var si = rng.object_index(String("start"))
-    if si < 0:
+    var start_index = rng.object_index(String("start"))
+    if start_index < 0:
         return (-1, -1)
-    var p = _position_of(rng.obj_v[si].value)
+    var p = _position_of(rng.obj_v[start_index].value)
     if not p:
         return (-1, -1)
     return p.value()
@@ -6140,9 +6140,9 @@ def _parse_inlay_hints(value: JsonValue) -> List[TextEditEntry]:
         if row < 0:
             continue
         var label = String("")
-        var lbi = e.object_index(String("label"))
-        if lbi >= 0:
-            ref lab = e.obj_v[lbi].value
+        var label_index = e.object_index(String("label"))
+        if label_index >= 0:
+            ref lab = e.obj_v[label_index].value
             if lab.is_string():
                 label = lab.as_str()
             elif lab.is_array():
@@ -6163,10 +6163,10 @@ def _parse_code_lens(value: JsonValue) -> List[TextEditEntry]:
     if not value.is_array():
         return out^
     for ref element in value.arr_v:
-        var ri = element.object_index(String("range"))
-        if ri < 0:
+        var range_index = element.object_index(String("range"))
+        if range_index < 0:
             continue
-        var row = _start_pos_of(element.obj_v[ri].value)[0]
+        var row = _start_pos_of(element.obj_v[range_index].value)[0]
         if row < 0:
             continue
         var ci = element.object_index(String("command"))
@@ -6194,19 +6194,19 @@ def _parse_inline_value_exprs(value: JsonValue) -> List[TextEditEntry]:
         var t_opt = element.object_get(String("text"))
         if t_opt and t_opt.value().is_string():
             continue  # InlineValueText — already rendered directly
-        var vn_opt = element.object_get(String("variableName"))
-        var expr = vn_opt.value().as_str() \
-            if vn_opt and vn_opt.value().is_string() \
+        var name_value = element.object_get(String("variableName"))
+        var expr = name_value.value().as_str() \
+            if name_value and name_value.value().is_string() \
             else json_get_string(element, String("expression"))
         if len(expr.as_bytes()) == 0:
             continue
-        var rng_opt = element.object_get(String("range"))
-        if not rng_opt or not rng_opt.value().is_object():
+        var range_value = element.object_get(String("range"))
+        if not range_value or not range_value.value().is_object():
             continue
-        var sp = _start_pos_of(rng_opt.value())
-        if sp[0] < 0:
+        var start = _start_pos_of(range_value.value())
+        if start[0] < 0:
             continue
-        out.append(TextEditEntry(sp[0], 0, sp[0], 0, expr))
+        out.append(TextEditEntry(start[0], 0, start[0], 0, expr))
     return out^
 
 
@@ -6241,16 +6241,16 @@ def _parse_inline_values(value: JsonValue) -> List[TextEditEntry]:
         var t_opt = element.object_get(String("text"))
         if not t_opt or not t_opt.value().is_string():
             continue  # not an InlineValueText
-        var txt = t_opt.value().as_str()
-        if len(txt.as_bytes()) == 0:
+        var text = t_opt.value().as_str()
+        if len(text.as_bytes()) == 0:
             continue
-        var rng_opt = element.object_get(String("range"))
-        if not rng_opt or not rng_opt.value().is_object():
+        var range_value = element.object_get(String("range"))
+        if not range_value or not range_value.value().is_object():
             continue
-        var sp = _start_pos_of(rng_opt.value())
+        var sp = _start_pos_of(range_value.value())
         if sp[0] < 0:
             continue
-        out.append(TextEditEntry(sp[0], 0, sp[0], 0, txt))
+        out.append(TextEditEntry(sp[0], 0, sp[0], 0, text))
     return out^
 
 
@@ -6261,10 +6261,10 @@ def _parse_linked_ranges(value: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not value.is_object():
         return out^
-    var ri = value.object_index(String("ranges"))
-    if ri < 0 or not value.obj_v[ri].value.is_array():
+    var ranges_index = value.object_index(String("ranges"))
+    if ranges_index < 0 or not value.obj_v[ranges_index].value.is_array():
         return out^
-    for ref rng in value.obj_v[ri].value.arr_v:
+    for ref rng in value.obj_v[ranges_index].value.arr_v:
         var r = _parse_range(rng)
         guard case .some(t) = r else:
             continue
@@ -6371,10 +6371,10 @@ def _parse_document_links_full(value: JsonValue) -> DocumentLinkParse:
     for ref element in value.arr_v:
         if not element.is_object():
             continue
-        var rng_opt = element.object_get(String("range"))
-        if not rng_opt:
+        var range_value = element.object_get(String("range"))
+        if not range_value:
             continue
-        var r = _parse_range(rng_opt.value())
+        var r = _parse_range(range_value.value())
         guard case .some(t) = r else:
             continue
         var target = _document_link_target_of(element)
@@ -6470,9 +6470,9 @@ def _color_unit_to_255(value: JsonValue) -> Int:
         return 0
     if len(bytes) > 0 and bytes[0] == 0x2B:
         offset = 1
-    var intpart = 0
+    var whole = 0
     while offset < len(bytes) and Int(bytes[offset]) >= 0x30 and Int(bytes[offset]) <= 0x39:
-        intpart = intpart * 10 + (Int(bytes[offset]) - 0x30)
+        whole = whole * 10 + (Int(bytes[offset]) - 0x30)
         offset += 1
     var frac = Float64(0.0)
     var scale = Float64(0.1)
@@ -6482,7 +6482,7 @@ def _color_unit_to_255(value: JsonValue) -> Int:
             frac += Float64(Int(bytes[offset]) - 0x30) * scale
             scale *= 0.1
             offset += 1
-    var unit = Float64(intpart) + frac
+    var unit = Float64(whole) + frac
     var out = Int(unit * 255.0 + 0.5)
     if out < 0:
         return 0
@@ -6500,23 +6500,23 @@ def _parse_document_colors(value: JsonValue) -> List[Highlight]:
         return out^
     for ref element in value.arr_v:
         var ci = element.object_index(String("color"))
-        var rni = element.object_index(String("range"))
-        if ci < 0 or not element.obj_v[ci].value.is_object() or rni < 0:
+        var range_index = element.object_index(String("range"))
+        if ci < 0 or not element.obj_v[ci].value.is_object() or range_index < 0:
             continue
         ref col = element.obj_v[ci].value
-        var ri = col.object_index(String("red"))
-        var gi = col.object_index(String("green"))
-        var bi = col.object_index(String("blue"))
-        if ri < 0 or gi < 0 or bi < 0:
+        var red_index = col.object_index(String("red"))
+        var green_index = col.object_index(String("green"))
+        var blue_index = col.object_index(String("blue"))
+        if red_index < 0 or green_index < 0 or blue_index < 0:
             continue
-        var r = _color_unit_to_255(col.obj_v[ri].value)
-        var g = _color_unit_to_255(col.obj_v[gi].value)
-        var b = _color_unit_to_255(col.obj_v[bi].value)
+        var r = _color_unit_to_255(col.obj_v[red_index].value)
+        var g = _color_unit_to_255(col.obj_v[green_index].value)
+        var b = _color_unit_to_255(col.obj_v[blue_index].value)
         var rgb = UInt32((r << 16) | (g << 8) | b)
         # Contrast foreground: dark text on light swatches, light on dark.
         var lum = (r * 299 + g * 587 + b * 114) // 1000
         var fg = BLACK if lum > 140 else WHITE
-        var span = _parse_range(element.obj_v[rni].value)
+        var span = _parse_range(element.obj_v[range_index].value)
         if not span:
             continue
         # Single-row swatch (color literals don't span lines).
@@ -6538,12 +6538,12 @@ def _hierarchy_item_location(item: JsonValue) -> Optional[FileLocation]:
     var path = _uri_to_path(uri_opt.value().as_str())
     if len(path.as_bytes()) == 0:
         return Optional[FileLocation]()
-    var rng_opt = item.object_get(String("selectionRange"))
-    if not rng_opt or not rng_opt.value().is_object():
-        rng_opt = item.object_get(String("range"))
-    if not rng_opt or not rng_opt.value().is_object():
+    var range_value = item.object_get(String("selectionRange"))
+    if not range_value or not range_value.value().is_object():
+        range_value = item.object_get(String("range"))
+    if not range_value or not range_value.value().is_object():
         return Optional[FileLocation]()
-    var start = _start_pos_of(rng_opt.value())
+    var start = _start_pos_of(range_value.value())
     if start[0] < 0:
         return Optional[FileLocation]()
     return Optional[FileLocation](FileLocation(
@@ -6594,9 +6594,9 @@ def _collect_selection_ranges(
     each read in place."""
     if not current.is_object() or depth >= 128:
         return
-    var ri = current.object_index(String("range"))
-    if ri >= 0:
-        var r = _parse_range(current.obj_v[ri].value)
+    var range_index = current.object_index(String("range"))
+    if range_index >= 0:
+        var r = _parse_range(current.obj_v[range_index].value)
         if r:
             var t = r.value()
             out.append(TextEditEntry(t[0], t[1], t[2], t[3], String("")))
@@ -6610,10 +6610,10 @@ def _parse_signature_help(value: JsonValue) -> String:
     one-line status string. Returns the signature ``label`` and, when an
     active parameter with a string ``label`` is resolvable, appends
     ``  ▸ <param>``. Empty string for ``null`` / no signatures."""
-    var si = value.object_index(String("signatures"))
-    if si < 0 or not value.obj_v[si].value.is_array():
+    var start_index = value.object_index(String("signatures"))
+    if start_index < 0 or not value.obj_v[start_index].value.is_array():
         return String("")
-    ref sigs = value.obj_v[si].value.arr_v
+    ref sigs = value.obj_v[start_index].value.arr_v
     if len(sigs) == 0:
         return String("")
     var active = json_get_int(value, String("activeSignature"), 0)
@@ -6625,14 +6625,14 @@ def _parse_signature_help(value: JsonValue) -> String:
         return String("")
     var label = sig.obj_v[li].value.as_str()
     # Resolve the active parameter's string label if present.
-    var ap = json_get_int(value, String("activeParameter"), -1)
-    ap = json_get_int(sig, String("activeParameter"), ap)
+    var active_parameter = json_get_int(value, String("activeParameter"), -1)
+    active_parameter = json_get_int(sig, String("activeParameter"), active_parameter)
     var pi = sig.object_index(String("parameters"))
-    if ap >= 0 and pi >= 0 and ap < sig.obj_v[pi].value.array_len():
-        ref p = sig.obj_v[pi].value.arr_v[ap]
-        var pl = p.object_index(String("label"))
-        if pl >= 0 and p.obj_v[pl].value.is_string():
-            return label + String("   ▸ ") + p.obj_v[pl].value.as_str()
+    if active_parameter >= 0 and pi >= 0 and active_parameter < sig.obj_v[pi].value.array_len():
+        ref p = sig.obj_v[pi].value.arr_v[active_parameter]
+        var label_index = p.object_index(String("label"))
+        if label_index >= 0 and p.obj_v[label_index].value.is_string():
+            return label + String("   ▸ ") + p.obj_v[label_index].value.as_str()
     return label
 
 
@@ -6670,10 +6670,10 @@ def _parse_text_edits(value: JsonValue) -> List[TextEditEntry]:
         return out^
     for ref te in value.arr_v:
         var ni = te.object_index(String("newText"))
-        var ri = te.object_index(String("range"))
-        if ni < 0 or not te.obj_v[ni].value.is_string() or ri < 0:
+        var range_index = te.object_index(String("range"))
+        if ni < 0 or not te.obj_v[ni].value.is_string() or range_index < 0:
             continue
-        var r = _parse_range(te.obj_v[ri].value)
+        var r = _parse_range(te.obj_v[range_index].value)
         guard case .some(t) = r else:
             continue
         out.append(TextEditEntry(

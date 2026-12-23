@@ -39,9 +39,9 @@ def main() raises:
             box.paint(app.back, rect)
             app.present()
 
-            var maybe_ev = app.next_event(50)
-            if maybe_ev:
-                var event = maybe_ev.value()
+            var maybe_event = app.next_event(50)
+            if maybe_event:
+                var event = maybe_event.value()
                 if event.kind == EVENT_KEY:
                     if event.key == KEY_ESC or event.is_char(UInt32(ord("q"))):
                         app.quit()

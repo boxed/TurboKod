@@ -106,13 +106,13 @@ def _add_untracked(mut changed: List[ChangedFile], root: String):
     keeping the list in path order (both git sources are already sorted)."""
     var paths = _untracked_paths(root)
     for ref path in paths:
-        var cf = ChangedFile(path, compute_untracked_diff(root, path))
+        var changed_file = ChangedFile(path, compute_untracked_diff(root, path))
         var at = len(changed)
         for file_index in range(len(changed)):
             if changed[file_index].path > path:
                 at = file_index
                 break
-        changed.insert(at, cf)
+        changed.insert(at, changed_file)
 
 
 def _count_changed_lines(before: String, after: String) -> Int:
@@ -239,15 +239,15 @@ struct ReviewMode(Movable):
 
     # Geometry stamped by ``paint`` so event handling can hit-test the
     # toolbar buttons. ``-1`` until painted.
-    var tb_y: Int
-    var tb_previous_lo: Int
-    var tb_previous_hi: Int
-    var tb_next_lo: Int
-    var tb_next_hi: Int
-    var pk_list_rect: Rect   # where the list painted last
-    var pk_tab_y: Int   # tab-header row
-    var pk_tab_lo: List[Int]  # per-tab header x-span [lo, hi)
-    var pk_tab_hi: List[Int]
+    var toolbar_y: Int
+    var toolbar_previous_lo: Int
+    var toolbar_previous_hi: Int
+    var toolbar_next_lo: Int
+    var toolbar_next_hi: Int
+    var picker_list_rect: Rect   # where the list painted last
+    var picker_tab_y: Int   # tab-header row
+    var picker_tab_lo: List[Int]  # per-tab header x-span [lo, hi)
+    var picker_tab_hi: List[Int]
 
     @no_inline
     def __deinit__(deinit self):
@@ -290,15 +290,15 @@ struct ReviewMode(Movable):
         self.mem_keys = List[String]()
         self.mem_files = List[Int]()
         self.last_key = String("")
-        self.tb_y = -1
-        self.tb_previous_lo = -1
-        self.tb_previous_hi = -1
-        self.tb_next_lo = -1
-        self.tb_next_hi = -1
-        self.pk_list_rect = Rect.empty()
-        self.pk_tab_y = -1
-        self.pk_tab_lo = List[Int]()
-        self.pk_tab_hi = List[Int]()
+        self.toolbar_y = -1
+        self.toolbar_previous_lo = -1
+        self.toolbar_previous_hi = -1
+        self.toolbar_next_lo = -1
+        self.toolbar_next_hi = -1
+        self.picker_list_rect = Rect.empty()
+        self.picker_tab_y = -1
+        self.picker_tab_lo = List[Int]()
+        self.picker_tab_hi = List[Int]()
 
     # --- lifecycle --------------------------------------------------------
 
@@ -870,21 +870,21 @@ struct ReviewMode(Movable):
         var hint = String("←/→")
         var length = len(self.picker_labels)
         # Size the box over *both* tabs so flipping tabs doesn't make it jump.
-        var maxw = display_columns(title)
+        var widest = display_columns(title)
         var tabs_w = display_columns(hint) + 2
         for tab_name_index in range(len(tab_names)):
             tabs_w += display_columns(tab_names[tab_name_index]) + 1
-        if tabs_w > maxw:
-            maxw = tabs_w
+        if tabs_w > widest:
+            widest = tabs_w
         var max_rows = 1
         for tab_label_index in range(len(self._tab_labels)):
             if len(self._tab_labels[tab_label_index]) > max_rows:
                 max_rows = len(self._tab_labels[tab_label_index])
             for ref tab_label in self._tab_labels[tab_label_index]:
                 var width = display_columns(tab_label)
-                if width > maxw:
-                    maxw = width
-        var box_w = maxw + 4
+                if width > widest:
+                    widest = width
+        var box_w = widest + 4
         if box_w > screen.width() - 2:
             box_w = screen.width() - 2
         if box_w < 12:
@@ -905,25 +905,25 @@ struct ReviewMode(Movable):
         canvas.fill(box, String(" "), dialog_bg)
         var painter = Painter(box)
         painter.draw_box(canvas, box, dialog_bg)
-        var tx = x0 + (box_w - display_columns(title)) // 2
-        _ = painter.put_text(canvas, Point(tx, y0), title, dialog_bg)
+        var title_x = x0 + (box_w - display_columns(title)) // 2
+        _ = painter.put_text(canvas, Point(title_x, y0), title, dialog_bg)
         # Tab header + a rule under it.
-        self.pk_tab_y = y0 + 1
-        self.pk_tab_lo = List[Int]()
-        self.pk_tab_hi = List[Int]()
-        var hx = x0 + 2
+        self.picker_tab_y = y0 + 1
+        self.picker_tab_lo = List[Int]()
+        self.picker_tab_hi = List[Int]()
+        var hint_x = x0 + 2
         for tab_name_index in range(len(tab_names)):
             var width = display_columns(tab_names[tab_name_index])
-            self.pk_tab_lo.append(hx)
-            self.pk_tab_hi.append(hx + width)
+            self.picker_tab_lo.append(hint_x)
+            self.picker_tab_hi.append(hint_x + width)
             _ = painter.put_text(
-                canvas, Point(hx, self.pk_tab_y), tab_names[tab_name_index],
+                canvas, Point(hint_x, self.picker_tab_y), tab_names[tab_name_index],
                 tab_on if tab_name_index == self.picker_tab else dialog_bg,
             )
-            hx += width + 1
+            hint_x += width + 1
         _ = painter.put_text(
             canvas,
-            Point(x0 + box_w - 2 - display_columns(hint), self.pk_tab_y),
+            Point(x0 + box_w - 2 - display_columns(hint), self.picker_tab_y),
             hint, Attr(DARK_GRAY, LIGHT_GRAY),
         )
         for x in range(x0, x0 + box_w):
@@ -934,7 +934,7 @@ struct ReviewMode(Movable):
                 g = String("┤")
             painter.set(canvas, x, y0 + 2, Cell(g, dialog_bg, 1))
         var rows_shown = max(0, box_h - 4)
-        self.pk_list_rect = Rect(
+        self.picker_list_rect = Rect(
             x0 + 1, y0 + 3, x0 + box_w - 1, y0 + 3 + rows_shown,
         )
         if length == 0 and rows_shown > 0:
@@ -944,11 +944,11 @@ struct ReviewMode(Movable):
                     if len(self.main_branch.as_bytes()) > 0 \
                     else String("No main/master branch to compare with")
             self.picker_list.paint_empty_hint(
-                canvas, self.pk_list_rect, empty, Attr(DARK_GRAY, LIGHT_GRAY),
+                canvas, self.picker_list_rect, empty, Attr(DARK_GRAY, LIGHT_GRAY),
             )
         else:
             self.picker_list.paint(
-                canvas, self.pk_list_rect, self.picker_labels, True,
+                canvas, self.picker_list_rect, self.picker_labels, True,
                 dialog_bg,
             )
             self._paint_unpushed_marks(canvas, dialog_bg)
@@ -958,7 +958,7 @@ struct ReviewMode(Movable):
         view's commit list does: a ``↑`` before the SHA, both in red. The
         arrow takes the list's indent column, so no label moves; it is
         what still reads on the selected row, where the tint is weakest."""
-        var rect = self.pk_list_rect
+        var rect = self.picker_list_rect
         var rows_rect = rect
         if ScrollBarArea.overflows(rect, len(self.picker_labels)):
             rows_rect = Rect(
@@ -983,7 +983,7 @@ struct ReviewMode(Movable):
 
     def _paint_toolbar(mut self, mut canvas: Canvas, screen: Rect):
         var y = screen.b.y - 1
-        self.tb_y = y
+        self.toolbar_y = y
         var row = Rect(screen.a.x, y, screen.b.x, y + 1)
         var bar_bg = Attr(BLACK, LIGHT_GRAY)
         canvas.fill(row, String(" "), bar_bg)
@@ -1003,23 +1003,23 @@ struct ReviewMode(Movable):
         var previous_label = String(" ‹ Prev change ⇧⌘← ")
         var next_label = String(" ⇧⌘→ Next change › ")
         var previous_w = display_columns(previous_label)
-        self.tb_previous_lo = screen.a.x
-        self.tb_previous_hi = screen.a.x + previous_w
+        self.toolbar_previous_lo = screen.a.x
+        self.toolbar_previous_hi = screen.a.x + previous_w
         _ = painter.put_text(
-            canvas, Point(self.tb_previous_lo, y), previous_label,
+            canvas, Point(self.toolbar_previous_lo, y), previous_label,
             enabled if have_previous else disabled,
         )
         var next_w = display_columns(next_label)
-        self.tb_next_lo = screen.b.x - next_w
-        self.tb_next_hi = screen.b.x
+        self.toolbar_next_lo = screen.b.x - next_w
+        self.toolbar_next_hi = screen.b.x
         _ = painter.put_text(
-            canvas, Point(self.tb_next_lo, y), next_label,
+            canvas, Point(self.toolbar_next_lo, y), next_label,
             enabled if have_next else disabled,
         )
         # Progress bar fills the gap between the two buttons (no padding),
         # with the counter centered on top.
-        var mid_lo = self.tb_previous_hi
-        var mid_hi = self.tb_next_lo
+        var mid_lo = self.toolbar_previous_hi
+        var mid_hi = self.toolbar_next_lo
         if mid_hi <= mid_lo:
             return
         var mid_w = mid_hi - mid_lo
@@ -1059,18 +1059,18 @@ struct ReviewMode(Movable):
                 counter + String("  ·  change ") + String(self.change_index)
                 + String(" of ") + String(self.change_total)
             )
-        var cw = display_columns(counter)
-        var cx = mid_lo + (mid_w - cw) // 2
-        if cx < mid_lo:
-            cx = mid_lo
+        var counter_width = display_columns(counter)
+        var counter_x = mid_lo + (mid_w - counter_width) // 2
+        if counter_x < mid_lo:
+            counter_x = mid_lo
         # Paint the counter twice through complementary clips so each half
         # takes the color of the bar segment beneath it.
         var split = mid_lo + filled
         _ = painter.sub(Rect(mid_lo, y, split, y + 1)).put_text(
-            canvas, Point(cx, y), counter, Attr(WHITE, GREEN),
+            canvas, Point(counter_x, y), counter, Attr(WHITE, GREEN),
         )
         _ = painter.sub(Rect(split, y, mid_hi, y + 1)).put_text(
-            canvas, Point(cx, y), counter, Attr(BLACK, DARK_GRAY),
+            canvas, Point(counter_x, y), counter, Attr(BLACK, DARK_GRAY),
         )
 
     # --- input ------------------------------------------------------------
@@ -1112,23 +1112,23 @@ struct ReviewMode(Movable):
             self._start_review()
         else:
             _ = self.picker_list.handle_nav_key(
-                event, length, max(self.pk_list_rect.height() - 1, 1),
+                event, length, max(self.picker_list_rect.height() - 1, 1),
             )
 
     def _handle_picker_mouse(mut self, event: Event):
         """A press picks a row, the release over it starts reviewing it."""
         var length = len(self.picker_labels)
-        var rect = self.pk_list_rect
+        var rect = self.picker_list_rect
         var bar_drag = self.picker_list.scrolling()
         if self.picker_list.handle_mouse_drag(event, rect, length):
             if not bar_drag and not event.pressed and rect.contains(event.pos):
                 self._start_review()
             return
         if event.button == MOUSE_BUTTON_LEFT and event.pressed \
-                and not event.motion and event.pos.y == self.pk_tab_y:
-            for t in range(len(self.pk_tab_lo)):
-                if self.pk_tab_lo[t] <= event.pos.x \
-                        and event.pos.x < self.pk_tab_hi[t]:
+                and not event.motion and event.pos.y == self.picker_tab_y:
+            for t in range(len(self.picker_tab_lo)):
+                if self.picker_tab_lo[t] <= event.pos.x \
+                        and event.pos.x < self.picker_tab_hi[t]:
                     self._show_tab(t)
             return
         _ = self.picker_list.handle_mouse_press(event, rect, length)
@@ -1163,12 +1163,12 @@ struct ReviewMode(Movable):
 
     def _handle_review_mouse(mut self, event: Event) -> Bool:
         if event.button == MOUSE_BUTTON_LEFT and event.pressed \
-                and not event.motion and event.pos.y == self.tb_y:
-            var px = event.pos.x
-            if self.tb_previous_lo <= px and px < self.tb_previous_hi:
+                and not event.motion and event.pos.y == self.toolbar_y:
+            var pointer_x = event.pos.x
+            if self.toolbar_previous_lo <= pointer_x and pointer_x < self.toolbar_previous_hi:
                 self.pending_nav = -1
                 return True
-            if self.tb_next_lo <= px and px < self.tb_next_hi:
+            if self.toolbar_next_lo <= pointer_x and pointer_x < self.toolbar_next_hi:
                 self.pending_nav = 1
                 return True
         return False

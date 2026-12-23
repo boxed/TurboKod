@@ -237,56 +237,56 @@ def build_menus(mut desktop: Desktop, native: Bool):
     # focused editor. Shortcut text auto-populates from ``_hotkeys`` via
     # ``_refresh_shortcuts``. Every item here matches a registered hotkey, so
     # the Keyboard Shortcuts page and this menu can't drift apart.
-    var nav = List[MenuItem]()
-    nav.append(MenuItem(
+    var nav_items = List[MenuItem]()
+    nav_items.append(MenuItem(
         String("Go to Line..."), EDITOR_GOTO, icon=String("arrow.right.to.line"),
     ))
-    nav.append(MenuItem(String("Go to Symbol..."),  EDITOR_GOTO_SYMBOL))
-    nav.append(MenuItem(String("Find Symbol..."),   EDITOR_FIND_SYMBOL))
-    nav.append(MenuItem.separator())
-    nav.append(MenuItem(String("Find Next"),        EDITOR_FIND_NEXT))
-    nav.append(MenuItem(String("Find Previous"),    EDITOR_FIND_PREVIOUS))
-    nav.append(MenuItem.separator())
-    nav.append(MenuItem(
+    nav_items.append(MenuItem(String("Go to Symbol..."),  EDITOR_GOTO_SYMBOL))
+    nav_items.append(MenuItem(String("Find Symbol..."),   EDITOR_FIND_SYMBOL))
+    nav_items.append(MenuItem.separator())
+    nav_items.append(MenuItem(String("Find Next"),        EDITOR_FIND_NEXT))
+    nav_items.append(MenuItem(String("Find Previous"),    EDITOR_FIND_PREVIOUS))
+    nav_items.append(MenuItem.separator())
+    nav_items.append(MenuItem(
         String("Navigate Back"), EDITOR_NAV_BACK, icon=String("chevron.backward"),
     ))
-    nav.append(MenuItem(String("Navigate Forward"), EDITOR_NAV_FORWARD))
-    nav.append(MenuItem.separator())
-    nav.append(MenuItem(
+    nav_items.append(MenuItem(String("Navigate Forward"), EDITOR_NAV_FORWARD))
+    nav_items.append(MenuItem.separator())
+    nav_items.append(MenuItem(
         String("Next Bookmark"), EDITOR_BOOKMARK_NEXT, icon=String("bookmark"),
     ))
-    nav.append(MenuItem(String("Previous Bookmark"), EDITOR_BOOKMARK_PREVIOUS))
-    nav.append(MenuItem.separator())
-    nav.append(MenuItem(String("Word Left"),
+    nav_items.append(MenuItem(String("Previous Bookmark"), EDITOR_BOOKMARK_PREVIOUS))
+    nav_items.append(MenuItem.separator())
+    nav_items.append(MenuItem(String("Word Left"),
         synth_key_action(KEY_LEFT, MOD_ALT)))
-    nav.append(MenuItem(String("Word Right"),
+    nav_items.append(MenuItem(String("Word Right"),
         synth_key_action(KEY_RIGHT, MOD_ALT)))
-    nav.append(MenuItem(String("Line Start"),
+    nav_items.append(MenuItem(String("Line Start"),
         synth_key_action(KEY_LEFT, MOD_META)))
-    nav.append(MenuItem(String("Line End"),
+    nav_items.append(MenuItem(String("Line End"),
         synth_key_action(KEY_RIGHT, MOD_META)))
-    nav.append(MenuItem(String("Grow Selection"),
+    nav_items.append(MenuItem(String("Grow Selection"),
         synth_key_action(KEY_UP, MOD_META)))
-    nav.append(MenuItem(String("Shrink Selection"),
+    nav_items.append(MenuItem(String("Shrink Selection"),
         synth_key_action(KEY_DOWN, MOD_META)))
-    nav.append(MenuItem(String("Add Caret Above"),
+    nav_items.append(MenuItem(String("Add Caret Above"),
         synth_key_action(KEY_UP, MOD_CTRL | MOD_ALT)))
-    nav.append(MenuItem(String("Add Caret Below"),
+    nav_items.append(MenuItem(String("Add Caret Below"),
         synth_key_action(KEY_DOWN, MOD_CTRL | MOD_ALT)))
-    nav.append(MenuItem.separator())
-    nav.append(MenuItem(String("Previous Change"),
+    nav_items.append(MenuItem.separator())
+    nav_items.append(MenuItem(String("Previous Change"),
         synth_key_action(KEY_UP, MOD_CTRL | MOD_SHIFT),
         icon=String("plus.forwardslash.minus")))
-    nav.append(MenuItem(String("Next Change"),
+    nav_items.append(MenuItem(String("Next Change"),
         synth_key_action(KEY_DOWN, MOD_CTRL | MOD_SHIFT)))
-    nav.append(MenuItem.separator())
-    nav.append(MenuItem(
+    nav_items.append(MenuItem.separator())
+    nav_items.append(MenuItem(
         String("Previous Window"), WINDOW_ROTATE_PREVIOUS, icon=String("macwindow"),
     ))
-    nav.append(MenuItem(String("Next Window"),     WINDOW_ROTATE_NEXT))
-    nav.append(MenuItem(String("Focus File Tree"), FILE_TREE_FOCUS))
-    nav.append(MenuItem(String("Focus Debug Pane"), DEBUG_FOCUS_PANE))
-    desktop.menu_bar.add(Menu(String("Navigation"), nav^))
+    nav_items.append(MenuItem(String("Next Window"),     WINDOW_ROTATE_NEXT))
+    nav_items.append(MenuItem(String("Focus File Tree"), FILE_TREE_FOCUS))
+    nav_items.append(MenuItem(String("Focus Debug Pane"), DEBUG_FOCUS_PANE))
+    desktop.menu_bar.add(Menu(String("Navigation"), nav_items^))
     var g = List[MenuItem]()
     g.append(MenuItem(String("Show diff viewer"), GIT_LOCAL_CHANGES, icon=String("plus.forwardslash.minus")))
     g.append(MenuItem(String("Review changes…"), GIT_REVIEW))
@@ -297,23 +297,23 @@ def build_menus(mut desktop: Desktop, native: Bool):
     g.append(MenuItem(String("Show History for File…"), GIT_HISTORY_FILE))
     g.append(MenuItem(String("Toggle Blame"), EDITOR_TOGGLE_BLAME))
     desktop.menu_bar.add(Menu(String("Git"), g^))
-    var dbg = List[MenuItem]()
-    dbg.append(MenuItem(String("Run"), TARGET_RUN, icon=String("play")))
-    dbg.append(MenuItem(String("Test"), TARGET_TEST))
-    dbg.append(MenuItem.separator())
-    dbg.append(MenuItem(String("Start / Continue"), DEBUG_START_OR_CONTINUE, icon=String("ladybug")))
-    dbg.append(MenuItem(String("Stop"), DEBUG_STOP))
-    dbg.append(MenuItem(String("Step Over"), DEBUG_STEP_OVER))
-    dbg.append(MenuItem(String("Step Into"), DEBUG_STEP_IN))
-    dbg.append(MenuItem(String("Step Out"), DEBUG_STEP_OUT))
-    dbg.append(MenuItem(String("Run to Cursor"), DEBUG_RUN_TO_CURSOR))
-    dbg.append(MenuItem.separator())
-    dbg.append(MenuItem(String("Toggle Breakpoint"), DEBUG_TOGGLE_BREAKPOINT, icon=String("smallcircle.filled.circle")))
-    dbg.append(MenuItem(String("Conditional Breakpoint..."), DEBUG_CONDITIONAL_BP))
-    dbg.append(MenuItem(String("Toggle Break on Raised"), DEBUG_TOGGLE_RAISED))
-    dbg.append(MenuItem.separator())
-    dbg.append(MenuItem(String("Add Watch..."), DEBUG_ADD_WATCH, icon=String("eye")))
-    desktop.menu_bar.add(Menu(String("Debug"), dbg^))
+    var debug_items = List[MenuItem]()
+    debug_items.append(MenuItem(String("Run"), TARGET_RUN, icon=String("play")))
+    debug_items.append(MenuItem(String("Test"), TARGET_TEST))
+    debug_items.append(MenuItem.separator())
+    debug_items.append(MenuItem(String("Start / Continue"), DEBUG_START_OR_CONTINUE, icon=String("ladybug")))
+    debug_items.append(MenuItem(String("Stop"), DEBUG_STOP))
+    debug_items.append(MenuItem(String("Step Over"), DEBUG_STEP_OVER))
+    debug_items.append(MenuItem(String("Step Into"), DEBUG_STEP_IN))
+    debug_items.append(MenuItem(String("Step Out"), DEBUG_STEP_OUT))
+    debug_items.append(MenuItem(String("Run to Cursor"), DEBUG_RUN_TO_CURSOR))
+    debug_items.append(MenuItem.separator())
+    debug_items.append(MenuItem(String("Toggle Breakpoint"), DEBUG_TOGGLE_BREAKPOINT, icon=String("smallcircle.filled.circle")))
+    debug_items.append(MenuItem(String("Conditional Breakpoint..."), DEBUG_CONDITIONAL_BP))
+    debug_items.append(MenuItem(String("Toggle Break on Raised"), DEBUG_TOGGLE_RAISED))
+    debug_items.append(MenuItem.separator())
+    debug_items.append(MenuItem(String("Add Watch..."), DEBUG_ADD_WATCH, icon=String("eye")))
+    desktop.menu_bar.add(Menu(String("Debug"), debug_items^))
     # Help — rank 100, so it lands rightmost (see ``_menu_rank``). The
     # native frontend turns a menu titled "Help" into the standard macOS
     # Help menu (with the built-in menu-search field); see ``installMenu``

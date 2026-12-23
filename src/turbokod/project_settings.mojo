@@ -60,9 +60,9 @@ def grammar_options() -> List[String]:
     var bundled = bundled_grammar_languages()
     for ref bundled_item in bundled:
         options.append(bundled_item)
-    var dls = built_in_downloadable_grammars()
-    for ref link in dls:
-        var language = link.language_id
+    var downloadable = built_in_downloadable_grammars()
+    for ref grammar in downloadable:
+        var language = grammar.language_id
         var dup = False
         for ref current_bundled_item in bundled:
             if current_bundled_item == language:
@@ -492,12 +492,12 @@ struct ProjectSettings(Movable, UIDialog):
         if self.selected_on_save_action < 0 or self.selected_on_save_action >= len(rows):
             return
         var act = rows[self.selected_on_save_action].copy()
-        var lib = List[OnSaveAction]()
+        var library = List[OnSaveAction]()
         for ref action in self.library:
             if on_save_equal(act, action):
                 continue
-            lib.append(action.copy())
-        self.library = lib^
+            library.append(action.copy())
+        self.library = library^
         var pa = List[OnSaveAction]()
         for ref action in self.project_actions:
             if on_save_equal(act, action):
@@ -522,17 +522,17 @@ struct ProjectSettings(Movable, UIDialog):
             self.project_actions.append(entry.copy())
         else:
             var replaced = False
-            var lib = List[OnSaveAction]()
+            var library = List[OnSaveAction]()
             for ref action in self.library:
                 if not replaced \
                         and on_save_equal(self._on_save_edit_original, action):
-                    lib.append(entry.copy())
+                    library.append(entry.copy())
                     replaced = True
                 else:
-                    lib.append(action.copy())
+                    library.append(action.copy())
             if not replaced:
-                lib.append(entry.copy())
-            self.library = lib^
+                library.append(entry.copy())
+            self.library = library^
         self.on_save_dirty = True
         # Land the selection on the row we just touched.
         var rows = self._on_save_union()

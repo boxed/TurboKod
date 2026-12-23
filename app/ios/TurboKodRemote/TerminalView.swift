@@ -921,7 +921,7 @@ struct TerminalScreen: UIViewControllerRepresentable {
         TerminalController(connection: connection, terminal: terminal)
     }
 
-    func updateUIViewController(_ vc: TerminalController, context: Context) {
-        vc.linkChanged()
+    func updateUIViewController(_ controller: TerminalController, context: Context) {
+        controller.linkChanged()
     }
 }

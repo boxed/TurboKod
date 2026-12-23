@@ -107,29 +107,29 @@ final class SSHConnection: @unchecked Sendable {
         } ?? Identity.privateKey()
         let recorder = ErrorRecorder()
         let bootstrap = ClientBootstrap(group: group)
-            .channelInitializer { ch in
-                ch.eventLoop.makeCompletedFuture {
-                    try ch.pipeline.syncOperations.addHandlers([
+            .channelInitializer { connected in
+                connected.eventLoop.makeCompletedFuture {
+                    try connected.pipeline.syncOperations.addHandlers([
                         NIOSSHHandler(
                             role: .client(.init(
                                 userAuthDelegate: KeyAuth(user: host.user, key: key),
                                 serverAuthDelegate: HostKeyCheck(hostPort: host.hostPort))),
-                            allocator: ch.allocator, inboundChildChannelInitializer: nil),
+                            allocator: connected.allocator, inboundChildChannelInitializer: nil),
                         recorder,
                     ])
                 }
             }
             .connectTimeout(.seconds(10))
             .channelOption(ChannelOptions.socket(SocketOptionLevel(IPPROTO_TCP), TCP_NODELAY), value: 1)
-        let ch = try await bootstrap.connect(host: host.hostname, port: host.port).get()
-        let connection = SSHConnection(host: host, channel: ch)
+        let connected = try await bootstrap.connect(host: host.hostname, port: host.port).get()
+        let connection = SSHConnection(host: host, channel: connected)
         // Authentication happens lazily, with the first channel: open a
         // throwaway one so a bad key or host key fails here, by name.
         do {
             let probe = try await connection.exec("true", pty: nil, onData: { _ in }, onExit: { _ in })
             probe.close()
         } catch {
-            ch.close(promise: nil)
+            connected.close(promise: nil)
             throw recorder.error ?? error
         }
         return connection

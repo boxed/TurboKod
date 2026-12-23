@@ -92,18 +92,18 @@ from support import (
 
 
 def _blame_of(
-    sha: String, author: String, mail: String, when: Int, tz: String,
+    sha: String, author: String, mail: String, when: Int, timezone: String,
     summary: String,
 ) -> BlameLine:
-    var bl = BlameLine()
-    bl.sha = sha
-    bl.short_sha = sha
-    bl.author = author
-    bl.author_mail = mail
-    bl.author_time = when
-    bl.author_tz = tz
-    bl.summary = summary
-    return bl^
+    var blame = BlameLine()
+    blame.sha = sha
+    blame.short_sha = sha
+    blame.author = author
+    blame.author_mail = mail
+    blame.author_time = when
+    blame.author_tz = timezone
+    blame.summary = summary
+    return blame^
 
 
 def test_blame_popup_shows_sha_author_time_and_message() raises:
@@ -111,12 +111,12 @@ def test_blame_popup_shows_sha_author_time_and_message() raises:
     then the commit message body — wrapped, blank-separated from the
     header rows, and painted inside its own box."""
     var p = BlamePopup()
-    var bl = _blame_of(
+    var blame = _blame_of(
         String("abcdef01"), String("Alice"), String("<alice@example.com>"),
         1700000000, String("+0000"), String("subject only"),
     )
     p.open(
-        bl, String("Fix the thing\n\nBecause it was broken."),
+        blame, String("Fix the thing\n\nBecause it was broken."),
         1700086400, Point(30, 5),
     )
     assert_true(p.active)
@@ -151,11 +151,11 @@ def test_blame_popup_falls_back_to_summary_and_flags_uncommitted() raises:
     porcelain subject line instead. An uncommitted line has no commit to
     describe, so the popup is the placeholder alone."""
     var p = BlamePopup()
-    var bl = _blame_of(
+    var blame = _blame_of(
         String("abcdef01"), String("Alice"), String(""),
         1700000000, String("+0000"), String("subject only"),
     )
-    p.open(bl, String(""), 0, Point(0, 0))
+    p.open(blame, String(""), 0, Point(0, 0))
     assert_equal(len(p.body_rows), 1)
     assert_equal(p.body_rows[0], String("subject only"))
     # No ``now`` reference ⇒ no relative-age suffix.
@@ -186,14 +186,14 @@ def test_blame_popup_caps_a_long_message() raises:
     ``anchored_menu_rect`` can only slide a box, not shrink it. The body is
     capped and the cut is marked, and the box still fits a 24-row screen."""
     var p = BlamePopup()
-    var bl = _blame_of(
+    var blame = _blame_of(
         String("abcdef01"), String("Alice"), String(""),
         1700000000, String("+0000"), String("subject"),
     )
     var long_message = String("")
     for number in range(40):
         long_message += String("paragraph ") + String(number) + String("\n")
-    p.open(bl, long_message, 0, Point(0, 0))
+    p.open(blame, long_message, 0, Point(0, 0))
     assert_equal(len(p.body_rows), 13)
     assert_equal(p.body_rows[12], String("…"))
     var rect = p._rect(Rect(0, 0, 80, 24))
@@ -405,9 +405,9 @@ def test_find_results_pane_multiselect() raises:
         ),
         panel,
     )
-    var dbl = pane.take_pending_opens()
-    assert_equal(len(dbl), 1)
-    assert_equal(dbl[0].line_no, 3)
+    var double_click = pane.take_pending_opens()
+    assert_equal(len(double_click), 1)
+    assert_equal(double_click[0].line_no, 3)
 
 
 def test_find_results_pane_native_list() raises:
@@ -431,11 +431,11 @@ def test_find_results_pane_native_list() raises:
     assert_equal(canvas.host_items[0].kind, HOST_UI)
     assert_equal(canvas.host_items[0].tag, PANE_UI_FIND_RESULTS)
     var tree = pane.ui()
-    ref lst = tree.children[0]
-    assert_equal(lst.count, 4)
-    assert_equal(lst.rows[2][0], String("a hit 2"))
-    assert_equal(lst.rows[2][1], String("f2.txt:3"))
-    assert_equal(lst.spans[2].start, 2)
+    ref list_node = tree.children[0]
+    assert_equal(list_node.count, 4)
+    assert_equal(list_node.rows[2][0], String("a hit 2"))
+    assert_equal(list_node.rows[2][1], String("f2.txt:3"))
+    assert_equal(list_node.spans[2].start, 2)
     # A range from the native list marks the rows; Return opens them.
     pane.ui_set(String("results"), String("1:3"))
     assert_equal(pane.selected, 3)
@@ -568,11 +568,11 @@ def test_dropdown_reserves_indent_for_checkable_items() raises:
     bar.add(Menu(String("View"), items^))
     bar.open_index = 0
     assert_true(bar._menu_has_marks(0))
-    var dr = bar._dropdown_rect(80)
+    var dropdown = bar._dropdown_rect(80)
     var widest_label = len(String("Line Numbers").as_bytes())
     # 2 (left pad) + 2 (checkbox slot) + label + 2 (right pad)
     var expected_min_w = widest_label + 6
-    assert_true(dr.b.x - dr.a.x >= expected_min_w)
+    assert_true(dropdown.b.x - dropdown.a.x >= expected_min_w)
     bar.set_item_checked(String("view:ln"), True)
     assert_true(bar.menus[0].items[0].checked)
     assert_false(bar.menus[0].items[1].checked)
@@ -588,17 +588,17 @@ def test_dropdown_widens_to_fit_shortcut() raises:
     var save = MenuItem(String("Save"), EDITOR_SAVE)
     save.shortcut = String("Cmd+S")
     items.append(save)
-    var pf = MenuItem(String("Find in project..."), PROJECT_FIND)
-    pf.shortcut = String("Cmd+Shift+F")
-    items.append(pf)
+    var find_item = MenuItem(String("Find in project..."), PROJECT_FIND)
+    find_item.shortcut = String("Cmd+Shift+F")
+    items.append(find_item)
     bar.add(Menu(String("Edit"), items^))
     bar.open_index = 0
-    var dr = bar._dropdown_rect(80)
+    var dropdown = bar._dropdown_rect(80)
     var widest_label = len(String("Find in project...").as_bytes())
-    var widest_sc = len(String("Cmd+Shift+F").as_bytes())
+    var widest_shortcut = len(String("Cmd+Shift+F").as_bytes())
     # 2 (left pad) + label + 2 (gap) + shortcut + 2 (right pad)
-    var expected_min_w = widest_label + widest_sc + 6
-    assert_true(dr.b.x - dr.a.x >= expected_min_w)
+    var expected_min_w = widest_label + widest_shortcut + 6
+    assert_true(dropdown.b.x - dropdown.a.x >= expected_min_w)
 
 
 def test_walk_project_files_respects_gitignore() raises:
@@ -653,9 +653,9 @@ def test_walk_project_files_include_ignored_files_keeps_files_prunes_dirs() rais
     _ = external_call["mkdir", Int32](
         (root + String("\0")).unsafe_ptr(), Int32(0o755),
     )
-    var nm = join_path(root, String("node_modules"))
+    var node_modules = join_path(root, String("node_modules"))
     _ = external_call["mkdir", Int32](
-        (nm + String("\0")).unsafe_ptr(), Int32(0o755),
+        (node_modules + String("\0")).unsafe_ptr(), Int32(0o755),
     )
     assert_true(write_file(
         join_path(root, String(".gitignore")),
@@ -668,7 +668,7 @@ def test_walk_project_files_include_ignored_files_keeps_files_prunes_dirs() rais
         join_path(root, String("settings_local.py")), String("# local\n"),
     ))
     assert_true(write_file(
-        join_path(nm, String("dep.js")), String("// noise\n"),
+        join_path(node_modules, String("dep.js")), String("// noise\n"),
     ))
 
     # Default strict mode: ignored file is hidden, ignored dir is pruned.
@@ -700,9 +700,9 @@ def test_walk_project_files_include_ignored_files_keeps_files_prunes_dirs() rais
     assert_false(picker_saw_node)
 
     _ = external_call["unlink", Int32](
-        (join_path(nm, String("dep.js")) + String("\0")).unsafe_ptr(),
+        (join_path(node_modules, String("dep.js")) + String("\0")).unsafe_ptr(),
     )
-    _ = external_call["rmdir", Int32]((nm + String("\0")).unsafe_ptr())
+    _ = external_call["rmdir", Int32]((node_modules + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32](
         (join_path(root, String("settings_local.py")) + String("\0"))
         .unsafe_ptr(),
@@ -732,9 +732,9 @@ def test_walk_project_files_git_fast_path_includes_ignored_files() raises:
     init.append(root)
     var cap = capture_command(init)
     assert_equal(Int(cap.status), 0)
-    var nm = join_path(root, String("node_modules"))
+    var node_modules = join_path(root, String("node_modules"))
     _ = external_call["mkdir", Int32](
-        (nm + String("\0")).unsafe_ptr(), Int32(0o755),
+        (node_modules + String("\0")).unsafe_ptr(), Int32(0o755),
     )
     assert_true(write_file(
         join_path(root, String(".gitignore")),
@@ -747,7 +747,7 @@ def test_walk_project_files_git_fast_path_includes_ignored_files() raises:
         join_path(root, String("settings_local.py")), String("# local\n"),
     ))
     assert_true(write_file(
-        join_path(nm, String("dep.js")), String("// noise\n"),
+        join_path(node_modules, String("dep.js")), String("// noise\n"),
     ))
 
     # Default strict mode: ignored file hidden, ignored dir pruned.
@@ -775,11 +775,11 @@ def test_walk_project_files_git_fast_path_includes_ignored_files() raises:
     assert_false(picker_saw_node)
 
     # ``.git`` is deep — clean up with rm -rf rather than unlink/rmdir.
-    var rm = List[String]()
-    rm.append(String("rm"))
-    rm.append(String("-rf"))
-    rm.append(root)
-    _ = capture_command(rm)
+    var remove_args = List[String]()
+    remove_args.append(String("rm"))
+    remove_args.append(String("-rf"))
+    remove_args.append(root)
+    _ = capture_command(remove_args)
 
 
 def test_settings_open_seeds_state() raises:
@@ -860,12 +860,12 @@ def test_project_settings_on_save_empty_parks_selection_at_minus_one() raises:
 def test_project_settings_on_save_remove_marks_dirty() raises:
     """Removing the highlighted library entry shrinks the library, raises
     ``on_save_dirty``, and moves the selection to -1 when it empties."""
-    var lib = List[OnSaveAction]()
-    lib.append(OnSaveAction(
+    var library = List[OnSaveAction]()
+    library.append(OnSaveAction(
         String("python"), String("/usr/bin/black"),
         List[String](), String(""),
     ))
-    var ps = _ps_open(lib^, List[OnSaveAction]())
+    var ps = _ps_open(library^, List[OnSaveAction]())
     ps.selected_on_save_action = 0
     ps._on_save_remove()
     assert_equal(len(ps.library), 0)
@@ -896,8 +896,8 @@ def test_project_settings_on_save_editor_submit_replaces_existing_entry() raises
     semantics an already-enabled project copy is left untouched, so the
     edited entry surfaces as a fresh (unticked) suggestion row alongside
     the still-ticked original."""
-    var lib = List[OnSaveAction]()
-    lib.append(OnSaveAction(
+    var library = List[OnSaveAction]()
+    library.append(OnSaveAction(
         String("python"), String("/usr/bin/black"),
         List[String](), String(""),
     ))
@@ -906,7 +906,7 @@ def test_project_settings_on_save_editor_submit_replaces_existing_entry() raises
         String("python"), String("/usr/bin/black"),
         List[String](), String(""),
     ))
-    var ps = _ps_open(lib^, pa^)
+    var ps = _ps_open(library^, pa^)
     ps.selected_on_save_action = 0
     ps.ui_act(String("on_save_edit"))
     ps.action_editor.ui_set(String("program"), String("/opt/bin/black-edge"))
@@ -993,11 +993,11 @@ def test_settings_languages_section_seeded() raises:
     var argv = List[String]()
     argv.append(String("custom"))
     argvs.append(argv^)
-    var ov = LanguageServerOverride(
+    var override = LanguageServerOverride(
         String("xyzlang"), List[String](), argvs^,
     )
     var overrides = List[LanguageServerOverride]()
-    overrides.append(ov^)
+    overrides.append(override^)
     var c = TurbokodConfig()
     c.language_servers = overrides^
     settings.open(c)
@@ -1126,11 +1126,11 @@ def test_settings_remove_language_override_marks_dirty() raises:
     var argv = List[String]()
     argv.append(String("custom"))
     argvs.append(argv^)
-    var ov = LanguageServerOverride(
+    var override = LanguageServerOverride(
         String("xyzlang"), List[String](), argvs^,
     )
     var overrides = List[LanguageServerOverride]()
-    overrides.append(ov^)
+    overrides.append(override^)
     var c = TurbokodConfig()
     c.language_servers = overrides^
     settings.open(c)
@@ -1170,9 +1170,9 @@ def test_list_box_paint_never_overflows_bounds() raises:
     items.append(String("short"))
     items.append(String("this-is-way-too-long-for-the-list"))
     items.append(String("mid"))
-    var lb = ListBox()
-    lb.set_selected(1)
-    lb.paint(canvas, bounds, items, True, Attr(BLACK, CYAN))
+    var list_box = ListBox()
+    list_box.set_selected(1)
+    list_box.paint(canvas, bounds, items, True, Attr(BLACK, CYAN))
     for y in range(canvas.height):
         for x in range(canvas.width):
             var inside = (
@@ -1193,8 +1193,8 @@ def test_list_box_paint_empty_hint_clipped() raises:
         for x in range(canvas.width):
             canvas.set(x, y, sentinel)
     var bounds = Rect(4, 1, 10, 2)
-    var lb = ListBox()
-    lb.paint_empty_hint(
+    var list_box = ListBox()
+    list_box.paint_empty_hint(
         canvas, bounds,
         String("hint-far-too-wide-to-fit"),
         Attr(BLUE, LIGHT_GRAY),
@@ -1213,7 +1213,7 @@ def test_list_box_mouse_wheel_clamps_to_item_count() raises:
     """Wheel-down past the last visible row must not advance the
     scroll origin past ``items - height`` — otherwise the next paint
     sees an out-of-range index and silently shows nothing."""
-    var lb = ListBox()
+    var list_box = ListBox()
     var items = List[String]()
     for _ in range(5):
         items.append(String("row"))
@@ -1221,8 +1221,8 @@ def test_list_box_mouse_wheel_clamps_to_item_count() raises:
     # Five wheel-downs on a 3-row view over 5 items: clamp at 2.
     var down = Event.mouse_event(Point(5, 1), MOUSE_WHEEL_DOWN, True, False)
     for _ in range(5):
-        _ = lb.handle_mouse_press(down, bounds, len(items))
-    assert_equal(lb._scroll, 2)
+        _ = list_box.handle_mouse_press(down, bounds, len(items))
+    assert_equal(list_box._scroll, 2)
 
 
 def test_settings_languages_list_type_to_jump() raises:
@@ -1262,16 +1262,16 @@ def test_project_settings_on_save_table_type_to_jump() raises:
     """Type-to-jump in the Project Settings On-save table (the grid
     projector's table type-ahead): typing a letter selects the first row
     whose language starts with it; a letter matching nothing keeps it."""
-    var lib = List[OnSaveAction]()
-    lib.append(OnSaveAction(
+    var library = List[OnSaveAction]()
+    library.append(OnSaveAction(
         String("python"), String("/usr/bin/black"),
         List[String](), String(""),
     ))
-    lib.append(OnSaveAction(
+    library.append(OnSaveAction(
         String("rust"), String("/usr/bin/rustfmt"),
         List[String](), String(""),
     ))
-    var ps = _ps_open(lib^, List[OnSaveAction]())
+    var ps = _ps_open(library^, List[OnSaveAction]())
     var grid = GridForm()
     var screen = Rect(0, 0, 100, 40)
     var canvas = Canvas(100, 40)
@@ -1500,37 +1500,37 @@ def test_quick_open_slash_in_query_requires_directory_separator() raises:
 def test_quick_open_filters_as_you_type() raises:
     var root = find_git_project(String("examples/hello.mojo"))
     assert_true(root)
-    var qo = QuickOpen()
-    qo.open(root.value())
-    assert_true(qo.active)
+    var quick_open = QuickOpen()
+    quick_open.open(root.value())
+    assert_true(quick_open.active)
     # QuickOpen.open is async on git projects — it spawns ``git ls-files``
     # and the entries fill in via subsequent ``tick()`` calls (Desktop
     # pumps these every frame). Drive the same loop here, capped so a
     # silent indexer can't hang the test. ~5 s budget is comfortable for
     # any normal repo (~100 ms for this one).
     var deadline = monotonic_ms() + 5000
-    while qo.indexing and monotonic_ms() < deadline:
-        qo.tick()
+    while quick_open.indexing and monotonic_ms() < deadline:
+        quick_open.tick()
         _ = external_call["usleep", Int32](Int32(5000))   # 5 ms
-    var initial_count = len(qo.matched)
+    var initial_count = len(quick_open.matched)
     assert_true(initial_count > 5)
     # Typing narrows the match list.
-    qo.query.set_text(String("editor"))
-    qo._refilter()
-    assert_true(len(qo.matched) > 0)
-    assert_true(len(qo.matched) < initial_count)
+    quick_open.query.set_text(String("editor"))
+    quick_open._refilter()
+    assert_true(len(quick_open.matched) > 0)
+    assert_true(len(quick_open.matched) < initial_count)
     var editor_row = -1
-    for matched_item_index in range(len(qo.matched)):
-        if qo.entries[qo.matched[matched_item_index]] == String("src/turbokod/editor.mojo"):
+    for matched_item_index in range(len(quick_open.matched)):
+        if quick_open.entries[quick_open.matched[matched_item_index]] == String("src/turbokod/editor.mojo"):
             editor_row = matched_item_index
             break
     assert_true(editor_row >= 0)
     # Submitting it gives the absolute path under the root.
-    qo.select(editor_row, editor_row)
-    qo.submit()
-    assert_true(qo.submitted)
+    quick_open.select(editor_row, editor_row)
+    quick_open.submit()
+    assert_true(quick_open.submitted)
     assert_equal(
-        qo.selected_path,
+        quick_open.selected_path,
         join_path(root.value(), String("src/turbokod/editor.mojo")),
     )
 
@@ -1542,31 +1542,31 @@ def test_quick_open_preserves_query_across_close_and_reopen() raises:
     either keep going or replace it with the first keystroke."""
     var root = find_git_project(String("examples/hello.mojo"))
     assert_true(root)
-    var qo = QuickOpen()
-    qo.open(root.value())
-    qo.query.set_text(String("editor"))
-    qo._refilter()
+    var quick_open = QuickOpen()
+    quick_open.open(root.value())
+    quick_open.query.set_text(String("editor"))
+    quick_open._refilter()
     # Simulate "user picked a file" — same path Desktop runs after Enter.
-    qo.close()
-    assert_false(qo.active)
+    quick_open.close()
+    assert_false(quick_open.active)
     # Reopen: the query and its filtered selection should come back.
-    qo.open(root.value())
-    assert_equal(qo.query.text, String("editor"))
+    quick_open.open(root.value())
+    assert_equal(quick_open.query.text, String("editor"))
     # Restored text is selected so the next keystroke replaces it.
-    assert_equal(qo.query.anchor, 0)
-    assert_equal(qo.query.cursor, len(qo.query.text.as_bytes()))
+    assert_equal(quick_open.query.anchor, 0)
+    assert_equal(quick_open.query.cursor, len(quick_open.query.text.as_bytes()))
     # Drain the indexer so we can confirm the restored query actually
     # filters the freshly-indexed list (not just that the field text
     # came back).
     var deadline = monotonic_ms() + 5000
-    while qo.indexing and monotonic_ms() < deadline:
-        qo.tick()
+    while quick_open.indexing and monotonic_ms() < deadline:
+        quick_open.tick()
         _ = external_call["usleep", Int32](Int32(5000))   # 5 ms
-    qo._refilter()
-    assert_true(len(qo.matched) > 0)
+    quick_open._refilter()
+    assert_true(len(quick_open.matched) > 0)
     var found_editor_module = False
-    for ref matched_item in qo.matched:
-        if qo.entries[matched_item] == String("src/turbokod/editor.mojo"):
+    for ref matched_item in quick_open.matched:
+        if quick_open.entries[matched_item] == String("src/turbokod/editor.mojo"):
             found_editor_module = True
             break
     assert_true(found_editor_module)
@@ -1580,29 +1580,29 @@ def test_quick_open_preserves_selection_across_close_and_reopen() raises:
     user was."""
     var root = find_git_project(String("examples/hello.mojo"))
     assert_true(root)
-    var qo = QuickOpen()
-    qo.open(root.value())
+    var quick_open = QuickOpen()
+    quick_open.open(root.value())
     var deadline = monotonic_ms() + 5000
-    while qo.indexing and monotonic_ms() < deadline:
-        qo.tick()
+    while quick_open.indexing and monotonic_ms() < deadline:
+        quick_open.tick()
         _ = external_call["usleep", Int32](Int32(5000))   # 5 ms
-    assert_true(len(qo.matched) > 20)
+    assert_true(len(quick_open.matched) > 20)
     # User cursors down, then closes.
-    qo.selected = 17
-    qo.anchor = 17
-    qo.close()
+    quick_open.selected = 17
+    quick_open.anchor = 17
+    quick_open.close()
     # Reopen the same project — the selection should restore.
-    qo.open(root.value())
+    quick_open.open(root.value())
     var deadline2 = monotonic_ms() + 5000
-    while qo.indexing and monotonic_ms() < deadline2:
-        qo.tick()
+    while quick_open.indexing and monotonic_ms() < deadline2:
+        quick_open.tick()
         _ = external_call["usleep", Int32](Int32(5000))   # 5 ms
-    assert_equal(qo.selected, 17)
+    assert_equal(quick_open.selected, 17)
     # Selecting a row ends "restore mode" so the next tick (were one to
     # fire) wouldn't snap back to the saved row.
-    qo.select(18, 18)
-    assert_equal(qo.selected, 18)
-    assert_false(qo._pending_restore)
+    quick_open.select(18, 18)
+    assert_equal(quick_open.selected, 18)
+    assert_false(quick_open._pending_restore)
 
 
 def test_quick_open_resets_saved_state_when_project_root_changes() raises:
@@ -1611,24 +1611,24 @@ def test_quick_open_resets_saved_state_when_project_root_changes() raises:
     query is remembered per project, so it comes back with its project."""
     var root_a = find_git_project(String("examples/hello.mojo"))
     assert_true(root_a)
-    var qo = QuickOpen()
-    qo.open(root_a.value())
-    qo.query.set_text(String("editor"))
-    qo._refilter()
-    qo.selected = 12
-    qo.close()
+    var quick_open = QuickOpen()
+    quick_open.open(root_a.value())
+    quick_open.query.set_text(String("editor"))
+    quick_open._refilter()
+    quick_open.selected = 12
+    quick_open.close()
     # A different root invalidates the saved selection, and has a
     # query of its own (none yet).
-    qo.open(String("/tmp"))
-    assert_equal(qo.query.text, String(""))
-    assert_equal(qo.selected, 0)
-    qo.close()
+    quick_open.open(String("/tmp"))
+    assert_equal(quick_open.query.text, String(""))
+    assert_equal(quick_open.selected, 0)
+    quick_open.close()
     # Back in the first project: its query, fully selected.
-    qo.open(root_a.value())
-    assert_equal(qo.query.text, String("editor"))
-    assert_equal(qo.query.anchor, 0)
-    assert_equal(qo.query.cursor, len(qo.query.text.as_bytes()))
-    qo.close()
+    quick_open.open(root_a.value())
+    assert_equal(quick_open.query.text, String("editor"))
+    assert_equal(quick_open.query.anchor, 0)
+    assert_equal(quick_open.query.cursor, len(quick_open.query.text.as_bytes()))
+    quick_open.close()
 
 
 def test_quick_open_range_selection_submits_every_row() raises:
@@ -1637,26 +1637,26 @@ def test_quick_open_range_selection_submits_every_row() raises:
     ``selected_path``. A single-row select collapses the range."""
     var root = find_git_project(String("examples/hello.mojo"))
     assert_true(root)
-    var qo = QuickOpen()
-    qo.open(root.value())
+    var quick_open = QuickOpen()
+    quick_open.open(root.value())
     var deadline = monotonic_ms() + 5000
-    while qo.indexing and monotonic_ms() < deadline:
-        qo.tick()
+    while quick_open.indexing and monotonic_ms() < deadline:
+        quick_open.tick()
         _ = external_call["usleep", Int32](Int32(5000))   # 5 ms
-    assert_true(len(qo.matched) > 3)
-    qo.select(2, 0)
-    assert_equal(qo.anchor, 0)
-    assert_equal(qo.selected, 2)
-    qo.submit()
-    assert_true(qo.submitted)
-    assert_equal(len(qo.selected_paths), 3)
-    assert_equal(qo.selected_paths[0], qo.abs_at(qo.matched[0]))
-    assert_equal(qo.selected_paths[2], qo.abs_at(qo.matched[2]))
-    assert_equal(qo.selected_path, qo.abs_at(qo.matched[2]))
-    qo.select(3, 3)
-    qo.submit()
-    assert_equal(len(qo.selected_paths), 1)
-    assert_equal(qo.selected_paths[0], qo.abs_at(qo.matched[3]))
+    assert_true(len(quick_open.matched) > 3)
+    quick_open.select(2, 0)
+    assert_equal(quick_open.anchor, 0)
+    assert_equal(quick_open.selected, 2)
+    quick_open.submit()
+    assert_true(quick_open.submitted)
+    assert_equal(len(quick_open.selected_paths), 3)
+    assert_equal(quick_open.selected_paths[0], quick_open.abs_at(quick_open.matched[0]))
+    assert_equal(quick_open.selected_paths[2], quick_open.abs_at(quick_open.matched[2]))
+    assert_equal(quick_open.selected_path, quick_open.abs_at(quick_open.matched[2]))
+    quick_open.select(3, 3)
+    quick_open.submit()
+    assert_equal(len(quick_open.selected_paths), 1)
+    assert_equal(quick_open.selected_paths[0], quick_open.abs_at(quick_open.matched[3]))
 
 
 def test_dir_browser_long_name_does_not_overflow_listing() raises:
@@ -1668,17 +1668,17 @@ def test_dir_browser_long_name_does_not_overflow_listing() raises:
     var canvas = Canvas(40, 5)
     var sentinel = Attr(BLACK, BLUE)
     canvas.fill(Rect(0, 0, 40, 5), String("·"), sentinel)
-    var br = DirBrowser(False)
-    br.entries = List[String]()
-    br.entry_is_dir = List[Bool]()
+    var browser = DirBrowser(False)
+    browser.entries = List[String]()
+    browser.entry_is_dir = List[Bool]()
     var huge = String("")
     for _ in range(200):
         huge = huge + String("X")
-    br.entries.append(huge^)
-    br.entry_is_dir.append(False)
-    br.selected = 0
+    browser.entries.append(huge^)
+    browser.entry_is_dir.append(False)
+    browser.selected = 0
     var clip = Rect(5, 1, 15, 4)
-    br.paint(canvas, clip, True)
+    browser.paint(canvas, clip, True)
     # Every cell outside the clip must still be the sentinel.
     for y in range(5):
         for x in range(40):
@@ -2037,31 +2037,31 @@ def test_doc_pick_reopen_reuses_its_entries_and_follows_a_new_docset() raises:
     """``DocPick`` keeps a docset's entries and haystacks across ``close``
     so a reopen doesn't copy thousands of them again — but a different
     docset (or a changed one) must still be what it lists."""
-    var dp = DocPick()
+    var doc_pick = DocPick()
     var py = _doc_entries(String("abs"), String("print"), String("len"))
-    dp.open(String("Python"), py)
-    assert_equal(len(dp.matched), 3)
-    dp.set_query(String("pri"))
-    assert_equal(len(dp.matched), 1)
-    assert_equal(dp.entries[dp.matched[0]].name, String("print"))
-    dp.close()
-    assert_false(dp.active)
+    doc_pick.open(String("Python"), py)
+    assert_equal(len(doc_pick.matched), 3)
+    doc_pick.set_query(String("pri"))
+    assert_equal(len(doc_pick.matched), 1)
+    assert_equal(doc_pick.entries[doc_pick.matched[0]].name, String("print"))
+    doc_pick.close()
+    assert_false(doc_pick.active)
     # Reopen: a fresh query over the same entries.
-    dp.open(String("Python"), py)
-    assert_true(dp.active)
-    assert_equal(dp.query.text, String(""))
-    assert_equal(len(dp.matched), 3)
-    dp.close()
+    doc_pick.open(String("Python"), py)
+    assert_true(doc_pick.active)
+    assert_equal(doc_pick.query.text, String(""))
+    assert_equal(len(doc_pick.matched), 3)
+    doc_pick.close()
     # Another docset with as many entries: its own names.
-    dp.open(String("Rust"), _doc_entries(String("Vec"), String("Box"), String("Rc")))
-    dp.set_query(String("Box"))
-    assert_equal(len(dp.matched), 1)
-    assert_equal(dp.entries[dp.matched[0]].name, String("Box"))
-    dp.close()
+    doc_pick.open(String("Rust"), _doc_entries(String("Vec"), String("Box"), String("Rc")))
+    doc_pick.set_query(String("Box"))
+    assert_equal(len(doc_pick.matched), 1)
+    assert_equal(doc_pick.entries[doc_pick.matched[0]].name, String("Box"))
+    doc_pick.close()
     # Same docset, reinstalled with a changed list.
-    dp.open(String("Rust"), _doc_entries(String("Vec"), String("Box"), String("Arc")))
-    dp.set_query(String("Arc"))
-    assert_equal(len(dp.matched), 1)
+    doc_pick.open(String("Rust"), _doc_entries(String("Vec"), String("Box"), String("Arc")))
+    doc_pick.set_query(String("Arc"))
+    assert_equal(len(doc_pick.matched), 1)
 
 
 def test_prompt_wrap_short_text_stays_on_one_line() raises:
@@ -2120,7 +2120,7 @@ def test_prompt_paint_clamps_long_label_inside_dialog() raises:
     # *or* inside the drop-shadow strip directly to its right and
     # below. Anything else is a paint leak.
     var dialog_w = 60
-    var dx = (80 - dialog_w) // 2
+    var dialog_x = (80 - dialog_w) // 2
     # Walk a generous outer band around the dialog and shadow and
     # confirm the workspace fill is intact: cells outside the dialog
     # rect (and outside the 2-cell right shadow / 1-row bottom shadow)
@@ -2128,14 +2128,14 @@ def test_prompt_paint_clamps_long_label_inside_dialog() raises:
     for y in range(24):
         for x in range(80):
             var inside_dialog = (
-                x >= dx and x < dx + dialog_w and y >= 8 and y < 16
+                x >= dialog_x and x < dialog_x + dialog_w and y >= 8 and y < 16
             )
             var in_right_shadow = (
-                x >= dx + dialog_w and x < dx + dialog_w + 2
+                x >= dialog_x + dialog_w and x < dialog_x + dialog_w + 2
                 and y >= 9 and y < 16
             )
             var in_bottom_shadow = (
-                x >= dx + 2 and x < dx + dialog_w + 2 and y == 16
+                x >= dialog_x + 2 and x < dialog_x + dialog_w + 2 and y == 16
             )
             if inside_dialog or in_right_shadow or in_bottom_shadow:
                 continue
@@ -2258,7 +2258,7 @@ def test_confirm_dialog_paints_inside_dialog_rect() raises:
     )
     dialog.paint(canvas, screen)
     var dialog_w = 60
-    var dx = (80 - dialog_w) // 2
+    var dialog_x = (80 - dialog_w) // 2
     # The painted area covers the dialog rect itself plus the right-edge
     # shadow column (dx + dialog_w) and the bottom-shadow row. Cells
     # outside that band must still carry the workspace fill.
@@ -2267,7 +2267,7 @@ def test_confirm_dialog_paints_inside_dialog_rect() raises:
             var c = canvas.get(x, y)
             if c.attr.bg == BLUE:
                 continue
-            assert_true(x >= dx and x < dx + dialog_w + 2)
+            assert_true(x >= dialog_x and x < dialog_x + dialog_w + 2)
 
 
 def test_find_misspelled_runs_keeps_unicode_letters_in_word() raises:
@@ -2291,11 +2291,11 @@ def test_find_misspelled_runs_keeps_unicode_letters_in_word() raises:
     s2.load_words(seed2)
     var runs2 = find_misspelled_runs(s2, String("Godkänn"))
     assert_equal(len(runs2), 1)
-    var rng = runs2[0]
+    var run_range = runs2[0]
     # 8 bytes: G o d k (1 each), ä (2: 0xC3 0xA4), n n (1 each). The run
     # covers all of them.
-    assert_equal(rng[0], 0)
-    assert_equal(rng[1], 8)
+    assert_equal(run_range[0], 0)
+    assert_equal(run_range[1], 8)
 
 
 def test_find_misspelled_runs_splits_identifiers() raises:
@@ -2353,66 +2353,66 @@ def test_text_field_types_non_ascii_letters() raises:
     swallowed it — no character, no beep. So no accented letter could be
     typed into Find in Project, Save As, Go to Line, Settings, any of
     them."""
-    var tf = TextField()
-    var r = tf.handle_key(_key(UInt32(0xF6)))          # ö
+    var field = TextField()
+    var r = field.handle_key(_key(UInt32(0xF6)))          # ö
     assert_true(r.consumed)
     assert_true(r.changed)
-    assert_equal(tf.text, String("ö"))
+    assert_equal(field.text, String("ö"))
     # Cursor advances by the codepoint's *bytes* — ö is two.
-    assert_equal(tf.cursor, 2)
+    assert_equal(field.cursor, 2)
     # A run of them, mixed with ASCII, and one above the BMP.
-    _ = tf.handle_key(_key(UInt32(0x6C)))              # l
-    _ = tf.handle_key(_key(UInt32(0xE4)))              # ä
-    _ = tf.handle_key(_key(UInt32(0x1F600)))           # emoji
-    assert_equal(tf.text, String("ölä😀"))
+    _ = field.handle_key(_key(UInt32(0x6C)))              # l
+    _ = field.handle_key(_key(UInt32(0xE4)))              # ä
+    _ = field.handle_key(_key(UInt32(0x1F600)))           # emoji
+    assert_equal(field.text, String("ölä😀"))
     # Backspace walks whole codepoints back off the end.
-    _ = tf.handle_key(_key(KEY_BACKSPACE))
-    assert_equal(tf.text, String("ölä"))
-    _ = tf.handle_key(_key(KEY_BACKSPACE))
-    assert_equal(tf.text, String("öl"))
+    _ = field.handle_key(_key(KEY_BACKSPACE))
+    assert_equal(field.text, String("ölä"))
+    _ = field.handle_key(_key(KEY_BACKSPACE))
+    assert_equal(field.text, String("öl"))
     # Still excluded: C1 controls, surrogates (chr() on a lone one
     # aborts the process), and the PUA block the KEY_* sentinels use.
-    var before = tf.text
+    var before = field.text
     for bad in [UInt32(0x9F), UInt32(0xD800), UInt32(0xE000), UInt32(0xF8FF)]:
-        var rr = tf.handle_key(_key(bad))
-        assert_false(rr.changed)
-    assert_equal(tf.text, before)
+        var result = field.handle_key(_key(bad))
+        assert_false(result.changed)
+    assert_equal(field.text, before)
 
 
 def test_text_field_word_motion_matches_the_editor() raises:
     """Alt+Left / Alt+Right in a text field stop where the editor's word
     motion does: whitespace is skipped, a run of one repeated punctuation
     character is a token of its own."""
-    var tf = TextField()
-    tf.set_text(String("a <span class=\"x"))
-    tf.cursor = 0
-    tf.anchor = 0
+    var field = TextField()
+    field.set_text(String("a <span class=\"x"))
+    field.cursor = 0
+    field.anchor = 0
     var stops = List[Int]()
     for _ in range(6):
-        _ = tf.handle_key(_key(KEY_RIGHT, MOD_ALT))
-        stops.append(tf.cursor)
+        _ = field.handle_key(_key(KEY_RIGHT, MOD_ALT))
+        stops.append(field.cursor)
     assert_equal(stops[0], 1)   # a
     assert_equal(stops[1], 3)   # <
     assert_equal(stops[2], 7)   # span
     assert_equal(stops[3], 13)  # class
     assert_equal(stops[4], 14)  # =
     assert_equal(stops[5], 15)  # "
-    _ = tf.handle_key(_key(KEY_LEFT, MOD_ALT))
-    assert_equal(tf.cursor, 14)
-    _ = tf.handle_key(_key(KEY_LEFT, MOD_ALT))
-    _ = tf.handle_key(_key(KEY_LEFT, MOD_ALT))
-    assert_equal(tf.cursor, 8)
+    _ = field.handle_key(_key(KEY_LEFT, MOD_ALT))
+    assert_equal(field.cursor, 14)
+    _ = field.handle_key(_key(KEY_LEFT, MOD_ALT))
+    _ = field.handle_key(_key(KEY_LEFT, MOD_ALT))
+    assert_equal(field.cursor, 8)
 
 
 def test_text_field_scrolls_to_keep_cursor_visible() raises:
     """Typing past the strip width must scroll horizontally so the
     caret stays inside the strip — otherwise the user can't see what
     they're typing once the field overflows."""
-    var tf = TextField()
-    tf.set_text(String("abcdefghijklmnop"))   # 16 chars
+    var field = TextField()
+    field.set_text(String("abcdefghijklmnop"))   # 16 chars
     var canvas = Canvas(20, 1)
     var rect = Rect(0, 0, 10, 1)
-    tf.paint(canvas, rect, True)
+    field.paint(canvas, rect, True)
     # Cursor sits at the end of the text. Strip is 10 wide, so the
     # cursor must be at the rightmost cell (col 9) and the visible
     # window must show the *trailing* 10 cells of text.
@@ -2420,23 +2420,23 @@ def test_text_field_scrolls_to_keep_cursor_visible() raises:
     assert_equal(canvas.get(8, 0).glyph, String("p"))   # last char
     # The caret cell sits past the last char (cursor at end-of-text).
     # Just assert the field hasn't scrolled past where text is visible.
-    assert_true(tf._scroll > 0)
-    assert_equal(tf._scroll, 7)   # 16 cells - 10 width + 1 caret cell
+    assert_true(field._scroll > 0)
+    assert_equal(field._scroll, 7)   # 16 cells - 10 width + 1 caret cell
 
 
 def test_text_field_scrolls_back_when_cursor_moves_left_of_view() raises:
     """Pressing Home on an overflowed field jumps the cursor to byte
     0; the visible window must follow so the user lands on the start
     of the text rather than staring at the (now-invisible) caret."""
-    var tf = TextField()
-    tf.set_text(String("abcdefghijklmnop"))
+    var field = TextField()
+    field.set_text(String("abcdefghijklmnop"))
     var canvas = Canvas(20, 1)
     var rect = Rect(0, 0, 10, 1)
-    tf.paint(canvas, rect, True)
-    assert_true(tf._scroll > 0)
-    _ = tf.handle_key(_key(KEY_HOME))
-    tf.paint(canvas, rect, True)
-    assert_equal(tf._scroll, 0)
+    field.paint(canvas, rect, True)
+    assert_true(field._scroll > 0)
+    _ = field.handle_key(_key(KEY_HOME))
+    field.paint(canvas, rect, True)
+    assert_equal(field._scroll, 0)
     assert_equal(canvas.get(0, 0).glyph, String("a"))
     assert_equal(canvas.get(9, 0).glyph, String("j"))
 
@@ -2446,54 +2446,54 @@ def test_text_field_click_maps_to_text_byte_via_scroll() raises:
     *visually* under the cursor — i.e. text cell = strip cell +
     scroll. If we ignored scroll the click would always land in the
     first chunk of the text regardless of how far it had scrolled."""
-    var tf = TextField()
-    tf.set_text(String("abcdefghijklmnop"))
+    var field = TextField()
+    field.set_text(String("abcdefghijklmnop"))
     var canvas = Canvas(20, 1)
     var rect = Rect(0, 0, 10, 1)
-    tf.paint(canvas, rect, True)
+    field.paint(canvas, rect, True)
     # The strip is now scrolled (cursor at end). Click on strip cell
     # 0 (which displays text cell 7 = 'h').
-    _ = tf.handle_mouse(
+    _ = field.handle_mouse(
         Event.mouse_event(Point(0, 0), MOUSE_BUTTON_LEFT, True, False),
         rect,
     )
-    assert_equal(tf.cursor, 7)
+    assert_equal(field.cursor, 7)
     # Click on strip cell 5 (text cell 12 = 'm').
-    _ = tf.handle_mouse(
+    _ = field.handle_mouse(
         Event.mouse_event(Point(5, 0), MOUSE_BUTTON_LEFT, True, False),
         rect,
     )
-    assert_equal(tf.cursor, 12)
+    assert_equal(field.cursor, 12)
 
 
 def test_text_field_cmd_a_selects_all() raises:
     """Cmd+A should select the entire field on macOS — the same chord
     that triggers select-all in every other native input. Without the
     MOD_META branch in ``clipboard_chord``, only Ctrl+A worked."""
-    var tf = TextField()
-    tf.set_text(String("hello"))
+    var field = TextField()
+    field.set_text(String("hello"))
     # Move cursor away from end so we can assert a real selection
     # change rather than an empty one.
-    _ = tf.handle_key(_key(KEY_HOME))
-    var r = tf.handle_key(_key(UInt32(ord("a")), MOD_META))
+    _ = field.handle_key(_key(KEY_HOME))
+    var r = field.handle_key(_key(UInt32(ord("a")), MOD_META))
     assert_true(r.consumed)
-    assert_true(tf.has_selection())
-    assert_equal(tf.anchor, 0)
-    assert_equal(tf.cursor, 5)
+    assert_true(field.has_selection())
+    assert_equal(field.anchor, 0)
+    assert_equal(field.cursor, 5)
 
 
 def test_text_field_ctrl_a_still_selects_all() raises:
     """The Cmd+A fix must not regress the existing Ctrl+A behavior —
     both modifiers map to select-all (Linux/Windows + macOS muscle
     memory)."""
-    var tf = TextField()
-    tf.set_text(String("hello"))
-    _ = tf.handle_key(_key(KEY_HOME))
-    var r = tf.handle_key(_key(UInt32(ord("a")), MOD_CTRL))
+    var field = TextField()
+    field.set_text(String("hello"))
+    _ = field.handle_key(_key(KEY_HOME))
+    var r = field.handle_key(_key(UInt32(ord("a")), MOD_CTRL))
     assert_true(r.consumed)
-    assert_true(tf.has_selection())
-    assert_equal(tf.anchor, 0)
-    assert_equal(tf.cursor, 5)
+    assert_true(field.has_selection())
+    assert_equal(field.anchor, 0)
+    assert_equal(field.cursor, 5)
 
 
 def test_text_field_cmd_letter_does_not_insert() raises:
@@ -2502,26 +2502,26 @@ def test_text_field_cmd_letter_does_not_insert() raises:
     bottom of ``handle_key`` only excluded MOD_CTRL / MOD_ALT and
     silently ignored MOD_META. Now Cmd+letter is always consumed and
     the field stays unchanged."""
-    var tf = TextField()
-    tf.set_text(String("hi"))
-    var before = tf.text
-    var r = tf.handle_key(_key(UInt32(ord("b")), MOD_META))
+    var field = TextField()
+    field.set_text(String("hi"))
+    var before = field.text
+    var r = field.handle_key(_key(UInt32(ord("b")), MOD_META))
     assert_true(r.consumed)
     assert_true(not r.changed)
-    assert_equal(tf.text, before)
+    assert_equal(field.text, before)
 
 
 def test_text_field_ctrl_letter_does_not_insert() raises:
     """Ctrl+B with no clipboard / select-all chord match should also
     leave the field untouched — same reasoning as the Cmd+letter
     case, but on Linux/Windows the modifier is Ctrl."""
-    var tf = TextField()
-    tf.set_text(String("hi"))
-    var before = tf.text
-    var r = tf.handle_key(_key(UInt32(ord("b")), MOD_CTRL))
+    var field = TextField()
+    field.set_text(String("hi"))
+    var before = field.text
+    var r = field.handle_key(_key(UInt32(ord("b")), MOD_CTRL))
     assert_true(r.consumed)
     assert_true(not r.changed)
-    assert_equal(tf.text, before)
+    assert_equal(field.text, before)
 
 
 def test_text_field_paints_visible_window_after_scroll() raises:
@@ -2529,11 +2529,11 @@ def test_text_field_paints_visible_window_after_scroll() raises:
     at ``_scroll`` and not draw the leading characters that fall
     before the strip — otherwise the off-screen text would smear into
     the strip's left edge."""
-    var tf = TextField()
-    tf.set_text(String("0123456789ABCDEF"))
+    var field = TextField()
+    field.set_text(String("0123456789ABCDEF"))
     var canvas = Canvas(20, 1)
     var rect = Rect(2, 0, 10, 1)   # 8-wide strip starting at col 2
-    tf.paint(canvas, rect, True)
+    field.paint(canvas, rect, True)
     # Cursor at end; scroll = 16 - 8 + 1 = 9. Visible text cells are
     # [9, 17), so strip col 2 shows text cell 9 = '9', strip col 9
     # shows text cell 16 = caret-only space.
@@ -2627,9 +2627,9 @@ def test_a_match_in_a_file_with_a_colon_in_its_name_is_found() raises:
             found.append(m.value().rel + ":" + String(m.value().line_no))
     sort(found)
     assert_equal(found, ["meeting: notes.md:2", "v2:10/a.md:1"])
-    var sym = capture_command(_rg_argv(String("hello"), dir, False)).stdout
+    var symbol_output = capture_command(_rg_argv(String("hello"), dir, False)).stdout
     var paths = List[String]()
-    for line in sym.split("\n"):
+    for line in symbol_output.split("\n"):
         var m = parse_rg_row(String(line))
         if m:
             paths.append(m.value()[0] + ":" + String(m.value()[1]))

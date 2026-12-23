@@ -153,8 +153,8 @@ def terminal_supports_extended_underline() -> Bool:
         return True
     if String("foot") in term:
         return True
-    var vte = getenv_value(String("VTE_VERSION"))
-    if len(vte.as_bytes()) > 0:
+    var vte_version = getenv_value(String("VTE_VERSION"))
+    if len(vte_version.as_bytes()) > 0:
         # VTE ≥ 0.52 (5200) ships colored underline. Older builds
         # don't, but we don't bother parsing the version — anyone on
         # a vte from before 2018 gets plain underline, no harm done.
@@ -176,8 +176,8 @@ def terminal_supports_truecolor() -> Bool:
     terminal color scheme decides the RGB — a bundled theme then only fully
     applies in the native macOS app.
     """
-    var ct = getenv_value(String("COLORTERM"))
-    if ct == String("truecolor") or ct == String("24bit"):
+    var colorterm = getenv_value(String("COLORTERM"))
+    if colorterm == String("truecolor") or colorterm == String("24bit"):
         return True
     return terminal_supports_extended_underline()
 
@@ -193,7 +193,7 @@ struct Terminal:
     enough that an explicit start/stop pair is the most portable shape.
     """
 
-    var _orig_termios: List[UInt8]
+    var _original_termios: List[UInt8]
     var _started: Bool
     var _front: Canvas
     var _queue: List[Event]
@@ -218,7 +218,7 @@ struct Terminal:
     var _last_press_x: Int
     var _last_press_y: Int
     var _last_press_button: UInt8
-    var _consec_press_count: UInt8
+    var _consecutive_press_count: UInt8
     # Active theme's 256-entry RGB palette, pushed by the app loop from
     # ``Desktop.active_theme``. When ``_truecolor`` and this is populated,
     # ``present`` emits 24-bit SGR resolved through it so the theme renders
@@ -228,7 +228,7 @@ struct Terminal:
     var _truecolor: Bool
 
     def __init__(out self) raises:
-        self._orig_termios = alloc_zero_buffer(TERMIOS_SIZE)
+        self._original_termios = alloc_zero_buffer(TERMIOS_SIZE)
         self._started = False
         self._queue = List[Event]()
         self._queue_head = 0
@@ -244,7 +244,7 @@ struct Terminal:
         self._last_press_x = 0
         self._last_press_y = 0
         self._last_press_button = UInt8(0)
-        self._consec_press_count = UInt8(0)
+        self._consecutive_press_count = UInt8(0)
         self._palette = List[UInt32]()
         self._truecolor = terminal_supports_truecolor()
 
@@ -278,11 +278,11 @@ struct Terminal:
         if self._started:
             return
         # Save current termios so stop() can restore it, then enter raw mode.
-        if tcgetattr(STDIN_FD, self._orig_termios) != 0:
+        if tcgetattr(STDIN_FD, self._original_termios) != 0:
             raise Error("tcgetattr failed — stdin is not a TTY")
         var raw = alloc_zero_buffer(TERMIOS_SIZE)
         for offset in range(TERMIOS_SIZE):
-            raw[offset] = self._orig_termios[offset]
+            raw[offset] = self._original_termios[offset]
         cfmakeraw(raw)
         if tcsetattr(STDIN_FD, TCSANOW, raw) != 0:
             raise Error("tcsetattr failed")
@@ -359,7 +359,7 @@ struct Terminal:
                 break
             iterations += 1
         _ = tcflush(STDIN_FD, tciflush_value())
-        _ = tcsetattr(STDIN_FD, TCSANOW, self._orig_termios)
+        _ = tcsetattr(STDIN_FD, TCSANOW, self._original_termios)
         self._started = False
 
     def refresh_size(mut self) raises -> Bool:
@@ -415,25 +415,25 @@ struct Terminal:
         var cursor_known_y = -1
         for y in range(back.height):
             for x in range(back.width):
-                var nc = back.get(x, y)
-                var oc = self._front.get(x, y)
-                if nc == oc:
+                var back_cell = back.get(x, y)
+                var front_cell = self._front.get(x, y)
+                if back_cell == front_cell:
                     continue
-                if nc.width == 0:
+                if back_cell.width == 0:
                     # Right half of a wide (emoji) glyph painted in the
                     # previous column — the terminal already advanced its
                     # cursor across it when we wrote the glyph, so emit
                     # nothing and just sync the front buffer.
-                    self._front.set(x, y, nc)
+                    self._front.set(x, y, back_cell)
                     continue
                 if cursor_known_x != x or cursor_known_y != y:
                     append_string_bytes(buffer, move_cursor(x, y))
-                if (not last_attr_valid) or last_attr != nc.attr:
+                if (not last_attr_valid) or last_attr != back_cell.attr:
                     append_string_bytes(buffer, CSI)
                     if len(self._palette) == 256:
                         if self._truecolor:
                             append_string_bytes(
-                                buffer, attr_to_sgr_rgb(nc.attr, self._palette)
+                                buffer, attr_to_sgr_rgb(back_cell.attr, self._palette)
                             )
                         else:
                             # 256-color terminal (e.g. Apple Terminal.app):
@@ -442,19 +442,19 @@ struct Terminal:
                             # the theme's reserved slots (EDITOR_BG = 16) as the
                             # cube's black instead of the theme color.
                             append_string_bytes(
-                                buffer, attr_to_sgr_indexed(nc.attr, self._palette)
+                                buffer, attr_to_sgr_indexed(back_cell.attr, self._palette)
                             )
                     else:
-                        append_string_bytes(buffer, attr_to_sgr(nc.attr))
+                        append_string_bytes(buffer, attr_to_sgr(back_cell.attr))
                     buffer.append(0x6D)  # 'm'
-                    last_attr = nc.attr
+                    last_attr = back_cell.attr
                     last_attr_valid = True
-                append_string_bytes(buffer, nc.glyph)
+                append_string_bytes(buffer, back_cell.glyph)
                 # A wide glyph advances the terminal cursor by two columns;
                 # ``width`` is 1 for normal cells, 2 for emoji.
-                cursor_known_x = x + nc.width
+                cursor_known_x = x + back_cell.width
                 cursor_known_y = y
-                self._front.set(x, y, nc)
+                self._front.set(x, y, back_cell)
         write_buffer(STDOUT_FD, buffer)
 
     def poll_event(mut self, timeout_ms: Int = 50) raises -> Optional[Event]:
@@ -614,12 +614,12 @@ struct Terminal:
         )
         var count: UInt8
         if same:
-            count = self._consec_press_count + UInt8(1)
+            count = self._consecutive_press_count + UInt8(1)
             if count > UInt8(3):
                 count = UInt8(1)
         else:
             count = UInt8(1)
-        self._consec_press_count = count
+        self._consecutive_press_count = count
         self._last_press_ms = now
         self._last_press_x = event.pos.x
         self._last_press_y = event.pos.y
@@ -918,8 +918,8 @@ def _parse_csi(data: String) -> Tuple[Event, Int]:
             var named = _named_key_for_cp(params[2])
             if named != UInt32(0):
                 return (Event.key_event(named, mods), consumed)
-            var nk = _normalize_ctrl_letter(params[2], mods)
-            return (Event.key_event(nk[0], nk[1]), consumed)
+            var normalized = _normalize_ctrl_letter(params[2], mods)
+            return (Event.key_event(normalized[0], normalized[1]), consumed)
         return (Event(), consumed)
 
     if len(params) == 2:
@@ -943,8 +943,8 @@ def _parse_csi(data: String) -> Tuple[Event, Int]:
             var named = _named_key_for_cp(num1)
             if named != UInt32(0):
                 return (Event.key_event(named, mods), consumed)
-            var nk = _normalize_ctrl_letter(num1, mods)
-            return (Event.key_event(nk[0], nk[1]), consumed)
+            var normalized = _normalize_ctrl_letter(num1, mods)
+            return (Event.key_event(normalized[0], normalized[1]), consumed)
         if final == 0x7A:
             # ``CSI <mod-id> ; <state> z`` — turbokod-private bare-modifier
             # transition. Emitted by the native wrapper on every press /
@@ -965,8 +965,8 @@ def _parse_csi(data: String) -> Tuple[Event, Int]:
         var named = _named_key_for_cp(params[0])
         if named != UInt32(0):
             return (Event.key_event(named, MOD_NONE), consumed)
-        var nk = _normalize_ctrl_letter(params[0], MOD_NONE)
-        return (Event.key_event(nk[0], nk[1]), consumed)
+        var normalized = _normalize_ctrl_letter(params[0], MOD_NONE)
+        return (Event.key_event(normalized[0], normalized[1]), consumed)
 
     if len(params) == 3 and final == 0x74 and params[0] == 8:
         # ``CSI 8 ; <rows> ; <cols> t`` — xterm window-size report. The
@@ -1031,10 +1031,10 @@ def _parse_sgr_mouse(data: String) -> Tuple[Event, Int]:
                 else:
                     button = MOUSE_WHEEL_UP
             else:
-                var bn = raw & 3
-                if bn == 0:   button = MOUSE_BUTTON_LEFT
-                elif bn == 1: button = MOUSE_BUTTON_MIDDLE
-                elif bn == 2: button = MOUSE_BUTTON_RIGHT
+                var button_bits = raw & 3
+                if button_bits == 0:   button = MOUSE_BUTTON_LEFT
+                elif button_bits == 1: button = MOUSE_BUTTON_MIDDLE
+                elif button_bits == 2: button = MOUSE_BUTTON_RIGHT
                 else:         button = MOUSE_BUTTON_NONE  # 1003 hover
             return (
                 Event.mouse_event(Point(x, y), button, pressed, motion, mods),
@@ -1095,18 +1095,18 @@ def _parse_osc(data: String) -> Tuple[Event, Int]:
         sep += 1
     if sep >= body_end:
         return (Event(), consumed)
-    var pt_start = sep + 1
+    var text_start = sep + 1
     # Quick prefix match against ``__mvc_open:`` without allocating a
     # String for the whole body.
     var prefix = String("__mvc_open:").as_bytes()
-    if body_end - pt_start < len(prefix):
+    if body_end - text_start < len(prefix):
         return (Event(), consumed)
     var byte_offset = 0
     while byte_offset < len(prefix):
-        if bytes[pt_start + byte_offset] != prefix[byte_offset]:
+        if bytes[text_start + byte_offset] != prefix[byte_offset]:
             return (Event(), consumed)
         byte_offset += 1
-    var path_start = pt_start + len(prefix)
+    var path_start = text_start + len(prefix)
     # The native wrapper carries an optional ``\x1f<line>`` suffix to
     # request a jump-to-line on open (translation target for the
     # ``turbokod://open?...&line=N`` URL scheme). Split on the first
@@ -1134,11 +1134,11 @@ def _parse_osc(data: String) -> Tuple[Event, Int]:
 
 
 def _utf8_seq_len(b: UInt8) -> Int:
-    var ib = Int(b)
-    if ib < 0x80:        return 1
-    if (ib & 0xF8) == 0xF0: return 4
-    if (ib & 0xF0) == 0xE0: return 3
-    if (ib & 0xE0) == 0xC0: return 2
+    var byte = Int(b)
+    if byte < 0x80:        return 1
+    if (byte & 0xF8) == 0xF0: return 4
+    if (byte & 0xF0) == 0xE0: return 3
+    if (byte & 0xE0) == 0xC0: return 2
     return 1
 
 

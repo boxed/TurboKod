@@ -116,9 +116,9 @@ def _single_conflict_view() raises -> MergeView:
     var ours = split_lines(String("a\nOURS\nc\n"))
     var theirs = split_lines(String("a\nTHEIRS\nc\n"))
     var regions = diff3_regions(base, ours, theirs)
-    var mv = MergeView()
-    mv.open(regions^, 0, String("f.txt"))
-    return mv^
+    var merge_view = MergeView()
+    merge_view.open(regions^, 0, String("f.txt"))
+    return merge_view^
 
 
 
@@ -196,33 +196,33 @@ def _diff_editor(before: List[String], after: List[String]) -> Editor:
     var buckets = List[List[Int]]()
     for _ in range(n_after + 1):
         buckets.append(List[Int]())
-    var ph_text = List[String]()
-    var ph_hl = List[List[Highlight]]()
-    var ph_emph = List[List[Tuple[Int, Int]]]()
-    var emph_by_row = List[List[Tuple[Int, Int]]]()
+    var phantom_text = List[String]()
+    var phantom_highlights = List[List[Highlight]]()
+    var phantom_emphasis = List[List[Tuple[Int, Int]]]()
+    var emphasis_by_row = List[List[Tuple[Int, Int]]]()
     for _ in range(n_after):
-        emph_by_row.append(List[Tuple[Int, Int]]())
-    var emph = diff_row_emphasis(drows)
+        emphasis_by_row.append(List[Tuple[Int, Int]]())
+    var emphasis = diff_row_emphasis(drows)
     var partner = diff_row_partner(drows)
     var anchor = List[Int]()
     for _ in range(len(drows)):
         anchor.append(0)
-    var nxt = n_after
+    var next_after = n_after
     for display_row_index in range(len(drows) - 1, -1, -1):
         if drows[display_row_index].kind == DIFF_ROW_REMOVED:
             if partner[display_row_index] >= 0:
                 anchor[display_row_index] = drows[partner[display_row_index]].after_row
             else:
-                anchor[display_row_index] = nxt
+                anchor[display_row_index] = next_after
         else:
-            nxt = drows[display_row_index].after_row
+            next_after = drows[display_row_index].after_row
             anchor[display_row_index] = drows[display_row_index].after_row
     for display_row_index in range(len(drows)):
         if drows[display_row_index].kind == DIFF_ROW_REMOVED:
-            var pi = len(ph_text)
-            ph_text.append(drows[display_row_index].text)
-            ph_hl.append(List[Highlight]())
-            ph_emph.append(emph[display_row_index].copy())
+            var pi = len(phantom_text)
+            phantom_text.append(drows[display_row_index].text)
+            phantom_highlights.append(List[Highlight]())
+            phantom_emphasis.append(emphasis[display_row_index].copy())
             var a = anchor[display_row_index]
             if a < 0:
                 a = 0
@@ -230,13 +230,13 @@ def _diff_editor(before: List[String], after: List[String]) -> Editor:
                 a = n_after
             buckets[a].append(pi)
         elif drows[display_row_index].after_row >= 0 and drows[display_row_index].after_row < n_after:
-            emph_by_row[drows[display_row_index].after_row] = emph[display_row_index].copy()
+            emphasis_by_row[drows[display_row_index].after_row] = emphasis[display_row_index].copy()
     editor.diff_active = True
-    editor.diff_phantom_text = ph_text^
-    editor.diff_phantom_hl = ph_hl^
+    editor.diff_phantom_text = phantom_text^
+    editor.diff_phantom_highlights = phantom_highlights^
     editor.diff_phantom_buckets = buckets^
-    editor.diff_phantom_emph = ph_emph^
-    editor.diff_emph_by_row = emph_by_row^
+    editor.diff_phantom_emphasis = phantom_emphasis^
+    editor.diff_emphasis_by_row = emphasis_by_row^
     return editor^
 
 
@@ -292,9 +292,9 @@ def test_git_view_panes_that_overflow_get_scroll_bars() raises:
     assert_equal(canvas.get(x, body.a.y).glyph, String("▲"))
     assert_equal(canvas.get(x, body.b.y - 1).glyph, String("▼"))
     # Commits (none) fits: no bar.
-    var cb = local_changes._pane_body(_PANE_COMMITS, bounds)
-    for y in range(cb.a.y, cb.b.y):
-        assert_false(canvas.get(cb.b.x - 1, y).glyph == String("▲"))
+    var commits_body = local_changes._pane_body(_PANE_COMMITS, bounds)
+    for y in range(commits_body.a.y, commits_body.b.y):
+        assert_false(canvas.get(commits_body.b.x - 1, y).glyph == String("▲"))
     _ = local_changes.handle_mouse(
         Event.mouse_event(Point(x, body.b.y - 1), MOUSE_BUTTON_LEFT),
         screen, registry,
@@ -389,7 +389,7 @@ def test_diff3_merge_conflict_when_both_edit_same_line() raises:
     var saw_eq = False
     var saw_close = False
     var open_index = -1
-    var eq_index = -1
+    var equals_index = -1
     var close_index = -1
     for line_index in range(len(merge.lines)):
         if merge.lines[line_index] == String("<<<<<<< local"):
@@ -397,15 +397,15 @@ def test_diff3_merge_conflict_when_both_edit_same_line() raises:
             open_index = line_index
         elif merge.lines[line_index] == String("======="):
             saw_eq = True
-            eq_index = line_index
+            equals_index = line_index
         elif merge.lines[line_index] == String(">>>>>>> disk"):
             saw_close = True
             close_index = line_index
     assert_true(saw_open)
     assert_true(saw_eq)
     assert_true(saw_close)
-    assert_true(open_index < eq_index)
-    assert_true(eq_index < close_index)
+    assert_true(open_index < equals_index)
+    assert_true(equals_index < close_index)
     assert_equal(merge.first_conflict_row, open_index)
 
 
@@ -477,27 +477,27 @@ def test_diff3_regions_multiple_conflicts() raises:
 
 def test_merge_view_resolved_text_all_local() raises:
     """Resolving every conflict to Local reproduces ours verbatim."""
-    var mv = _single_conflict_view()
-    assert_equal(mv.conflict_count, 1)
-    for ref state in mv.states:
+    var merge_view = _single_conflict_view()
+    assert_equal(merge_view.conflict_count, 1)
+    for ref state in merge_view.states:
         state.choice = CHOICE_LOCAL
-    assert_equal(mv.resolved_text(), String("a\nOURS\nc\n"))
+    assert_equal(merge_view.resolved_text(), String("a\nOURS\nc\n"))
 
 
 def test_merge_view_resolved_text_all_disk() raises:
     """Resolving every conflict to Disk reproduces theirs verbatim."""
-    var mv = _single_conflict_view()
-    for ref state in mv.states:
+    var merge_view = _single_conflict_view()
+    for ref state in merge_view.states:
         state.choice = CHOICE_DISK
-    assert_equal(mv.resolved_text(), String("a\nTHEIRS\nc\n"))
+    assert_equal(merge_view.resolved_text(), String("a\nTHEIRS\nc\n"))
 
 
 def test_merge_view_resolved_text_both() raises:
     """Both keeps ours then theirs, surrounded by the stable lines."""
-    var mv = _single_conflict_view()
-    for ref state in mv.states:
+    var merge_view = _single_conflict_view()
+    for ref state in merge_view.states:
         state.choice = CHOICE_BOTH
-    assert_equal(mv.resolved_text(), String("a\nOURS\nTHEIRS\nc\n"))
+    assert_equal(merge_view.resolved_text(), String("a\nOURS\nTHEIRS\nc\n"))
 
 
 def test_review_window_does_not_pollute_view_state() raises:
@@ -533,13 +533,13 @@ def test_review_window_does_not_pollute_view_state() raises:
     desktop._refresh_view_states_from_windows()
 
     # Normal window recorded.
-    var xi = desktop._find_view_state(String("/tmp/tk_vs_x.txt"))
-    assert_true(xi >= 0)
-    assert_equal(desktop._view_states[xi].scroll_y, 5)
+    var x_index = desktop._find_view_state(String("/tmp/tk_vs_x.txt"))
+    assert_true(x_index >= 0)
+    assert_equal(desktop._view_states[x_index].scroll_y, 5)
     # Transient window's path: existing entry NOT overwritten by review's 99.
-    var yi = desktop._find_view_state(String("/tmp/tk_vs_y.txt"))
-    assert_true(yi >= 0)
-    assert_equal(desktop._view_states[yi].scroll_y, 0)
+    var y_index = desktop._find_view_state(String("/tmp/tk_vs_y.txt"))
+    assert_true(y_index >= 0)
+    assert_equal(desktop._view_states[y_index].scroll_y, 0)
     # Transient window with no prior entry: none is created.
     assert_equal(desktop._find_view_state(String("/tmp/tk_vs_z.txt")), -1)
 
@@ -699,15 +699,15 @@ def test_review_progress_spans_whole_changeset() raises:
     befores.append(String(""))
     afters.append(String("1\n2\n"))
 
-    var rv = ReviewMode()
-    rv.build_from_pairs(paths, befores, afters)
+    var review = ReviewMode()
+    review.build_from_pairs(paths, befores, afters)
 
     # Per-file totals: the denominator pieces.
-    assert_equal(rv.files[0].changed_lines, 3)
-    assert_equal(rv.files[1].changed_lines, 1)
-    assert_equal(rv.files[2].changed_lines, 2)
-    var den = rv.files[0].changed_lines + rv.files[1].changed_lines \
-        + rv.files[2].changed_lines
+    assert_equal(review.files[0].changed_lines, 3)
+    assert_equal(review.files[1].changed_lines, 1)
+    assert_equal(review.files[2].changed_lines, 2)
+    var den = review.files[0].changed_lines + review.files[1].changed_lines \
+        + review.files[2].changed_lines
     assert_equal(den, 6)
 
     # For every file, the within-file cumulative is monotonic in the boundary
@@ -715,14 +715,14 @@ def test_review_progress_spans_whole_changeset() raises:
     # property that makes numerator and denominator share one basis.
     var fi = 0
     while fi < 3:
-        rv.current_file = fi
-        assert_equal(rv.changed_lines_through(-1), rv.files[fi].changed_lines)
+        review.current_file = fi
+        assert_equal(review.changed_lines_through(-1), review.files[fi].changed_lines)
         var previous = 0
         var b = 0
         while b <= 6:
-            var cum = rv.changed_lines_through(b)
+            var cum = review.changed_lines_through(b)
             assert_true(cum >= previous)               # never decreases
-            assert_true(cum <= rv.files[fi].changed_lines)  # never overshoots
+            assert_true(cum <= review.files[fi].changed_lines)  # never overshoots
             previous = cum
             b += 1
         fi += 1
@@ -734,27 +734,27 @@ def test_review_progress_spans_whole_changeset() raises:
     var last_number = 0
     var f = 0
     while f < 3:
-        rv.current_file = f
+        review.current_file = f
         # Stepping through this file's boundaries, then finishing it (-1).
         var b2 = 0
         while b2 <= 6:
-            var number = prior + rv.changed_lines_through(b2)
+            var number = prior + review.changed_lines_through(b2)
             assert_true(number >= last_number)
             assert_true(number <= den)
             last_number = number
             b2 += 1
-        var done = prior + rv.changed_lines_through(-1)
+        var done = prior + review.changed_lines_through(-1)
         assert_true(done >= last_number)
         last_number = done
-        prior += rv.files[f].changed_lines
+        prior += review.files[f].changed_lines
         f += 1
     assert_equal(last_number, den)  # 100% on the last change of the last file
 
     # Re-opening (rebuilding) the changeset must not accumulate stale per-file
     # totals — len(files) stays aligned with the file list.
-    rv.build_from_pairs(paths, befores, afters)
-    assert_equal(len(rv.files), len(rv.files))
-    assert_equal(len(rv.files), 3)
+    review.build_from_pairs(paths, befores, afters)
+    assert_equal(len(review.files), len(review.files))
+    assert_equal(len(review.files), 3)
 
 
 def test_review_includes_added_and_deleted_files() raises:
@@ -777,26 +777,26 @@ def test_review_includes_added_and_deleted_files() raises:
 
     # Only an untracked file: the picker must still offer the unstaged review.
     assert_true(write_file(join_path(dir, String("added.txt")), String("new\n")))
-    var rv = ReviewMode()
-    rv.open(dir)
-    assert_equal(rv.picker_labels[0], String("Unstaged changes"))
+    var review = ReviewMode()
+    review.open(dir)
+    assert_equal(review.picker_labels[0], String("Unstaged changes"))
     # A click on a picker row (press, then release over it) reviews it.
     var pick_screen = Rect(0, 0, 100, 30)
     var pick_canvas = Canvas(100, 30)
-    rv.paint(pick_canvas, pick_screen, 1)
-    var row = Point(rv.pk_list_rect.a.x + 2, rv.pk_list_rect.a.y)
-    _ = rv.handle_event(
+    review.paint(pick_canvas, pick_screen, 1)
+    var row = Point(review.picker_list_rect.a.x + 2, review.picker_list_rect.a.y)
+    _ = review.handle_event(
         Event.mouse_event(row, MOUSE_BUTTON_LEFT, True, False),
         pick_screen, 1,
     )
-    assert_false(rv.is_reviewing())
-    _ = rv.handle_event(
+    assert_false(review.is_reviewing())
+    _ = review.handle_event(
         Event.mouse_event(row, MOUSE_BUTTON_LEFT, False, False),
         pick_screen, 1,
     )
-    assert_true(rv.is_reviewing())
-    assert_equal(rv.file_count(), 1)
-    rv.close()
+    assert_true(review.is_reviewing())
+    assert_equal(review.file_count(), 1)
+    review.close()
 
     _ = external_call["unlink", Int32](
         (join_path(dir, String("gone.txt")) + String("\0")).unsafe_ptr()
@@ -842,20 +842,20 @@ def test_review_picker_marks_commits_that_are_not_pushed() raises:
         dir, string_list(String("commit"), String("-qm"), String("local only")),
     )
     assert_true(write_file(join_path(dir, String("local.txt")), String("m\n")))
-    var rv = ReviewMode()
-    rv.open(dir)
-    assert_equal(rv.picker_labels[0], String("Unstaged changes"))
-    assert_true(String("local only") in rv.picker_labels[1])
-    assert_equal(len(rv.picker_pushed), len(rv.picker_labels))
-    assert_true(rv.picker_pushed[0])
-    assert_false(rv.picker_pushed[1])
-    for pushed_row_index in range(2, len(rv.picker_pushed)):
-        assert_true(rv.picker_pushed[pushed_row_index])
+    var review = ReviewMode()
+    review.open(dir)
+    assert_equal(review.picker_labels[0], String("Unstaged changes"))
+    assert_true(String("local only") in review.picker_labels[1])
+    assert_equal(len(review.picker_pushed), len(review.picker_labels))
+    assert_true(review.picker_pushed[0])
+    assert_false(review.picker_pushed[1])
+    for pushed_row_index in range(2, len(review.picker_pushed)):
+        assert_true(review.picker_pushed[pushed_row_index])
     var screen = Rect(0, 0, 100, 40)
     var canvas = Canvas(100, 40)
-    rv.paint(canvas, screen, 1)
-    var x = rv.pk_list_rect.a.x
-    var y = rv.pk_list_rect.a.y
+    review.paint(canvas, screen, 1)
+    var x = review.picker_list_rect.a.x
+    var y = review.picker_list_rect.a.y
     # Row 0 is selected and has no commit; row 1 is the local commit.
     assert_equal(canvas.get(x, y).glyph, String(" "))
     assert_equal(canvas.get(x, y + 1).glyph, String("↑"))
@@ -865,15 +865,15 @@ def test_review_picker_marks_commits_that_are_not_pushed() raises:
     assert_equal(canvas.get(x, y + 2).glyph, String(" "))
     assert_equal(canvas.attr_at(x + 1, y + 2).fg, BLACK)
     # Selected, it keeps the arrow and takes the selection bar's background.
-    _ = rv.handle_event(Event.key_event(KEY_DOWN), screen, 1)
-    rv.paint(canvas, screen, 1)
+    _ = review.handle_event(Event.key_event(KEY_DOWN), screen, 1)
+    review.paint(canvas, screen, 1)
     assert_equal(canvas.get(x, y + 1).glyph, String("↑"))
     assert_equal(canvas.attr_at(x + 1, y + 1).fg, LIGHT_RED)
     assert_equal(canvas.attr_at(x + 1, y + 1).bg, BLUE)
     # No branch row is marked.
-    _ = rv.handle_event(Event.key_event(KEY_RIGHT), screen, 1)
-    assert_true(len(rv.picker_pushed) > 0)
-    for ref pushed_row in rv.picker_pushed:
+    _ = review.handle_event(Event.key_event(KEY_RIGHT), screen, 1)
+    assert_true(len(review.picker_pushed) > 0)
+    for ref pushed_row in review.picker_pushed:
         assert_true(pushed_row)
     _rm_rf(dir)
     _rm_rf(dir + String("_origin.git"))
@@ -1078,16 +1078,16 @@ def test_review_branches_tab_and_review_file_tree() raises:
     assert_true(desktop.review.is_reviewing())
     assert_true(desktop.review.is_editable())
     assert_equal(desktop.review.file_count(), 3)
-    var ki = -1
+    var key_index = -1
     for file_index in range(desktop.review.file_count()):
         if desktop.review.files[file_index].path == String("keep.txt"):
-            ki = file_index
-    _ = desktop.review.goto_file(ki)
+            key_index = file_index
+    _ = desktop.review.goto_file(key_index)
     desktop.paint(canvas, screen)
     desktop.paint(canvas, screen)
-    var rwi = desktop._review_window_index
-    assert_false(desktop.windows.windows[rwi].editor.read_only)
-    desktop.windows.windows[rwi].editor.move_to(0, 0, False, True)
+    var review_window = desktop._review_window_index
+    assert_false(desktop.windows.windows[review_window].editor.read_only)
+    desktop.windows.windows[review_window].editor.move_to(0, 0, False, True)
     _ = desktop.handle_event(Event.key_event(UInt32(ord("Z"))), screen)
     desktop._review_flush_edits()
     assert_equal(read_file(join_path(dir, String("keep.txt"))), String("Za\nB\n"))
@@ -1665,17 +1665,17 @@ def test_diff_view_renders_removed_rows_without_line_numbers() raises:
     var h = 10
     var canvas = Canvas(w, h)
     editor.paint(canvas, Rect(0, 0, w, h), False)
-    var gx = editor._total_gutter()
+    var gutter_x = editor._total_gutter()
     # Rows: 0 alpha(ctx,#), 1 old(phantom,no#), 2 new(added,#), 3 omega(ctx,#).
-    assert_equal(_diff_row_text(canvas, 0, gx, w), String("alpha"))
-    assert_true(_diff_gutter_has_digit(canvas, 0, gx))
-    assert_equal(_diff_row_text(canvas, 1, gx, w), String("old middle"))
-    assert_true(not _diff_gutter_has_digit(canvas, 1, gx))
-    assert_true(_diff_row_has_red_bar(canvas, 1, gx))
-    assert_equal(_diff_row_text(canvas, 2, gx, w), String("new middle"))
-    assert_true(_diff_gutter_has_digit(canvas, 2, gx))
-    assert_equal(_diff_row_text(canvas, 3, gx, w), String("omega"))
-    assert_true(_diff_gutter_has_digit(canvas, 3, gx))
+    assert_equal(_diff_row_text(canvas, 0, gutter_x, w), String("alpha"))
+    assert_true(_diff_gutter_has_digit(canvas, 0, gutter_x))
+    assert_equal(_diff_row_text(canvas, 1, gutter_x, w), String("old middle"))
+    assert_true(not _diff_gutter_has_digit(canvas, 1, gutter_x))
+    assert_true(_diff_row_has_red_bar(canvas, 1, gutter_x))
+    assert_equal(_diff_row_text(canvas, 2, gutter_x, w), String("new middle"))
+    assert_true(_diff_gutter_has_digit(canvas, 2, gutter_x))
+    assert_equal(_diff_row_text(canvas, 3, gutter_x, w), String("omega"))
+    assert_true(_diff_gutter_has_digit(canvas, 3, gutter_x))
 
 
 def test_diff_view_modified_line_shows_old_removed_and_new_added() raises:
@@ -1700,23 +1700,23 @@ def test_diff_view_modified_line_shows_old_removed_and_new_added() raises:
     var h = 12
     var canvas = Canvas(w, h)
     editor.paint(canvas, Rect(0, 0, w, h), False)
-    var gx = editor._total_gutter()
+    var gutter_x = editor._total_gutter()
     # Rows: 0 template(#), 1 comment(#), 2 old-chain(phantom,no#), 3 new-chain(#),
     #       4 return(#). The removed line sits right above its matched new line.
-    assert_true(_diff_gutter_has_digit(canvas, 0, gx))
-    assert_equal(_diff_row_text(canvas, 1, gx, w), String("    # force the flag"))
-    assert_true(_diff_gutter_has_digit(canvas, 1, gx))
+    assert_true(_diff_gutter_has_digit(canvas, 0, gutter_x))
+    assert_equal(_diff_row_text(canvas, 1, gutter_x, w), String("    # force the flag"))
+    assert_true(_diff_gutter_has_digit(canvas, 1, gutter_x))
     assert_equal(
-        _diff_row_text(canvas, 2, gx, w),
+        _diff_row_text(canvas, 2, gutter_x, w),
         String("    chain = create(template, skip=True, **props)"),
     )
-    assert_true(not _diff_gutter_has_digit(canvas, 2, gx))
-    assert_true(_diff_row_has_red_bar(canvas, 2, gx))
+    assert_true(not _diff_gutter_has_digit(canvas, 2, gutter_x))
+    assert_true(_diff_row_has_red_bar(canvas, 2, gutter_x))
     assert_equal(
-        _diff_row_text(canvas, 3, gx, w),
+        _diff_row_text(canvas, 3, gutter_x, w),
         String("    chain = create(template, skip=True, published=False, **props)"),
     )
-    assert_true(_diff_gutter_has_digit(canvas, 3, gx))
+    assert_true(_diff_gutter_has_digit(canvas, 3, gutter_x))
 
 
 def test_diff_view_phantom_syntax_overlay() raises:
@@ -1728,20 +1728,20 @@ def test_diff_view_phantom_syntax_overlay() raises:
         string_list(String("keep")),
     )
     # The single phantom is "keyword gone"; color its first 7 bytes as keyword.
-    var hl = List[Highlight]()
-    hl.append(Highlight(0, 0, 7, Attr(SYN_KEYWORD, EDITOR_BG)))
-    editor.diff_phantom_hl = List[List[Highlight]]()
-    editor.diff_phantom_hl.append(hl^)
+    var highlights = List[Highlight]()
+    highlights.append(Highlight(0, 0, 7, Attr(SYN_KEYWORD, EDITOR_BG)))
+    editor.diff_phantom_highlights = List[List[Highlight]]()
+    editor.diff_phantom_highlights.append(highlights^)
     var w = 60
     var h = 8
     var canvas = Canvas(w, h)
     editor.paint(canvas, Rect(0, 0, w, h), False)
-    var gx = editor._total_gutter()
+    var gutter_x = editor._total_gutter()
     # Rows: 0 keep(ctx), 1 "keyword gone"(phantom). Find the phantom row.
-    assert_equal(_diff_row_text(canvas, 1, gx, w), String("keyword gone"))
-    assert_equal(canvas.get(gx, 1).attr.fg, SYN_KEYWORD)        # 'k'
-    assert_equal(canvas.get(gx + 6, 1).attr.fg, SYN_KEYWORD)    # 'd'
-    assert_equal(canvas.get(gx, 1).attr.bg, DIFF_REM_BG)        # red wash kept
+    assert_equal(_diff_row_text(canvas, 1, gutter_x, w), String("keyword gone"))
+    assert_equal(canvas.get(gutter_x, 1).attr.fg, SYN_KEYWORD)        # 'k'
+    assert_equal(canvas.get(gutter_x + 6, 1).attr.fg, SYN_KEYWORD)    # 'd'
+    assert_equal(canvas.get(gutter_x, 1).attr.bg, DIFF_REM_BG)        # red wash kept
 
 
 def test_diff_view_phantom_rows_scroll_horizontally() raises:
@@ -1752,20 +1752,20 @@ def test_diff_view_phantom_rows_scroll_horizontally() raises:
         string_list(String("keep"), String("0123456789keyword tail")),
         string_list(String("keep")),
     )
-    var hl = List[Highlight]()
-    hl.append(Highlight(0, 10, 17, Attr(SYN_KEYWORD, EDITOR_BG)))
-    editor.diff_phantom_hl = List[List[Highlight]]()
-    editor.diff_phantom_hl.append(hl^)
+    var highlights = List[Highlight]()
+    highlights.append(Highlight(0, 10, 17, Attr(SYN_KEYWORD, EDITOR_BG)))
+    editor.diff_phantom_highlights = List[List[Highlight]]()
+    editor.diff_phantom_highlights.append(highlights^)
     editor.scroll_x = 10
     var w = 60
     var h = 8
     var canvas = Canvas(w, h)
     editor.paint(canvas, Rect(0, 0, w, h), False)
-    var gx = editor._total_gutter()
-    assert_equal(_diff_row_text(canvas, 1, gx, w), String("keyword tail"))
-    assert_equal(canvas.get(gx, 1).attr.fg, SYN_KEYWORD)        # 'k'
-    assert_equal(canvas.get(gx + 6, 1).attr.fg, SYN_KEYWORD)    # 'd'
-    assert_true(canvas.get(gx + 8, 1).attr.fg != SYN_KEYWORD)   # 't' of tail
+    var gutter_x = editor._total_gutter()
+    assert_equal(_diff_row_text(canvas, 1, gutter_x, w), String("keyword tail"))
+    assert_equal(canvas.get(gutter_x, 1).attr.fg, SYN_KEYWORD)        # 'k'
+    assert_equal(canvas.get(gutter_x + 6, 1).attr.fg, SYN_KEYWORD)    # 'd'
+    assert_true(canvas.get(gutter_x + 8, 1).attr.fg != SYN_KEYWORD)   # 't' of tail
 
 
 def test_diff_view_long_phantom_widens_horizontal_scroll() raises:
@@ -1796,11 +1796,11 @@ def test_diff_view_unhighlighted_text_uses_identifier_color() raises:
     var h = 8
     var canvas = Canvas(w, h)
     editor.paint(canvas, Rect(0, 0, w, h), False)
-    var gx = editor._total_gutter()
+    var gutter_x = editor._total_gutter()
     # Row 1 is the added "foo bar baz" (a real buffer row, no highlights).
-    assert_equal(_diff_row_text(canvas, 1, gx, w), String("foo bar baz"))
-    assert_equal(canvas.get(gx, 1).attr.fg, SYN_IDENT)
-    assert_equal(canvas.get(gx + 4, 1).attr.fg, SYN_IDENT)
+    assert_equal(_diff_row_text(canvas, 1, gutter_x, w), String("foo bar baz"))
+    assert_equal(canvas.get(gutter_x, 1).attr.fg, SYN_IDENT)
+    assert_equal(canvas.get(gutter_x + 4, 1).attr.fg, SYN_IDENT)
 
 
 def test_diff_view_dims_unchanged_context_lines() raises:
@@ -1815,11 +1815,11 @@ def test_diff_view_dims_unchanged_context_lines() raises:
     var h = 8
     var canvas = Canvas(w, h)
     editor.paint(canvas, Rect(0, 0, w, h), False)
-    var gx = editor._total_gutter()
+    var gutter_x = editor._total_gutter()
     # Row 0 is context "ctx": dimmed → truecolor fg + bg.
-    var cx = canvas.get(gx, 0).attr
-    assert_true((cx.color_mode & FG_TRUECOLOR) != 0)
-    assert_true((cx.color_mode & BG_TRUECOLOR) != 0)
+    var cell_attr = canvas.get(gutter_x, 0).attr
+    assert_true((cell_attr.color_mode & FG_TRUECOLOR) != 0)
+    assert_true((cell_attr.color_mode & BG_TRUECOLOR) != 0)
 
 
 def test_diff_row_emphasis_marks_changed_spans() raises:
@@ -1827,24 +1827,24 @@ def test_diff_row_emphasis_marks_changed_spans() raises:
     byte span on each side ('foo bar' → 'foo baz': just the last char)."""
     var rows = build_diff_rows(string_list(String("foo bar")), string_list(String("foo baz")))
     # rows: [removed "foo bar", added "foo baz"].
-    var emph = diff_row_emphasis(rows)
+    var emphasis = diff_row_emphasis(rows)
     assert_equal(rows[0].kind, DIFF_ROW_REMOVED)
-    assert_equal(len(emph[0]), 1)
-    assert_equal(emph[0][0][0], 6)     # 'r' at byte 6
-    assert_equal(emph[0][0][1], 7)
+    assert_equal(len(emphasis[0]), 1)
+    assert_equal(emphasis[0][0][0], 6)     # 'r' at byte 6
+    assert_equal(emphasis[0][0][1], 7)
     assert_equal(rows[1].kind, DIFF_ROW_ADDED)
-    assert_equal(len(emph[1]), 1)
-    assert_equal(emph[1][0][0], 6)     # 'z' at byte 6
-    assert_equal(emph[1][0][1], 7)
+    assert_equal(len(emphasis[1]), 1)
+    assert_equal(emphasis[1][0][0], 6)     # 'z' at byte 6
+    assert_equal(emphasis[1][0][1], 7)
     # A pure direct check of the byte-range helper too.
-    var oo = List[Tuple[Int, Int]]()
-    var nn = List[Tuple[Int, Int]]()
-    intraline_ranges(String("abcXef"), String("abcYef"), oo, nn)
-    assert_equal(len(oo), 1)
-    assert_equal(oo[0][0], 3)
-    assert_equal(oo[0][1], 4)
-    assert_equal(nn[0][0], 3)
-    assert_equal(nn[0][1], 4)
+    var old_ranges = List[Tuple[Int, Int]]()
+    var new_ranges = List[Tuple[Int, Int]]()
+    intraline_ranges(String("abcXef"), String("abcYef"), old_ranges, new_ranges)
+    assert_equal(len(old_ranges), 1)
+    assert_equal(old_ranges[0][0], 3)
+    assert_equal(old_ranges[0][1], 4)
+    assert_equal(new_ranges[0][0], 3)
+    assert_equal(new_ranges[0][1], 4)
 
 
 def test_diff_row_emphasis_pairs_by_similarity() raises:
@@ -1863,16 +1863,16 @@ def test_diff_row_emphasis_pairs_by_similarity() raises:
     assert_equal(rows[0].kind, DIFF_ROW_REMOVED)
     assert_equal(rows[1].kind, DIFF_ROW_ADDED)
     assert_equal(rows[2].kind, DIFF_ROW_ADDED)
-    var emph = diff_row_emphasis(rows)
+    var emphasis = diff_row_emphasis(rows)
     # Removed code paired with added code: 'b'→'c' at byte 11 on each side.
-    assert_equal(len(emph[0]), 1)
-    assert_equal(emph[0][0][0], 11)
-    assert_equal(emph[0][0][1], 12)
+    assert_equal(len(emphasis[0]), 1)
+    assert_equal(emphasis[0][0][0], 11)
+    assert_equal(emphasis[0][0][1], 12)
     # The comment is not char-diffed against anything.
-    assert_equal(len(emph[1]), 0)
-    assert_equal(len(emph[2]), 1)
-    assert_equal(emph[2][0][0], 11)
-    assert_equal(emph[2][0][1], 12)
+    assert_equal(len(emphasis[1]), 0)
+    assert_equal(len(emphasis[2]), 1)
+    assert_equal(emphasis[2][0][0], 11)
+    assert_equal(emphasis[2][0][1], 12)
 
 
 def test_diff_row_partner_matches_across_inserted_comment() raises:
@@ -2001,24 +2001,24 @@ def test_diff_row_partner_big_run_pairs_reindented_lines() raises:
     ))
     var rows = build_diff_rows(before, after)
     # No line is unchanged: one run, all removed rows then all added rows.
-    var n_rem = len(before)
-    assert_equal(len(rows), n_rem + len(after))
-    assert_true(n_rem * len(after) > 400)
+    var removed_count = len(before)
+    assert_equal(len(rows), removed_count + len(after))
+    assert_true(removed_count * len(after) > 400)
     var partner = diff_row_partner(rows)
     # The re-indented ``logger.error(...)`` block pairs line for line.
     for row in range(13):
-        assert_equal(partner[14 + row], n_rem + 8 + row)
-        assert_equal(partner[n_rem + 8 + row], 14 + row)
-    assert_equal(partner[29], n_rem + 21)       # reported += 1
+        assert_equal(partner[14 + row], removed_count + 8 + row)
+        assert_equal(partner[removed_count + 8 + row], 14 + row)
+    assert_equal(partner[29], removed_count + 21)       # reported += 1
     # So does the re-indented ``if``, and within the gap above it the
     # ``.filter(...)`` line by similarity.
-    assert_equal(partner[11], n_rem + 2)
-    assert_equal(partner[8], n_rem + 1)
+    assert_equal(partner[11], removed_count + 2)
+    assert_equal(partner[8], removed_count + 1)
     # Lines with no counterpart are never paired.
     assert_equal(partner[0], -1)                # with transaction.atomic():
     assert_equal(partner[27], -1)               # session.stalled_... = ...
     assert_equal(partner[28], -1)               # session.save(...)
-    assert_equal(partner[n_rem + 5], -1)        # is_cleared = ...
+    assert_equal(partner[removed_count + 5], -1)        # is_cleared = ...
 
 
 def test_diff_view_intraline_emphasis_render() raises:
@@ -2030,15 +2030,15 @@ def test_diff_view_intraline_emphasis_render() raises:
     var h = 6
     var canvas = Canvas(w, h)
     editor.paint(canvas, Rect(0, 0, w, h), False)
-    var gx = editor._total_gutter()
+    var gutter_x = editor._total_gutter()
     # Row 0 = phantom "foo bar": 'r' (byte 6) gets the strong red, 'f' the wash.
-    assert_equal(_diff_row_text(canvas, 0, gx, w), String("foo bar"))
-    assert_equal(canvas.get(gx, 0).attr.bg, DIFF_REM_BG)
-    assert_equal(canvas.get(gx + 6, 0).attr.bg, DIFF_REM_EMPH)
+    assert_equal(_diff_row_text(canvas, 0, gutter_x, w), String("foo bar"))
+    assert_equal(canvas.get(gutter_x, 0).attr.bg, DIFF_REM_BG)
+    assert_equal(canvas.get(gutter_x + 6, 0).attr.bg, DIFF_REM_EMPH)
     # Row 1 = added "foo baz": 'z' (byte 6) strong green, 'f' the wash.
-    assert_equal(_diff_row_text(canvas, 1, gx, w), String("foo baz"))
-    assert_equal(canvas.get(gx, 1).attr.bg, DIFF_ADD_BG)
-    assert_equal(canvas.get(gx + 6, 1).attr.bg, DIFF_ADD_EMPH)
+    assert_equal(_diff_row_text(canvas, 1, gutter_x, w), String("foo baz"))
+    assert_equal(canvas.get(gutter_x, 1).attr.bg, DIFF_ADD_BG)
+    assert_equal(canvas.get(gutter_x + 6, 1).attr.bg, DIFF_ADD_EMPH)
 
 
 def test_goto_change_chunk_navigates_and_builds_preview() raises:
@@ -2242,11 +2242,11 @@ def test_local_changes_click_on_commit_message_url_opens_browser() raises:
 
 
 def _drag_git_divider(
-    mut local_changes: LocalChanges, frm: Point, to: Point, screen: Rect,
+    mut local_changes: LocalChanges, start: Point, to: Point, screen: Rect,
     mut registry: GrammarRegistry,
 ) raises:
     _ = local_changes.handle_mouse(
-        Event.mouse_event(frm, MOUSE_BUTTON_LEFT, True, False),
+        Event.mouse_event(start, MOUSE_BUTTON_LEFT, True, False),
         screen, registry,
     )
     _ = local_changes.handle_mouse(
@@ -2321,8 +2321,8 @@ def test_git_state_mtimes_zero_for_non_repo() raises:
     var dir = _temp_path(String("_git_mtime_nogit"))
     _rm_rf(dir)
     _ensure_dir(dir)
-    var mt = git_state_mtimes(dir)
-    assert_true(mt.is_zero())
+    var mtimes = git_state_mtimes(dir)
+    assert_true(mtimes.is_zero())
     var empty = git_state_mtimes(String(""))
     assert_true(empty.is_zero())
     _rm_rf(dir)
@@ -2339,12 +2339,12 @@ def test_git_state_mtimes_nonzero_after_init_commit() raises:
         String("init"), String("-q"), String("-b"), String("main"),
     )
     assert_equal(_run_git(dir, init_args^), 0)
-    var cfg1 = string_list(
+    var email_args = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
-    _ = _run_git(dir, cfg1^)
-    var cfg2 = string_list(String("config"), String("user.name"), String("Test"))
-    _ = _run_git(dir, cfg2^)
+    _ = _run_git(dir, email_args^)
+    var name_args = string_list(String("config"), String("user.name"), String("Test"))
+    _ = _run_git(dir, name_args^)
     var f = join_path(dir, String("a.txt"))
     assert_true(write_file(f, String("hello\n")))
     var add = string_list(String("add"), String("a.txt"))
@@ -2353,18 +2353,18 @@ def test_git_state_mtimes_nonzero_after_init_commit() raises:
         String("commit"), String("-q"), String("-m"), String("init"),
     )
     _ = _run_git(dir, commit^)
-    var mt = git_state_mtimes(dir)
-    assert_true(mt.head_mtime != Int64(0))
-    assert_true(mt.index_mtime != Int64(0))
+    var mtimes = git_state_mtimes(dir)
+    assert_true(mtimes.head_mtime != Int64(0))
+    assert_true(mtimes.index_mtime != Int64(0))
     # The HEAD reflog exists after the first commit — it's the field that
     # actually moves on a *subsequent* commit (the ``.git/HEAD`` symref does
     # not), so the poll relies on it to notice commits.
-    assert_true(mt.reflog_mtime != Int64(0))
-    assert_true(mt.reflog_size != Int64(0))
+    assert_true(mtimes.reflog_mtime != Int64(0))
+    assert_true(mtimes.reflog_size != Int64(0))
     # equals() returns True for itself, False for a zero baseline.
-    assert_true(mt.equals(mt))
+    assert_true(mtimes.equals(mtimes))
     var zero = GitStateMtimes.zero()
-    assert_true(not mt.equals(zero))
+    assert_true(not mtimes.equals(zero))
     assert_true(zero.is_zero())
     # Regression: a second commit must change the fingerprint even though
     # ``.git/HEAD`` (the symref) never moves. The reflog grows by one entry,
@@ -2378,9 +2378,9 @@ def test_git_state_mtimes_nonzero_after_init_commit() raises:
         String("commit"), String("-q"), String("-m"), String("second"),
     )
     _ = _run_git(dir, commit2^)
-    var mt2 = git_state_mtimes(dir)
-    assert_true(not mt2.equals(mt))
-    assert_true(mt2.reflog_size != mt.reflog_size)
+    var later_mtimes = git_state_mtimes(dir)
+    assert_true(not later_mtimes.equals(mtimes))
+    assert_true(later_mtimes.reflog_size != mtimes.reflog_size)
     _rm_rf(dir)
 
 
@@ -2422,12 +2422,12 @@ def test_git_status_poll_leaves_the_index_alone() raises:
         String("init"), String("-q"), String("-b"), String("main"),
     )
     assert_equal(_run_git(dir, init_args^), 0)
-    var cfg1 = string_list(
+    var email_args = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
-    _ = _run_git(dir, cfg1^)
-    var cfg2 = string_list(String("config"), String("user.name"), String("Test"))
-    _ = _run_git(dir, cfg2^)
+    _ = _run_git(dir, email_args^)
+    var name_args = string_list(String("config"), String("user.name"), String("Test"))
+    _ = _run_git(dir, name_args^)
     var f = join_path(dir, String("a.txt"))
     assert_true(write_file(f, String("alpha\n")))
     _touch_m(f, String("201901010000"))
@@ -2470,12 +2470,12 @@ def test_stage_unstage_round_trip_against_real_git() raises:
     assert_equal(_run_git(dir, init_args^), 0)
     # Configure user so commit doesn't fail; ``-c`` per-invocation would
     # be cleaner but we'd have to plumb it through every helper call.
-    var cfg1 = string_list(
+    var email_args = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
-    _ = _run_git(dir, cfg1^)
-    var cfg2 = string_list(String("config"), String("user.name"), String("Test"))
-    _ = _run_git(dir, cfg2^)
+    _ = _run_git(dir, email_args^)
+    var name_args = string_list(String("config"), String("user.name"), String("Test"))
+    _ = _run_git(dir, name_args^)
     # Initial commit of a known-content file.
     var f = join_path(dir, String("a.txt"))
     assert_true(write_file(f, String("alpha\nbeta\ngamma\n")))
@@ -2636,12 +2636,12 @@ def test_local_changes_untracked_file_shows_its_whole_contents() raises:
         String("init"), String("-q"), String("-b"), String("main"),
     )
     assert_equal(_run_git(dir, init_args^), 0)
-    var cfg1 = string_list(
+    var email_args = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
-    _ = _run_git(dir, cfg1^)
-    var cfg2 = string_list(String("config"), String("user.name"), String("Test"))
-    _ = _run_git(dir, cfg2^)
+    _ = _run_git(dir, email_args^)
+    var name_args = string_list(String("config"), String("user.name"), String("Test"))
+    _ = _run_git(dir, name_args^)
     # A committed file so HEAD resolves; the untracked one is the subject.
     assert_true(
         write_file(join_path(dir, String("tracked.txt")), String("base\n")),
@@ -2790,12 +2790,12 @@ def _init_repo_with_a_merge() raises -> String:
     )
     if _run_git(dir, init_args^) != 0:
         raise Error("git init failed in " + dir)
-    var cfg1 = string_list(
+    var email_args = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
-    _ = _run_git(dir, cfg1^)
-    var cfg2 = string_list(String("config"), String("user.name"), String("Test"))
-    _ = _run_git(dir, cfg2^)
+    _ = _run_git(dir, email_args^)
+    var name_args = string_list(String("config"), String("user.name"), String("Test"))
+    _ = _run_git(dir, name_args^)
     _ = _commit_file(
         dir, String("base.txt"), String("base\n"), String("base"),
     )
@@ -2923,42 +2923,42 @@ def test_review_mode_builds_changeset_model() raises:
     paths.append(String("b.txt"))
     befores.append(String("keep\n"))
     afters.append(String("keep\nsecond file add\n"))
-    var rv = ReviewMode()
-    rv.build_from_pairs(paths, befores, afters)
-    assert_equal(rv.file_count(), 2)
-    assert_equal(rv.current_path(), String("a.txt"))
+    var review = ReviewMode()
+    review.build_from_pairs(paths, befores, afters)
+    assert_equal(review.file_count(), 2)
+    assert_equal(review.current_path(), String("a.txt"))
     assert_equal(
-        rv.current_before(),
+        review.current_before(),
         String("context one\nold line\ncontext two\ntail\n"),
     )
     assert_equal(
-        rv.current_after(),
+        review.current_after(),
         String("context one\nnew line\ncontext two\ntail\n"),
     )
     # Change navigation: Ctrl+Shift+PageDown/PageUp are claimed as review
     # chrome and set a nav intent the host drains (the host walks change
     # chunks in the editor and rolls across files via ``goto_file_rel``).
-    rv.active = True
-    rv.mode = 1   # _MODE_REVIEW
+    review.active = True
+    review.mode = 1   # _MODE_REVIEW
     var view = Rect(0, 0, 80, 24)
-    var fwd = Event.key_event(KEY_PAGEDOWN, MOD_CTRL | MOD_SHIFT)
+    var forward = Event.key_event(KEY_PAGEDOWN, MOD_CTRL | MOD_SHIFT)
     var back = Event.key_event(KEY_PAGEUP, MOD_CTRL | MOD_SHIFT)
-    assert_true(rv.handle_event(fwd, view, 0))    # chrome-claimed
-    assert_equal(rv.consume_nav(), 1)             # forward intent
-    assert_equal(rv.consume_nav(), 0)             # drained
-    assert_true(rv.handle_event(back, view, 0))
-    assert_equal(rv.consume_nav(), -1)            # backward intent
+    assert_true(review.handle_event(forward, view, 0))    # chrome-claimed
+    assert_equal(review.consume_nav(), 1)             # forward intent
+    assert_equal(review.consume_nav(), 0)             # drained
+    assert_true(review.handle_event(back, view, 0))
+    assert_equal(review.consume_nav(), -1)            # backward intent
     # Cross-file moves clamp at both ends.
-    assert_true(rv.goto_file_rel(1))              # 0 -> 1
-    assert_equal(rv.current_file, 1)
-    assert_equal(rv.current_path(), String("b.txt"))
-    assert_true(not rv.goto_file_rel(1))          # clamp at last file
-    assert_equal(rv.current_file, 1)
-    assert_true(rv.goto_file_rel(-1))             # 1 -> 0
-    assert_equal(rv.current_file, 0)
+    assert_true(review.goto_file_rel(1))              # 0 -> 1
+    assert_equal(review.current_file, 1)
+    assert_equal(review.current_path(), String("b.txt"))
+    assert_true(not review.goto_file_rel(1))          # clamp at last file
+    assert_equal(review.current_file, 1)
+    assert_true(review.goto_file_rel(-1))             # 1 -> 0
+    assert_equal(review.current_file, 0)
     # A plain arrow key is NOT review chrome — it returns False so the host
     # forwards it to the hosted editor.
-    assert_true(not rv.handle_event(Event.key_event(KEY_LEFT), view, 0))
+    assert_true(not review.handle_event(Event.key_event(KEY_LEFT), view, 0))
 
 
 def _reword_repo(tag: String) raises -> String:
@@ -2972,12 +2972,12 @@ def _reword_repo(tag: String) raises -> String:
     )
     if _run_git(dir, init_args^) != 0:
         raise Error("git init failed in " + dir)
-    var cfg1 = string_list(
+    var email_args = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
-    _ = _run_git(dir, cfg1^)
-    var cfg2 = string_list(String("config"), String("user.name"), String("Test"))
-    _ = _run_git(dir, cfg2^)
+    _ = _run_git(dir, email_args^)
+    var name_args = string_list(String("config"), String("user.name"), String("Test"))
+    _ = _run_git(dir, name_args^)
     var subjects = string_list(
         String("first"), String("second subject\n\nsecond body line"), String("third"),
     )
@@ -3461,12 +3461,12 @@ def _init_repo_with_branches() raises -> String:
     var rc = _run_git(dir, init_args^)
     if rc != 0:
         raise Error("git init failed in " + dir)
-    var cfg1 = string_list(
+    var email_args = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
-    _ = _run_git(dir, cfg1^)
-    var cfg2 = string_list(String("config"), String("user.name"), String("Test"))
-    _ = _run_git(dir, cfg2^)
+    _ = _run_git(dir, email_args^)
+    var name_args = string_list(String("config"), String("user.name"), String("Test"))
+    _ = _run_git(dir, name_args^)
     if not write_file(join_path(dir, String("a.txt")), String("one\n")):
         raise Error("write failed in " + dir)
     var add = string_list(String("add"), String("a.txt"))
@@ -3476,8 +3476,8 @@ def _init_repo_with_branches() raises -> String:
     )
     _ = _run_git(dir, commit^)
     # merged-x: same tip as main, nothing to lose.
-    var br1 = string_list(String("branch"), String("merged-x"))
-    _ = _run_git(dir, br1^)
+    var branch_args = string_list(String("branch"), String("merged-x"))
+    _ = _run_git(dir, branch_args^)
     # rebased-x: one commit, replayed onto a moved main. git rebase
     # gives it a fresh SHA, so only a patch-id comparison finds it.
     _ = _checkout_new(dir, String("rebased-x"))
@@ -3488,26 +3488,26 @@ def _init_repo_with_branches() raises -> String:
     var reb = string_list(String("rebase"), String("-q"), String("main"))
     _ = _run_git(dir, reb^)
     _ = _checkout(dir, String("main"))
-    var ff = string_list(
+    var merge_args = string_list(
         String("merge"), String("-q"), String("--ff-only"), String("_tmp"),
     )
-    _ = _run_git(dir, ff^)
-    var delt = string_list(String("branch"), String("-q"), String("-D"), String("_tmp"))
-    _ = _run_git(dir, delt^)
+    _ = _run_git(dir, merge_args^)
+    var delete_args = string_list(String("branch"), String("-q"), String("-D"), String("_tmp"))
+    _ = _run_git(dir, delete_args^)
     # squashed-x: two commits collapsed into one on main. Per-commit
     # patch-ids all miss; only the combined diff matches.
     _ = _checkout_new_at(dir, String("squashed-x"), String("main"))
     _ = _commit_file(dir, String("s1.txt"), String("s1\n"), String("s1"))
     _ = _commit_file(dir, String("s2.txt"), String("s2\n"), String("s2"))
     _ = _checkout(dir, String("main"))
-    var sq = string_list(
+    var squash_args = string_list(
         String("merge"), String("-q"), String("--squash"), String("squashed-x"),
     )
-    _ = _run_git(dir, sq^)
-    var sqc = string_list(
+    _ = _run_git(dir, squash_args^)
+    var squash_commit_args = string_list(
         String("commit"), String("-q"), String("-m"), String("squash it"),
     )
-    _ = _run_git(dir, sqc^)
+    _ = _run_git(dir, squash_commit_args^)
     # unmerged-x: one commit main doesn't have, in any form.
     _ = _checkout_new_at(dir, String("unmerged-x"), String("main"))
     _ = _commit_file(dir, String("b.txt"), String("two\n"), String("wip"))
@@ -3746,12 +3746,12 @@ def test_rebase_preserves_current_branch_shas() raises:
     if _run_git(dir, init_args^) != 0:
         _rm_rf(dir)
         return                              # no git on PATH
-    var cfg1 = string_list(
+    var email_args = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
-    _ = _run_git(dir, cfg1^)
-    var cfg2 = string_list(String("config"), String("user.name"), String("Test"))
-    _ = _run_git(dir, cfg2^)
+    _ = _run_git(dir, email_args^)
+    var name_args = string_list(String("config"), String("user.name"), String("Test"))
+    _ = _run_git(dir, name_args^)
 
     _ = _commit_file(dir, String("base.txt"), String("base\n"), String("A"))
     # feature-x branches here, then main moves on — that later commit on
@@ -3791,11 +3791,11 @@ def test_rebase_preserves_current_branch_shas() raises:
         len(split_lines_no_trailing(_git_capture(dir, merges^))), 0,
     )
     # The branch ref moved with the rewrite, so it's a plain ancestor now.
-    var anc = string_list(
+    var ancestor_args = string_list(
         String("merge-base"), String("--is-ancestor"), String("feature-x"),
         String("main"),
     )
-    assert_equal(_run_git(dir, anc^), 0)
+    assert_equal(_run_git(dir, ancestor_args^), 0)
     _rm_rf(dir)
 
 
@@ -3846,10 +3846,10 @@ def test_rebase_onto_the_main_line_rewrites_the_topic_branch() raises:
         len(split_lines_no_trailing(_git_capture(dir, merges^))), 0,
     )
     # main is an ancestor of forum now: the branch moved onto it.
-    var anc = string_list(
+    var ancestor_args = string_list(
         String("merge-base"), String("--is-ancestor"), String("main"), String("forum"),
     )
-    assert_equal(_run_git(dir, anc^), 0)
+    assert_equal(_run_git(dir, ancestor_args^), 0)
     local_changes.release()
     registry.release()
     _rm_rf(dir)
@@ -3884,15 +3884,15 @@ def test_merge_choice_box_names_the_branch_that_gets_rewritten() raises:
 
     # On main, forum selected: forum is still the one rewritten.
     _ = _checkout(dir, String("main"))
-    var lc2 = LocalChanges()
-    lc2.open(dir)
-    lc2.focus = _PANE_BRANCHES
-    assert_true(_select_branch(lc2, String("forum")))
-    _ = lc2.handle_key(_key(UInt32(0x4D)), screen, registry)
-    assert_equal(lc2.overlay, _OVERLAY_MERGE_CHOICE)
-    assert_false(lc2._merge_branch_is_main)
-    assert_true(String("replays forum onto main") in _painted(lc2, canvas, screen, registry))
-    lc2.release()
+    var second_changes = LocalChanges()
+    second_changes.open(dir)
+    second_changes.focus = _PANE_BRANCHES
+    assert_true(_select_branch(second_changes, String("forum")))
+    _ = second_changes.handle_key(_key(UInt32(0x4D)), screen, registry)
+    assert_equal(second_changes.overlay, _OVERLAY_MERGE_CHOICE)
+    assert_false(second_changes._merge_branch_is_main)
+    assert_true(String("replays forum onto main") in _painted(second_changes, canvas, screen, registry))
+    second_changes.release()
     registry.release()
     _rm_rf(dir)
 
@@ -3989,8 +3989,8 @@ def test_autostash_pull_output_is_routine() raises:
         "Rebasing (1/1)\rApplied autostash.\n"
         "Successfully rebased and updated refs/heads/feature-x.\n"
     )))
-    var mrg = GitOutputMatcher(GIT_OUT_MERGE)
-    assert_true(mrg.is_routine(String(
+    var merge_matcher = GitOutputMatcher(GIT_OUT_MERGE)
+    assert_true(merge_matcher.is_routine(String(
         "Created autostash: 5a6300b\n"
         "Merge made by the 'ort' strategy.\n"
         " 1 file changed, 1 insertion(+)\n"
@@ -4325,16 +4325,16 @@ def test_diff_panel_highlights_a_file_too_big_to_tokenize_whole() raises:
         panel, diff, String("big.js"), before, after, 40, reg,
     )
     var add_row = _panel_row_with(panel, String("const changed = 2;"), _LINE_ADD)
-    var rem_row = _panel_row_with(panel, before_lines[5000], _LINE_REM)
-    var add_hls = 0
-    var rem_hls = 0
+    var removed_row = _panel_row_with(panel, before_lines[5000], _LINE_REM)
+    var added_highlights = 0
+    var removed_highlights = 0
     for highlight in panel.highlights:
         if highlight.row == add_row:
-            add_hls += 1
-        if highlight.row == rem_row:
-            rem_hls += 1
-    assert_true(add_hls > 0)
-    assert_true(rem_hls > 0)
+            added_highlights += 1
+        if highlight.row == removed_row:
+            removed_highlights += 1
+    assert_true(added_highlights > 0)
+    assert_true(removed_highlights > 0)
     reg.release()
 
 
@@ -4356,23 +4356,23 @@ def test_commit_info_diff_is_syntax_highlighted() raises:
         registry,
     )
     var context_row = _panel_row_with(local_changes.info, String("import os"), _LINE_CONTEXT)
-    var rem_row = _panel_row_with(local_changes.info, String("x = 1"), _LINE_REM)
+    var removed_row = _panel_row_with(local_changes.info, String("x = 1"), _LINE_REM)
     var add_row = _panel_row_with(local_changes.info, String("def f(): pass"), _LINE_ADD)
-    assert_true(context_row >= 0 and rem_row >= 0 and add_row >= 0)
-    var context_hls = 0
-    var rem_hls = 0
-    var add_hls = 0
+    assert_true(context_row >= 0 and removed_row >= 0 and add_row >= 0)
+    var context_highlights = 0
+    var removed_highlights = 0
+    var added_highlights = 0
     for highlight in local_changes.info.highlights:
         assert_true(highlight.col_end <= len(local_changes.info.lines[highlight.row].as_bytes()))
         if highlight.row == context_row:
-            context_hls += 1
-        if highlight.row == rem_row:
-            rem_hls += 1
+            context_highlights += 1
+        if highlight.row == removed_row:
+            removed_highlights += 1
         if highlight.row == add_row:
-            add_hls += 1
-    assert_true(context_hls > 0)
-    assert_true(rem_hls > 0)
-    assert_true(add_hls > 0)
+            added_highlights += 1
+    assert_true(context_highlights > 0)
+    assert_true(removed_highlights > 0)
+    assert_true(added_highlights > 0)
     registry.release()
 
 
@@ -4620,8 +4620,8 @@ def test_routine_output_for_the_other_operations() raises:
     )))
     # Likewise verbatim: a checkout that carried local modifications
     # across, which git reports as tab-separated status lines.
-    var co = GitOutputMatcher(GIT_OUT_CHECKOUT)
-    assert_true(co.is_routine(String(
+    var checkout_matcher = GitOutputMatcher(GIT_OUT_CHECKOUT)
+    assert_true(checkout_matcher.is_routine(String(
         "Already on 'main'\n"
         "M\tsrc/turbokod/local_changes.mojo\n"
         "Your branch is up to date with 'origin/main'.\n"
@@ -5052,12 +5052,12 @@ def test_changed_paths_between_reports_what_a_branch_switch_rewrote() raises:
     assert_equal(_commit_file(dir, String("a.py"), String("a = 1\n"), String("base")), 0)
     var base = git_head_sha(dir)
     assert_equal(len(base.as_bytes()), 40)
-    var co = string_list(
+    var checkout_args = string_list(
         String("checkout"), String("-q"), String("-b"), String("feature"),
     )
-    assert_equal(_run_git(dir, co^), 0)
-    var rm = string_list(String("rm"), String("-q"), String("b.py"))
-    assert_equal(_run_git(dir, rm^), 0)
+    assert_equal(_run_git(dir, checkout_args^), 0)
+    var remove_args = string_list(String("rm"), String("-q"), String("b.py"))
+    assert_equal(_run_git(dir, remove_args^), 0)
     assert_true(write_file(join_path(dir, String("a.py")), String("a = 2\n")))
     assert_equal(_commit_file(dir, String("c.py"), String("c = 3\n"), String("tip")), 0)
     var tip = git_head_sha(dir)
@@ -5091,12 +5091,12 @@ def _init_repo_with_commit(dir: String) raises:
     )
     if _run_git(dir, init_args^) != 0:
         raise Error("git init failed in " + dir)
-    var cfg1 = string_list(
+    var email_args = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
-    _ = _run_git(dir, cfg1^)
-    var cfg2 = string_list(String("config"), String("user.name"), String("Test"))
-    _ = _run_git(dir, cfg2^)
+    _ = _run_git(dir, email_args^)
+    var name_args = string_list(String("config"), String("user.name"), String("Test"))
+    _ = _run_git(dir, name_args^)
     assert_true(
         write_file(join_path(dir, String("f.txt")), String("a\nb\nc\n")),
     )
@@ -5477,9 +5477,9 @@ def test_local_changes_staging_a_line_lands_on_the_next_change() raises:
     _ = local_changes.handle_key(_key(KEY_SPACE), screen, registry)
     local_changes.paint(canvas, screen, registry)
     if len(local_changes.files) > 0 and local_changes.staged.cursor < len(local_changes.staged.kind):
-        var sc = local_changes.staged.cursor
-        if local_changes.staged.diff_line[sc] >= 0:
-            assert_true(local_changes.staged.file_line[sc] >= s_line)
+        var staged_cursor = local_changes.staged.cursor
+        if local_changes.staged.diff_line[staged_cursor] >= 0:
+            assert_true(local_changes.staged.file_line[staged_cursor] >= s_line)
     local_changes.release()
     registry.release()
     _rm_rf(dir)
@@ -5565,12 +5565,12 @@ def test_branch_pane_o_opens_the_github_compare_page() raises:
         String("init"), String("-q"), String("-b"), String("main"),
     )
     assert_equal(_run_git(dir, init_args^), 0)
-    var cfg1 = string_list(
+    var email_args = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
-    _ = _run_git(dir, cfg1^)
-    var cfg2 = string_list(String("config"), String("user.name"), String("Test"))
-    _ = _run_git(dir, cfg2^)
+    _ = _run_git(dir, email_args^)
+    var name_args = string_list(String("config"), String("user.name"), String("Test"))
+    _ = _run_git(dir, name_args^)
     assert_true(write_file(join_path(dir, String("a.txt")), String("alpha\n")))
     var add = string_list(String("add"), String("a.txt"))
     _ = _run_git(dir, add^)

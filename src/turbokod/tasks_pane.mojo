@@ -332,11 +332,11 @@ struct TasksPane(Movable, UIDialog):
     ) -> Bool:
         if event.kind != EVENT_MOUSE:
             return False
-        var cr = handle_dock_chrome_mouse(
+        var chrome_result = handle_dock_chrome_mouse(
             event, panel, self.dock, allow_resize,
         )
-        if cr.consumed:
-            if cr.focus_request:
+        if chrome_result.consumed:
+            if chrome_result.focus_request:
                 self.focused = True
             return True
         if not panel.contains(event.pos) and not self.form.dragging():

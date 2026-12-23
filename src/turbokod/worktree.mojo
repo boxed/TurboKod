@@ -128,22 +128,22 @@ def task_main_of(path: String) -> Optional[String]:
     worktree's is a file, ``gitdir: <main>/.git/worktrees/<name>``. A
     submodule's ``.git`` file points under ``.git/modules`` instead, and
     is no task."""
-    var dotgit = join_path(path, String(".git"))
-    if not stat_file(dotgit).is_file():
+    var git_link = join_path(path, String(".git"))
+    if not stat_file(git_link).is_file():
         return None
     var text: String
     try:
-        text = read_file(dotgit)
+        text = read_file(git_link)
     except:
         return None
     var line = String(text.strip())
     if not starts_with(line, String("gitdir: ")):
         return None
-    var gitdir = _after(line, 8)
-    var at = gitdir.rfind("/.git/worktrees/").or_else(-1)
+    var git_dir = _after(line, 8)
+    var at = git_dir.rfind("/.git/worktrees/").or_else(-1)
     if at <= 0:
         return None
-    return String(StringSpan(unsafe_from_utf8=gitdir.as_bytes()[:at]))
+    return String(StringSpan(unsafe_from_utf8=git_dir.as_bytes()[:at]))
 
 
 def project_of(path: String) -> String:
@@ -310,9 +310,9 @@ def task_losses(path: String, branch: String) -> TaskLosses:
             args.append(String("--exclude=") + branch)
         args.append(String("--branches"))
         args.append(String("--remotes"))
-        var lg = capture_command(git_argv(path, args^))
-        if Int(lg.status) == 0:
-            unpushed = Int(String(lg.stdout.strip()))
+        var listing = capture_command(git_argv(path, args^))
+        if Int(listing.status) == 0:
+            unpushed = Int(String(listing.stdout.strip()))
     except:
         pass
     return TaskLosses(changed, unpushed)

@@ -318,8 +318,8 @@ def build_diff_rows(before: List[String], after: List[String]) -> List[DiffRow]:
 
 def _codepoints_with_offsets(text: String) -> Tuple[List[String], List[Int]]:
     """Split ``text`` into single-codepoint strings plus a parallel list of byte
-    offsets (length ``len(cps) + 1``; the last entry is the total byte count)."""
-    var cps = List[String]()
+    offsets (length ``len(codepoints) + 1``; the last entry is the total byte count)."""
+    var codepoints = List[String]()
     var offs = List[Int]()
     var bytes = text.as_bytes()
     var length = len(bytes)
@@ -329,10 +329,10 @@ def _codepoints_with_offsets(text: String) -> Tuple[List[String], List[Int]]:
         var byte_offset = offset + 1
         while byte_offset < length and (Int(bytes[byte_offset]) & 0xC0) == 0x80:
             byte_offset += 1
-        cps.append(String(StringSpan(unsafe_from_utf8=bytes[offset:byte_offset])))
+        codepoints.append(String(StringSpan(unsafe_from_utf8=bytes[offset:byte_offset])))
         offset = byte_offset
     offs.append(length)
-    return (cps^, offs^)
+    return (codepoints^, offs^)
 
 
 def intraline_ranges(
@@ -465,13 +465,13 @@ def _pair_by_alignment(
     between those anchors small enough is paired by similarity. The rest stays
     unmatched — never paired by position, which put every removed line above
     an unrelated added one and zigzagged the whole block."""
-    var rem_text = List[String](capacity=len(removed_indexes))
+    var removed_text = List[String](capacity=len(removed_indexes))
     for ref found_index in removed_indexes:
-        rem_text.append(_lstrip_ws(rows[found_index].text))
+        removed_text.append(_lstrip_ws(rows[found_index].text))
     var add_text = List[String](capacity=len(added_indexes))
     for ref found_index in added_indexes:
         add_text.append(_lstrip_ws(rows[found_index].text))
-    var ops = diff_lines(rem_text, add_text)
+    var ops = diff_lines(removed_text, add_text)
     var r0 = 0
     var a0 = 0
     var r = 0
@@ -511,32 +511,32 @@ def _pair_by_similarity(
     var used_add = List[Bool]()
     for _ in range(len(added_indexes)):
         used_add.append(False)
-    var used_rem = List[Bool]()
+    var used_removed = List[Bool]()
     for _ in range(len(removed_indexes)):
-        used_rem.append(False)
+        used_removed.append(False)
     # Score every pair once; the greedy picks below only read the
     # table (each score is a character-level diff of two lines).
     var n_add = len(added_indexes)
     var sims = List[Float64](capacity=len(removed_indexes) * n_add)
-    for ri in range(len(removed_indexes)):
+    for removed_index in range(len(removed_indexes)):
         for ai in range(n_add):
             sims.append(_line_similarity(
-                rows[removed_indexes[ri]].text, rows[added_indexes[ai]].text
+                rows[removed_indexes[removed_index]].text, rows[added_indexes[ai]].text
             ))
     for _ in range(n_pairs):
         var best = -1.0
         var best_r = -1
         var best_a = -1
-        for ri in range(len(removed_indexes)):
-            if used_rem[ri]:
+        for removed_index in range(len(removed_indexes)):
+            if used_removed[removed_index]:
                 continue
             for ai in range(n_add):
                 if used_add[ai]:
                     continue
-                var sim = sims[ri * n_add + ai]
+                var sim = sims[removed_index * n_add + ai]
                 if sim > best:
                     best = sim
-                    best_r = ri
+                    best_r = removed_index
                     best_a = ai
         if best_r < 0:
             break
@@ -545,7 +545,7 @@ def _pair_by_similarity(
         # Leaving them unmatched groups them as removed-then-added.
         if best < _PARTNER_MIN_SIMILARITY:
             break
-        used_rem[best_r] = True
+        used_removed[best_r] = True
         used_add[best_a] = True
         partner[removed_indexes[best_r]] = added_indexes[best_a]
         partner[added_indexes[best_a]] = removed_indexes[best_r]
@@ -592,12 +592,12 @@ def _hunk_header(a_start: Int, a_count: Int, b_start: Int, b_count: Int) -> Stri
     """Render ``@@ -l,c +l,c @@``. When the count is 1, GNU diff omits the
     ``,c`` — match that so output reads like ``diff -u``. Empty ranges are
     rendered with display-line one less than the start (GNU convention)."""
-    var a_disp = a_start + 1 if a_count > 0 else a_start
-    var b_disp = b_start + 1 if b_count > 0 else b_start
-    var a_part = String("-") + String(a_disp)
+    var a_shown = a_start + 1 if a_count > 0 else a_start
+    var b_shown = b_start + 1 if b_count > 0 else b_start
+    var a_part = String("-") + String(a_shown)
     if a_count != 1:
         a_part += String(",") + String(a_count)
-    var b_part = String("+") + String(b_disp)
+    var b_part = String("+") + String(b_shown)
     if b_count != 1:
         b_part += String(",") + String(b_count)
     return String("@@ ") + a_part + String(" ") + b_part + String(" @@")
@@ -647,13 +647,13 @@ def unified_diff(
     else:
         # A last line with a newline and one without differ: compare with
         # a mark (lines never hold ``\n``) on the one without.
-        var a_cmp = a_lines.copy()
-        var b_cmp = b_lines.copy()
+        var a_compared = a_lines.copy()
+        var b_compared = b_lines.copy()
         if a_open:
-            a_cmp[len(a_cmp) - 1] += "\n"
+            a_compared[len(a_compared) - 1] += "\n"
         else:
-            b_cmp[len(b_cmp) - 1] += "\n"
-        ops = diff_lines(a_cmp, b_cmp)
+            b_compared[len(b_compared) - 1] += "\n"
+        ops = diff_lines(a_compared, b_compared)
 
     var out = String("--- ") + a_label + String("\n")
     out += String("+++ ") + b_label + String("\n")

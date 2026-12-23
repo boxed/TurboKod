@@ -548,14 +548,14 @@ comptime PROJECT_TREE_ACTION  = String("project:tree:toggle")
 comptime PROJECT_SETTINGS = String("project:settings")
 comptime PROJECT_SPELLING = String("project:spelling")
 
-comptime _LIBPROBE_EDITOR = 0
-comptime _LIBPROBE_DIALOG = 1
+comptime _LIBRARY_PROBE_EDITOR = 0
+comptime _LIBRARY_PROBE_DIALOG = 1
 """Who sent a library-word probe: the focused editor's sweep or
 Project ▸ Spelling's library check."""
-comptime _LIBPROBE_TRIES = 3
+comptime _LIBRARY_PROBE_TRIES = 3
 """Occurrences of a word the editor asks about before ruling it out."""
-comptime _LIBPROBE_EDITOR_LIMIT = 1
-comptime _LIBPROBE_DIALOG_LIMIT = 8
+comptime _LIBRARY_PROBE_EDITOR_LIMIT = 1
+comptime _LIBRARY_PROBE_DIALOG_LIMIT = 8
 """Probes in flight per server: the editor's sweep trickles, the
 library check pipelines."""
 # Direct-pick recent-project menu entries. ``PROJECT_OPEN_RECENT_PREFIX
@@ -1230,7 +1230,7 @@ struct EditorScrollRegion(ImplicitlyCopyable, Movable):
 comptime _INSTALL_LSP = 0
 comptime _INSTALL_DOCS = 1
 comptime _INSTALL_GRAMMAR = 2
-comptime _INSTALL_DICT = 3
+comptime _INSTALL_DICTIONARY = 3
 comptime _INSTALL_DEBUGPY = 4
 """What ``Desktop.install_runner`` is installing (``_install_kind``)."""
 
@@ -1705,7 +1705,7 @@ struct Desktop(Movable):
     var _format_then_save_path: String
     # Same deferred-write latch for textDocument/willSaveWaitUntil: when
     # set, a save is waiting on the server's pre-save edits before writing.
-    var _willsave_then_save_path: String
+    var _will_save_then_save_path: String
     # Identity of the completion item a ``completionItem/resolve`` is in
     # flight for: the editor's file path, the item's index in the popup,
     # and its label. The resolve response is matched against these before
@@ -1720,7 +1720,7 @@ struct Desktop(Movable):
     # latches are integers, not composed strings, because they're rebuilt
     # every tick just to be compared. Debounces the request to once per cursor
     # move so we don't re-query the server every frame.
-    var _doc_hl_pos: UInt64
+    var _doc_highlight_pos: UInt64
     # Debounce latch for the document-feature requests (inlay hints, code
     # lens, document colors, document links): ``(path, linecount)``.
     # Re-requests on focus change or when the line count changes (covers
@@ -1770,20 +1770,20 @@ struct Desktop(Movable):
     # Library-word probing (``_maybe_probe_library_word``): how many
     # times this session each flagged word (by ``spell_key``) was asked
     # about, and the focused buffer's state when a sweep last found
-    # nothing left to ask. ``_libprobe_seen`` holds the occurrences
+    # nothing left to ask. ``_library_probe_seen`` holds the occurrences
     # (``path|row|col``) already asked about. ``library_negatives`` is
     # the project's persisted "not a library name" list;
-    # ``_libprobe_docs`` the file (by language id) Project ▸ Spelling's
+    # ``_library_probe_docs`` the file (by language id) Project ▸ Spelling's
     # library check has open on that server without an editor.
-    var _libprobe_tries: Dict[String, Int]
-    var _libprobe_seen: Dict[String, Bool]
-    var _libprobe_key: UInt64
-    var _libprobe_passed_caret: Bool
-    """The scan ``_libprobe_key`` records skipped a word for being under
+    var _library_probe_tries: Dict[String, Int]
+    var _library_probe_seen: Dict[String, Bool]
+    var _library_probe_key: UInt64
+    var _library_probe_passed_caret: Bool
+    """The scan ``_library_probe_key`` records skipped a word for being under
     the caret, so a caret move can make a word eligible; when it didn't,
     moving the caret changes nothing and the scan isn't run again."""
     var library_negatives: LibraryNegatives
-    var _libprobe_docs: Dict[String, String]
+    var _library_probe_docs: Dict[String, String]
     # Language ids we've already prompted-to-install for in this session.
     # The prompt is one-shot per language: once the user says yes or no,
     # opening another file of the same language doesn't re-nag.
@@ -1938,9 +1938,9 @@ struct Desktop(Movable):
     # stopped file + parallel (expr, row) lists. When an ``evaluate``
     # response matches a pending expr, an ``expr = value`` annotation is
     # added to that file's editor.
-    var _inlineval_pending_path: String
-    var _inlineval_pending_exprs: List[String]
-    var _inlineval_pending_rows: List[Int]
+    var _inline_value_pending_path: String
+    var _inline_value_pending_exprs: List[String]
+    var _inline_value_pending_rows: List[Int]
     # When ``request_variables`` lands, the response goes to one of two
     # destinations: either the initial scope load (replace top of pane)
     # or a tree expansion (splice into existing rows). These fields
@@ -2422,11 +2422,11 @@ struct Desktop(Movable):
         self._rename_col = 0
         self._rename_word = String("")
         self._format_then_save_path = String("")
-        self._willsave_then_save_path = String("")
+        self._will_save_then_save_path = String("")
         self._pending_resolve_path = String("")
         self._pending_resolve_index = -1
         self._pending_resolve_label = String("")
-        self._doc_hl_pos = 0
+        self._doc_highlight_pos = 0
         self._document_features_key = 0
         self._selection_range_position = 0
         self._fold_key = 0
@@ -2440,12 +2440,12 @@ struct Desktop(Movable):
         self.fill_dialog = FillDialog()
         self.find_dialog = FindDialog()
         self.spelling_dialog = SpellingDialog()
-        self._libprobe_tries = Dict[String, Int]()
-        self._libprobe_seen = Dict[String, Bool]()
-        self._libprobe_key = 0
-        self._libprobe_passed_caret = False
+        self._library_probe_tries = Dict[String, Int]()
+        self._library_probe_seen = Dict[String, Bool]()
+        self._library_probe_key = 0
+        self._library_probe_passed_caret = False
         self.library_negatives = LibraryNegatives()
-        self._libprobe_docs = Dict[String, String]()
+        self._library_probe_docs = Dict[String, String]()
         self._lsp_install_prompted = List[String]()
         self._venv_lsp_install_started = List[String]()
         self._debugpy_install_prompted = List[String]()
@@ -2479,9 +2479,9 @@ struct Desktop(Movable):
         self._view_menu_key = 0
         self._target_tabs_key = 0
         self._dap_current_frame_id = -1
-        self._inlineval_pending_path = String("")
-        self._inlineval_pending_exprs = List[String]()
-        self._inlineval_pending_rows = List[Int]()
+        self._inline_value_pending_path = String("")
+        self._inline_value_pending_exprs = List[String]()
+        self._inline_value_pending_rows = List[Int]()
         self._dap_var_target_kind = UInt8(0)
         self._dap_var_target_row = -1
         self._dap_var_target_depth = 0
@@ -4467,10 +4467,10 @@ struct Desktop(Movable):
     def dock_menu_state(self) -> Tuple[Int, Bool]:
         """For the View menu's checkmarks: the edge of the panel its Dock
         items act on (-1 when there's none) and whether it auto-hides."""
-        var mp = self._menu_panel()
-        if mp[0] < 0:
+        var panel = self._menu_panel()
+        if panel[0] < 0:
             return (-1, False)
-        ref dock = self._panel_dock(mp[0], mp[1])
+        ref dock = self._panel_dock(panel[0], panel[1])
         return (Int(dock.edge), dock.auto_hide)
 
     def _move_panel_to_edge(mut self, kind: Int, index: Int, edge: UInt8):
@@ -4648,14 +4648,14 @@ struct Desktop(Movable):
         project window, ``paint_panels`` for the floating one): the
         panels' window repaints on its own after a click in it, and keeps
         painting while the project window is covered and paints nothing."""
-        var kt = self.key_target()
-        if kt.kind == self._last_key_kind and kt.index == self._last_key_index:
+        var target = self.key_target()
+        if target.kind == self._last_key_kind and target.index == self._last_key_index:
             return
-        self._last_key_kind = kt.kind
-        self._last_key_index = kt.index
-        var pk = panel_kind_of_dock(kt.kind)
-        if pk >= 0 and self._panel_visible(pk, kt.index):
-            _ = self._panel_dock(pk, kt.index).unhide()
+        self._last_key_kind = target.kind
+        self._last_key_index = target.index
+        var panel_kind = panel_kind_of_dock(target.kind)
+        if panel_kind >= 0 and self._panel_visible(panel_kind, target.index):
+            _ = self._panel_dock(panel_kind, target.index).unhide()
         self._auto_hide_panels()
 
     def set_host_focused(mut self, on: Bool):
@@ -4685,12 +4685,12 @@ struct Desktop(Movable):
         since a floating pane keeps its flag while the project window has
         the keyboard. The panels' window with the keyboard but no pane
         for it (``KEYS_DROPPED``) rolls nothing up."""
-        var kt = self.key_target()
-        if kt.kind == KEYS_DROPPED:
+        var target = self.key_target()
+        if target.kind == KEYS_DROPPED:
             return
         var panels = self._visible_panels()
         for ref panel in panels:
-            if dock_kind_of_panel(panel.kind) == kt.kind and panel.index == kt.index:
+            if dock_kind_of_panel(panel.kind) == target.kind and panel.index == target.index:
                 continue
             ref dock = self._panel_dock(panel.kind, panel.index)
             if dock.auto_hide and not dock.resizing:
@@ -4761,12 +4761,12 @@ struct Desktop(Movable):
         var slots = self._panel_window_slots(screen)
         if len(slots) == 0:
             var hint = String("No panels open — open a terminal with Cmd+Shift+T")
-            var hx = (screen.b.x - display_columns(hint)) // 2
-            if hx < 0:
-                hx = 0
+            var hint_x = (screen.b.x - display_columns(hint)) // 2
+            if hint_x < 0:
+                hint_x = 0
             var hy = screen.b.y // 2
             _ = canvas.put_text(
-                Point(hx, hy), hint, Attr(EDITOR_FG, EDITOR_BG), screen.b.x,
+                Point(hint_x, hy), hint, Attr(EDITOR_FG, EDITOR_BG), screen.b.x,
             )
             return
         for ref slot in slots:
@@ -5768,7 +5768,7 @@ struct Desktop(Movable):
         if not self.review.is_reviewing():
             return
         self._review_sync_tree()
-        var rws = self._review_body_rect(screen)
+        var body = self._review_body_rect(screen)
         # Focus moved off the hosted window. Only *leave* review when it
         # genuinely landed on a different file (a cmd+click cross-file jump);
         # plain focus drift — or focus on a window for the same review file —
@@ -5803,34 +5803,34 @@ struct Desktop(Movable):
         if self._review_window_index >= 0 \
                 and self._review_window_index < len(self.windows.windows) \
                 and self._review_host_path == abs:
-            var ri = self._review_window_index
-            self.windows.windows[ri].rect = rws
-            self.windows.focus_by_index(ri)
+            var window_index = self._review_window_index
+            self.windows.windows[window_index].rect = body
+            self.windows.focus_by_index(window_index)
             # Editable (unstaged) review: keep the diff overlay truthful as the
             # user edits. Runs before the per-frame git-gutter pass, so both the
             # removed-line phantoms and the +/~ gutter reflect the same edit on
             # the same frame.
-            if self.review.is_editable() and not self.windows.windows[ri].editor.read_only:
+            if self.review.is_editable() and not self.windows.windows[window_index].editor.read_only:
                 # A save ran ``invalidate_git_changes`` (clearing the pinned
                 # baseline) — re-pin the changeset baseline so the gutter +
                 # phantoms keep diffing against it rather than a re-fetched HEAD.
-                if not self.windows.windows[ri].editor._git_head_present:
-                    self.windows.windows[ri].editor.set_git_head_text(
+                if not self.windows.windows[window_index].editor._git_head_present:
+                    self.windows.windows[window_index].editor.set_git_head_text(
                         self.review.current_before(), True,
                     )
                 # Re-diff the removed-line overlay against the live buffer when
                 # it changed. ``_git_changes_dirty`` is set by every edit and
                 # consumed by the gutter pass that runs after us this frame, so
                 # this fires once per edit, not every idle frame.
-                if self.windows.windows[ri].editor._git_changes_dirty:
-                    var live_after = self.windows.windows[ri].editor.text_snapshot()
+                if self.windows.windows[window_index].editor._git_changes_dirty:
+                    var live_after = self.windows.windows[window_index].editor.text_snapshot()
                     self._review_compute_phantoms(
-                        ri, abs, self.review.current_before(), live_after,
+                        window_index, abs, self.review.current_before(), live_after,
                     )
             # A prev/next-change that rolled into this (newly-loaded) file
             # lands on its first/last change once its git lines are diffed.
             if self._review_pending_chunk_edge != 0 \
-                    and self.windows.windows[ri].editor._git_has_changes:
+                    and self.windows.windows[window_index].editor._git_has_changes:
                 self._review_apply_chunk_edge()
             self._review_update_counter()
             return
@@ -5860,7 +5860,7 @@ struct Desktop(Movable):
         var index2: Int
         if editable:
             try:
-                var window = Window.from_file(basename(abs), rws, abs)
+                var window = Window.from_file(basename(abs), body, abs)
                 window._transient = True
                 self.windows.add(window^)
             except:
@@ -5869,7 +5869,7 @@ struct Desktop(Movable):
         else:
             var text = String("  (binary file — diff not shown)") if binary \
                 else after
-            var window = Window.editor_window(basename(abs), rws, text^)
+            var window = Window.editor_window(basename(abs), body, text^)
             window.editor.file_path = abs
             window._transient = True
             self.windows.add(window^)
@@ -6050,30 +6050,30 @@ struct Desktop(Movable):
         ``diff_*`` overlay fields — never read_only, scroll, or cursor — so it's
         safe to re-run on every keystroke while an unstaged file is edited in
         the review window."""
-        var ph_text = List[String]()
-        var ph_hl = List[List[Highlight]]()
-        var ph_buckets = List[List[Int]]()
-        var ph_emph = List[List[Tuple[Int, Int]]]()
-        var emph_by_row = List[List[Tuple[Int, Int]]]()
+        var phantom_text = List[String]()
+        var phantom_highlights = List[List[Highlight]]()
+        var phantom_buckets = List[List[Int]]()
+        var phantom_emphasis = List[List[Tuple[Int, Int]]]()
+        var emphasis_by_row = List[List[Tuple[Int, Int]]]()
         var before_lines = split_lines_no_trailing(before)
         var after_lines = split_lines_no_trailing(after)
         var n_after = len(after_lines)
         var drows = build_diff_rows(before_lines, after_lines)
-        var dhl = diff_row_highlights(
+        var highlights = diff_row_highlights(
             drows, before_lines, after_lines, abs, self.grammar_registry,
         )
         var partner = diff_row_partner(drows)
-        var emph = diff_row_emphasis_for(drows, partner)
+        var emphasis = diff_row_emphasis_for(drows, partner)
         for _ in range(n_after + 1):
-            ph_buckets.append(List[Int]())
+            phantom_buckets.append(List[Int]())
         for _ in range(n_after):
-            emph_by_row.append(List[Tuple[Int, Int]]())
+            emphasis_by_row.append(List[Tuple[Int, Int]]())
         # Anchor each removed row to the after-row it precedes. A removed row
         # matched to an added line (a modified line) anchors right above that
         # line so the old/new pair render adjacent — even when comments were
         # inserted between them. An unmatched (purely deleted) row falls back to
         # the next non-removed row's after_row (end-of-file = n_after).
-        var nxt = n_after
+        var next_after = n_after
         var drow_anchor = List[Int]()
         for _ in range(len(drows)):
             drow_anchor.append(0)
@@ -6082,31 +6082,31 @@ struct Desktop(Movable):
                 if partner[display_row_index] >= 0:
                     drow_anchor[display_row_index] = drows[partner[display_row_index]].after_row
                 else:
-                    drow_anchor[display_row_index] = nxt
+                    drow_anchor[display_row_index] = next_after
             else:
-                nxt = drows[display_row_index].after_row
+                next_after = drows[display_row_index].after_row
                 drow_anchor[display_row_index] = drows[display_row_index].after_row
         for display_row_index in range(len(drows)):
             if drows[display_row_index].kind == DIFF_ROW_REMOVED:
-                var phantom_index = len(ph_text)
-                ph_text.append(drows[display_row_index].text)
-                ph_hl.append(dhl[display_row_index].copy())
-                ph_emph.append(emph[display_row_index].copy())
+                var phantom_index = len(phantom_text)
+                phantom_text.append(drows[display_row_index].text)
+                phantom_highlights.append(highlights[display_row_index].copy())
+                phantom_emphasis.append(emphasis[display_row_index].copy())
                 var a = drow_anchor[display_row_index]
                 if a < 0:
                     a = 0
                 if a > n_after:
                     a = n_after
-                ph_buckets[a].append(phantom_index)
+                phantom_buckets[a].append(phantom_index)
             elif drows[display_row_index].after_row >= 0 and drows[display_row_index].after_row < n_after:
                 # Context / added row: stash its emphasis by after-file row.
-                emph_by_row[drows[display_row_index].after_row] = emph[display_row_index].copy()
+                emphasis_by_row[drows[display_row_index].after_row] = emphasis[display_row_index].copy()
         self.windows.windows[index].editor.diff_active = True
-        self.windows.windows[index].editor.diff_phantom_text = ph_text^
-        self.windows.windows[index].editor.diff_phantom_hl = ph_hl^
-        self.windows.windows[index].editor.diff_phantom_buckets = ph_buckets^
-        self.windows.windows[index].editor.diff_phantom_emph = ph_emph^
-        self.windows.windows[index].editor.diff_emph_by_row = emph_by_row^
+        self.windows.windows[index].editor.diff_phantom_text = phantom_text^
+        self.windows.windows[index].editor.diff_phantom_highlights = phantom_highlights^
+        self.windows.windows[index].editor.diff_phantom_buckets = phantom_buckets^
+        self.windows.windows[index].editor.diff_phantom_emphasis = phantom_emphasis^
+        self.windows.windows[index].editor.diff_emphasis_by_row = emphasis_by_row^
         # The removed lines count toward the horizontal scroll range.
         self.windows.windows[index].editor._longest_w = -1
 
@@ -6244,10 +6244,10 @@ struct Desktop(Movable):
         self.names_review.close()
         if not n or len(rel.as_bytes()) == 0:
             return
-        var nm = n.value()
+        var name = n.value()
         var screen = self._last_screen
         try:
-            self.open_file_at(join_path(root, rel), nm.row, nm.col, screen)
+            self.open_file_at(join_path(root, rel), name.row, name.col, screen)
         except e:
             self._say(String("Can't open ") + rel + String(": ") + String(e))
 
@@ -6317,12 +6317,12 @@ struct Desktop(Movable):
         # frame that ran the restore — the window paints first, then the
         # *next* frame pays the focused document's LSP startup. Non-focused
         # restored documents stay LSP-closed until the user focuses them.
-        var fw = self.windows.focused
-        if 0 <= fw and fw < len(self.windows.windows) \
-                and self.windows.windows[fw].is_editor:
-            if not did_restore and not self.windows.windows[fw]._lsp_opened:
-                self.windows.windows[fw]._lsp_opened = True
-                self._maybe_lsp_open(fw)
+        var focused = self.windows.focused
+        if 0 <= focused and focused < len(self.windows.windows) \
+                and self.windows.windows[focused].is_editor:
+            if not did_restore and not self.windows.windows[focused]._lsp_opened:
+                self.windows.windows[focused]._lsp_opened = True
+                self._maybe_lsp_open(focused)
         # If a file-open earlier deferred the install prompt because some
         # other modal was up, retry now. ``_maybe_prompt_lsp_install``
         # re-defers on a fresh `pending_*` field if a modal is *still*
@@ -6755,12 +6755,12 @@ struct Desktop(Movable):
             self.windows.focus_by_index(existing)
         if not self._is_editor_at(existing):
             return
-        var lc = self.windows.windows[existing].editor.buffer.line_count()
+        var line_count = self.windows.windows[existing].editor.buffer.line_count()
         var row = line
         if row < 0:
             row = 0
-        if lc > 0 and row >= lc:
-            row = lc - 1
+        if line_count > 0 and row >= line_count:
+            row = line_count - 1
         var col = character
         if col < 0:
             col = 0
@@ -7102,7 +7102,7 @@ struct Desktop(Movable):
                 String("Grammar install failed"), result, screen,
             )
 
-    def _start_dict_install(mut self, language: String):
+    def _start_dictionary_install(mut self, language: String):
         """Spawn the curl that drops a wordlist into the user dictionary
         dir. Single-slot ``InstallRunner`` — surfaces a status-bar
         conflict if another install is in flight rather than queueing,
@@ -7115,9 +7115,9 @@ struct Desktop(Movable):
         var spec = specs[spec_index]
         var cmd = dictionary_install_command(spec.language_id, spec.url)
         if self._start_download(spec.display, String("dictionary"), cmd):
-            self._start_install(_INSTALL_DICT, language)
+            self._start_install(_INSTALL_DICTIONARY, language)
 
-    def _do_dict_remove(mut self, language: String):
+    def _do_dictionary_remove(mut self, language: String):
         """Delete the on-disk wordlist for ``language`` and reload the
         speller so the words drop out of the in-memory bucket set.
         Sync — no async work to do, so we don't go through
@@ -7152,7 +7152,7 @@ struct Desktop(Movable):
                     window.editor_view(),
                 )
 
-    def _on_dict_install_complete(
+    def _on_dictionary_install_complete(
         mut self, result: InstallResult, screen: Rect,
     ):
         """React to a dictionary download finishing. Success: reload the
@@ -7207,12 +7207,12 @@ struct Desktop(Movable):
                 var real = String("")
                 var venv = python_venv_dir(root)
                 if len(venv.as_bytes()) > 0:
-                    var vb = join_path(
+                    var venv_binary = join_path(
                         venv, String("bin/") + cand.argv[0],
                     )
-                    var vinfo = stat_file(vb)
-                    if vinfo.is_file():
-                        real = vb
+                    var binary_info = stat_file(venv_binary)
+                    if binary_info.is_file():
+                        real = venv_binary
                 if len(real.as_bytes()) == 0:
                     real = _resolve_pyenv_shim_to_real(
                         resolved, cand.argv[0],
@@ -8130,13 +8130,13 @@ struct Desktop(Movable):
             return point
         return self.windows.windows[index].code_to_screen(point)
 
-    def set_area_scale(mut self, slot: Int, w_milli: Int, h_milli: Int):
+    def set_area_scale(mut self, slot: Int, width_milli: Int, height_milli: Int):
         """The host's measure of area ``slot``'s cell, in thousandths of
         the screen's cell (``SCALE_ONE`` for the same size)."""
         if slot < 0 or slot >= FONT_SLOTS:
             return
-        self.area_scale[2 * slot] = max(1, w_milli)
-        self.area_scale[2 * slot + 1] = max(1, h_milli)
+        self.area_scale[2 * slot] = max(1, width_milli)
+        self.area_scale[2 * slot + 1] = max(1, height_milli)
         if slot == Int(FONT_CODE):
             self.windows.set_code_scale(
                 self.area_scale[2 * slot], self.area_scale[2 * slot + 1],
@@ -8219,11 +8219,11 @@ struct Desktop(Movable):
         # and (via _retry_lsp_for_language) appends a new one at the end,
         # so iterating live would either skip entries or recheck the
         # freshly-spawned replacement.
-        var langs_snapshot = List[String]()
+        var languages = List[String]()
         for ref manager in self.lsp_managers:
-            langs_snapshot.append(manager.language_id())
-        for s in range(len(langs_snapshot)):
-            var language = langs_snapshot[s]
+            languages.append(manager.language_id())
+        for s in range(len(languages)):
+            var language = languages[s]
             var spec_index = catalog_by_language(self.lsp_specs, language)
             if spec_index < 0:
                 continue
@@ -8331,8 +8331,8 @@ struct Desktop(Movable):
         self.find_results_pane.clear()
         self._nav_stack = List[NavPoint]()
         self._nav_pos = -1
-        self._libprobe_tries = Dict[String, Int]()
-        self._libprobe_seen = Dict[String, Bool]()
+        self._library_probe_tries = Dict[String, Int]()
+        self._library_probe_seen = Dict[String, Bool]()
         self.doc_stores = List[DocStore]()
         self.doc_languages = List[String]()
         self._test_output_held = False
@@ -8934,16 +8934,16 @@ struct Desktop(Movable):
             if len(file_path.as_bytes()) == 0:
                 window_to_session.append(-1)
                 continue
-            var sw = SessionWindow()
-            sw.path = project_relative(root, file_path)
-            sw.window = self._stored_window(window_index)
+            var session_window = SessionWindow()
+            session_window.path = project_relative(root, file_path)
+            session_window.window = self._stored_window(window_index)
             # A window the tabbed layout maximized is saved as the framed
             # window it goes back to, so the layout survives a restart
             # with the macOS-style UI switched off.
             if self.windows.windows[window_index]._tab_maximized:
-                sw.window.rect = sw.window.restore_rect
-                sw.window.maximized = False
-            session.windows.append(sw^)
+                session_window.window.rect = session_window.window.restore_rect
+                session_window.window.maximized = False
+            session.windows.append(session_window^)
             window_to_session.append(len(session.windows) - 1)
         # Translate z-order. Drop windows that filtered out so the
         # session's z_order stays internally consistent.
@@ -9044,20 +9044,20 @@ struct Desktop(Movable):
         ref editor = self.windows.windows[index].editor
         var row = editor.selections[0].row
         var col = editor.selections[0].col
-        var sx = editor.scroll_x
-        var sy = editor.scroll_y
+        var scroll_x = editor.scroll_x
+        var scroll_y = editor.scroll_y
         var vs_index = self._find_view_state(file_path)
         if vs_index >= 0:
             ref vs = self._view_states[vs_index]
             if vs.cursor_row == row and vs.cursor_col == col \
-                    and vs.scroll_x == sx and vs.scroll_y == sy:
+                    and vs.scroll_x == scroll_x and vs.scroll_y == scroll_y:
                 return
             vs.cursor_row = row
             vs.cursor_col = col
-            vs.scroll_x = sx
-            vs.scroll_y = sy
+            vs.scroll_x = scroll_x
+            vs.scroll_y = scroll_y
         else:
-            self._view_states.append(StoredViewState(file_path, row, col, sx, sy))
+            self._view_states.append(StoredViewState(file_path, row, col, scroll_x, scroll_y))
             self._view_states_grew = True
         self._view_states_dirty = True
 
@@ -9469,8 +9469,8 @@ struct Desktop(Movable):
             if not allowed[window_index]:
                 session_to_window.append(-1)
                 continue
-            var sw = session.windows[window_index]
-            var resolved = project_absolute(root, sw.path)
+            var session_window = session.windows[window_index]
+            var resolved = project_absolute(root, session_window.path)
             var existing = self._find_window_for_path(resolved)
             if existing >= 0:
                 # The window for this file is already open — likely the
@@ -9483,29 +9483,29 @@ struct Desktop(Movable):
                 # ``_restore_rect`` with the current rect, which would
                 # erase the per-window un-maximized rect we just loaded
                 # from disk.
-                self._place_session_window(existing, sw.window, workspace)
+                self._place_session_window(existing, session_window.window, workspace)
                 _apply_session_view(
-                    self.windows.windows[existing].editor, sw.window,
+                    self.windows.windows[existing].editor, session_window.window,
                 )
                 # Keep the more-recent of the two: this window may have
                 # just been opened (stamped "now" by ``open_file``), which
                 # must win over the older persisted value.
-                if sw.window.last_focus_ms \
+                if session_window.window.last_focus_ms \
                         > self.windows.windows[existing]._last_focus_ms:
                     self.windows.windows[existing]._last_focus_ms = \
-                        sw.window.last_focus_ms
+                        session_window.window.last_focus_ms
                 session_to_window.append(existing)
                 continue
             try:
                 var window = Window.from_file(
                     basename(resolved),
-                    _clip_rect_to_workspace(sw.window.rect, workspace), resolved,
+                    _clip_rect_to_workspace(session_window.window.rect, workspace), resolved,
                 )
-                window._last_focus_ms = sw.window.last_focus_ms
-                _apply_session_view(window.editor, sw.window)
+                window._last_focus_ms = session_window.window.last_focus_ms
+                _apply_session_view(window.editor, session_window.window)
                 self.windows.add(window^)
                 var index = len(self.windows.windows) - 1
-                self._place_session_window(index, sw.window, workspace)
+                self._place_session_window(index, session_window.window, workspace)
                 debug_log(String("[_restore_session] adding window index=")
                     + String(index) + String(" path=") + resolved)
                 # LSP is opened lazily when the document is first focused
@@ -9550,22 +9550,22 @@ struct Desktop(Movable):
         self._last_session_json = encode_session(self._snapshot_session())
 
     def _place_session_window(
-        mut self, index: Int, sw: StoredWindow, workspace: Rect,
+        mut self, index: Int, session_window: StoredWindow, workspace: Rect,
     ):
-        """Put open window ``index`` where ``sw`` (a session entry's or a
+        """Put open window ``index`` where ``session_window`` (a session entry's or a
         draft's) says, clipped to ``workspace``. Sets ``is_maximized`` / ``rect`` directly rather
         than calling ``toggle_maximize``, which would clobber
         ``_restore_rect`` (the saved un-maximized rect) with the current
         one."""
-        if sw.maximized:
+        if session_window.maximized:
             self.windows.windows[index].rect = workspace
         else:
             self.windows.windows[index].rect = _clip_rect_to_workspace(
-                sw.rect, workspace,
+                session_window.rect, workspace,
             )
-        self.windows.windows[index].is_maximized = sw.maximized
+        self.windows.windows[index].is_maximized = session_window.maximized
         self.windows.windows[index]._restore_rect = _clip_rect_to_workspace(
-            sw.restore_rect, workspace,
+            session_window.restore_rect, workspace,
         )
 
     def _reapply_session_rects(mut self, screen: Rect):
@@ -9582,11 +9582,11 @@ struct Desktop(Movable):
         var session = self._pending_restore_refit.value().copy()
         var workspace = self.workspace_rect(screen)
         var root = self.project.value()
-        for ref sw in session.windows:
-            var resolved = project_absolute(root, sw.path)
+        for ref session_window in session.windows:
+            var resolved = project_absolute(root, session_window.path)
             var existing = self._find_window_for_path(resolved)
             if existing >= 0:
-                self._place_session_window(existing, sw.window, workspace)
+                self._place_session_window(existing, session_window.window, workspace)
         # Re-baseline the window manager's workspace snapshot to the
         # workspace we just restored against — otherwise the next paint
         # would see "workspace changed since last fit" (the startup
@@ -10072,13 +10072,13 @@ struct Desktop(Movable):
         if window_tab == TAB_BAR_CONSUMED:
             return Optional[String]()
         if self._project_tab_row():
-            var pt = self.project_tab_bar.handle_mouse(
+            var clicked_tab = self.project_tab_bar.handle_mouse(
                 event, Rect(0, 0, screen.b.x, 1),
             )
-            if pt >= 0:
-                self.select_project_tab(pt)
+            if clicked_tab >= 0:
+                self.select_project_tab(clicked_tab)
                 return Optional[String]()
-            if pt == TAB_BAR_CONSUMED:
+            if clicked_tab == TAB_BAR_CONSUMED:
                 return Optional[String]()
         # Pane routing: each pane's ``handle_mouse`` flips its own
         # ``focused`` flag when a click lands inside its rect; we then
@@ -10507,14 +10507,14 @@ struct Desktop(Movable):
         if starts_with(action, SYNTH_KEY_PREFIX):
             var bytes = action.as_bytes()
             var p = len(SYNTH_KEY_PREFIX.as_bytes())
-            var keyv = parse_int_prefix(action, p, len(bytes))
+            var key = parse_int_prefix(action, p, len(bytes))
             while p < len(bytes) and Int(bytes[p]) >= 0x30 and Int(bytes[p]) <= 0x39:
                 p += 1
             if p < len(bytes) and Int(bytes[p]) == 0x3A:  # ':'
                 p += 1
-            var modsv = parse_int_prefix(action, p, len(bytes))
-            if keyv >= 0 and modsv >= 0:
-                return Event.key_event(UInt32(keyv), UInt8(modsv))
+            var mods = parse_int_prefix(action, p, len(bytes))
+            if key >= 0 and mods >= 0:
+                return Event.key_event(UInt32(key), UInt8(mods))
             return Optional[Event]()
         if action == EDITOR_PASTE or action == EDITOR_CUT \
                 or action == EDITOR_COPY or action == EDITOR_SELECT_ALL \
@@ -10921,7 +10921,7 @@ struct Desktop(Movable):
         """The message-request list was answered: it either picked a color
         presentation or answers an LSP ``window/showMessageRequest``."""
         if self._color_presentation_manager_index >= 0:
-            self._on_colorpres_submit()
+            self._on_color_presentation_submit()
         else:
             self._on_message_request_submit()
 
@@ -11825,26 +11825,26 @@ struct Desktop(Movable):
                 f.status_message,
             )
         if kind == String("symbol_pick"):
-            ref sp = self.symbol_pick
+            ref symbol_pick = self.symbol_pick
             return picker_dialog(
-                String("Go to Symbol in ") + basename(sp.path),
-                picker_query(String("Symbol"), sp.query.text, String("Symbol name")),
-                picker_list(count, first, symbol_pick_rows(sp, first, end), selected),
-                String("Asking the language server…") if sp.loading else String(""),
+                String("Go to Symbol in ") + basename(symbol_pick.path),
+                picker_query(String("Symbol"), symbol_pick.query.text, String("Symbol name")),
+                picker_list(count, first, symbol_pick_rows(symbol_pick, first, end), selected),
+                String("Asking the language server…") if symbol_pick.loading else String(""),
             )
         if kind == String("reference_pick"):
-            ref rp = self.reference_pick
+            ref reference_pick = self.reference_pick
             return picker_dialog(
-                String("References to ") + rp.word, ui_spacer(),
-                picker_list(count, first, reference_pick_rows(rp, first, end), selected),
+                String("References to ") + reference_pick.word, ui_spacer(),
+                picker_list(count, first, reference_pick_rows(reference_pick, first, end), selected),
                 String(count) + String(" references"),
             )
         if kind == String("doc_pick"):
-            ref dp = self.doc_pick
+            ref doc_pick = self.doc_pick
             return picker_dialog(
-                dp.display + String(" documentation"),
-                picker_query(String("Find"), dp.query.text, String("Name")),
-                picker_list(count, first, doc_pick_rows(dp, first, end), selected),
+                doc_pick.display + String(" documentation"),
+                picker_query(String("Find"), doc_pick.query.text, String("Name")),
+                picker_list(count, first, doc_pick_rows(doc_pick, first, end), selected),
                 String(""),
             )
         # Find in Project: the fields and toggles, and the selected match's
@@ -11883,18 +11883,18 @@ struct Desktop(Movable):
             mark = p.matches[p.selected].line_no - 1
         var probe = p.preview_window(self.grammar_registry, 0, 0)
         var span = self._picker_code_window.range(probe[0], mark)
-        var pv = p.preview_window(self.grammar_registry, span[0], span[1])
+        var preview = p.preview_window(self.grammar_registry, span[0], span[1])
         var rows = List[List[String]]()
-        for ref label in pv[1]:
+        for ref label in preview[1]:
             rows.append([label])
         var spans = List[UISpan]()
-        for ref h in pv[2]:
+        for ref h in preview[2]:
             var fg = Int(h.attr.fg)
             if (h.attr.color_mode & FG_TRUECOLOR) != 0:
                 fg = UI_RGB | Int(h.attr.fg_rgb)
             spans.append(UISpan(h.row, 0, h.col_start, h.col_end, fg, -1))
         return ui_list(
-            String("context"), pv[0], span[0], rows^, String(mark), String(""),
+            String("context"), preview[0], span[0], rows^, String(mark), String(""),
             10, UI_CODE, spans^,
         )
 
@@ -12036,9 +12036,9 @@ struct Desktop(Movable):
         # matching ``doc_only`` registry row means ``_handle_key`` skips
         # dispatch rather than re-dispatching here.
         if starts_with(action, SYNTH_KEY_PREFIX):
-            var synth_ev = self._action_replay_event(action)
-            if synth_ev:
-                return self.route_key(synth_ev.value(), screen)
+            var replayed_event = self._action_replay_event(action)
+            if replayed_event:
+                return self.route_key(replayed_event.value(), screen)
             return Optional[String]()
         if action == PROJECT_CLOSE_ACTION:
             # On a host frontend (Swift/macOS) the window *is* the project,
@@ -12253,22 +12253,22 @@ struct Desktop(Movable):
             self._view_config_changed()
             return Optional[String]()
         if action.startswith("view:dock_"):
-            var mp = self._menu_panel()
-            if mp[0] < 0:
+            var panel = self._menu_panel()
+            if panel[0] < 0:
                 self._say(String("No tool panel to dock"))
                 return Optional[String]()
             if action == VIEW_DOCK_AUTO_HIDE:
-                self._toggle_auto_hide(mp[0], mp[1])
+                self._toggle_auto_hide(panel[0], panel[1])
             elif action == VIEW_DOCK_LEFT:
-                self._move_panel_to_edge(mp[0], mp[1], EDGE_LEFT)
+                self._move_panel_to_edge(panel[0], panel[1], EDGE_LEFT)
             elif action == VIEW_DOCK_RIGHT:
-                self._move_panel_to_edge(mp[0], mp[1], EDGE_RIGHT)
+                self._move_panel_to_edge(panel[0], panel[1], EDGE_RIGHT)
             elif action == VIEW_DOCK_TOP:
-                self._move_panel_to_edge(mp[0], mp[1], EDGE_TOP)
+                self._move_panel_to_edge(panel[0], panel[1], EDGE_TOP)
             elif action == VIEW_DOCK_BOTTOM:
-                self._move_panel_to_edge(mp[0], mp[1], EDGE_BOTTOM)
+                self._move_panel_to_edge(panel[0], panel[1], EDGE_BOTTOM)
             elif action == VIEW_DOCK_FLOAT:
-                self._move_panel_to_edge(mp[0], mp[1], EDGE_FLOAT)
+                self._move_panel_to_edge(panel[0], panel[1], EDGE_FLOAT)
             return Optional[String]()
         if (
             action == VIEW_CLASSIC_UI or action == VIEW_NATIVE_UI
@@ -12644,17 +12644,17 @@ struct Desktop(Movable):
         if index >= 0:
             var req_opt = self.windows.windows[index].editor.consume_definition_request()
             if req_opt:
-                var dreq = req_opt.value()
+                var request = req_opt.value()
                 # A Cmd+click on a document-link span opens the target
                 # instead of asking for a definition.
-                var dl_target = self.windows.windows[index].editor \
-                    .document_link_at(dreq.row, dreq.col)
-                if len(dl_target.as_bytes()) > 0:
-                    self._open_document_link(dl_target, screen)
-                elif self._try_open_template_include(index, dreq, screen):
+                var link_target = self.windows.windows[index].editor \
+                    .document_link_at(request.row, request.col)
+                if len(link_target.as_bytes()) > 0:
+                    self._open_document_link(link_target, screen)
+                elif self._try_open_template_include(index, request, screen):
                     pass
                 else:
-                    self._dispatch_definition_request(index, dreq)
+                    self._dispatch_definition_request(index, request)
             # Drain the cancel latch *before* consuming a new request:
             # close_completion_popup may have set both (e.g. typing a
             # non-word char that dismissed the popup yet stamped a
@@ -12666,10 +12666,10 @@ struct Desktop(Movable):
                     var lsp_index = self._lsp_for_path(path)
                     if lsp_index >= 0:
                         self.lsp_managers[lsp_index].cancel_completion()
-            var comp_opt = self.windows.windows[index].editor \
+            var completion_request = self.windows.windows[index].editor \
                 .consume_completion_request(monotonic_ms())
-            if comp_opt:
-                self._dispatch_completion_request(index, comp_opt.value())
+            if completion_request:
+                self._dispatch_completion_request(index, completion_request.value())
             var hover_opt = self.windows.windows[index].editor \
                 .consume_hover_request(monotonic_ms())
             if hover_opt:
@@ -12678,10 +12678,10 @@ struct Desktop(Movable):
                 .consume_signature_help_request()
             if sig_opt:
                 self._dispatch_signature_help(index, sig_opt.value())
-            var ot_opt = self.windows.windows[index].editor \
+            var on_type_request = self.windows.windows[index].editor \
                 .consume_on_type_request()
-            if ot_opt:
-                self._dispatch_on_type_formatting(index, ot_opt.value())
+            if on_type_request:
+                self._dispatch_on_type_formatting(index, on_type_request.value())
             self._maybe_request_doc_highlight(index)
             self._maybe_request_selection_range(index)
             self._maybe_request_folding(index)
@@ -12738,10 +12738,10 @@ struct Desktop(Movable):
                     and not self.message_request_dialog.active \
                     and self._message_request_manager_index < 0 \
                     and self._color_presentation_manager_index < 0:
-                var cp_labels = self.lsp_managers[manager_index].color_presentation_labels()
-                if len(cp_labels) > 0:
+                var labels = self.lsp_managers[manager_index].color_presentation_labels()
+                if len(labels) > 0:
                     self.message_request_dialog.open(
-                        String("Change color format:"), cp_labels^,
+                        String("Change color format:"), labels^,
                     )
                     self._color_presentation_manager_index = manager_index
             # Server-driven window/showDocument → open a file (optionally at
@@ -12757,10 +12757,10 @@ struct Desktop(Movable):
                 if sd_external or len(sd_path.as_bytes()) == 0:
                     self._say(String("LSP wants to open: ") + sd_uri)
                 else:
-                    var ln = sd_line if sd_line >= 0 else 0
-                    var ch = sd_char if sd_line >= 0 else 0
+                    var line = sd_line if sd_line >= 0 else 0
+                    var character = sd_char if sd_line >= 0 else 0
                     try:
-                        self.open_file_at(sd_path, ln, ch, screen)
+                        self.open_file_at(sd_path, line, character, screen)
                     except e:
                         print("desktop: showDocument", sd_path, ":", String(e))
             # Workspace symbol response routes the second step of the
@@ -12799,9 +12799,9 @@ struct Desktop(Movable):
             # Call / type hierarchy result → references picker (0 → notice,
             # 1 → jump, ≥2 → chooser), same as references.
             if self.lsp_managers[manager_index].has_pending_hierarchy():
-                var hword = self.lsp_managers[manager_index].hierarchy_word()
+                var hierarchy_word = self.lsp_managers[manager_index].hierarchy_word()
                 var hits = self.lsp_managers[manager_index].take_hierarchy()
-                self._on_references_resolved(hits^, hword, screen)
+                self._on_references_resolved(hits^, hierarchy_word, screen)
             # typeDefinition / implementation / declaration response:
             # jump to the target, or report "not found" for that word.
             if self.lsp_managers[manager_index].has_pending_nav():
@@ -12818,14 +12818,14 @@ struct Desktop(Movable):
             # ``lsp_server_progress`` setting) and showMessage (always).
             # Always drain to clear the latch even when not displaying.
             if self.lsp_managers[manager_index].has_pending_progress():
-                var pnote = self.lsp_managers[manager_index].take_progress_note()
+                var progress_note = self.lsp_managers[manager_index].take_progress_note()
                 if self.config.lsp_server_progress \
-                        and len(pnote.as_bytes()) > 0:
-                    self._say(pnote^)
+                        and len(progress_note.as_bytes()) > 0:
+                    self._say(progress_note^)
             if self.lsp_managers[manager_index].has_pending_server_message():
-                var smsg = self.lsp_managers[manager_index].take_server_message()
-                if len(smsg.as_bytes()) > 0:
-                    self._say(smsg^)
+                var server_message = self.lsp_managers[manager_index].take_server_message()
+                if len(server_message.as_bytes()) > 0:
+                    self._say(server_message^)
             # signatureHelp → show the active signature in the status bar.
             if self.lsp_managers[manager_index].has_pending_signature():
                 var sig = self.lsp_managers[manager_index].take_signature()
@@ -12834,101 +12834,101 @@ struct Desktop(Movable):
             # documentHighlight occurrences → push into the editor whose
             # file they belong to (only if still open).
             if self.lsp_managers[manager_index].has_pending_doc_highlights():
-                var hl_path = self.lsp_managers[manager_index].pending_doc_highlight_path()
-                var occ = self.lsp_managers[manager_index].take_doc_highlights()
-                var hw = self._find_window_for_path(hl_path)
-                if hw >= 0:
-                    self.windows.windows[hw].editor.set_document_highlights(
-                        occ^,
+                var highlight_path = self.lsp_managers[manager_index].pending_doc_highlight_path()
+                var occurrences = self.lsp_managers[manager_index].take_doc_highlights()
+                var highlight_window = self._find_window_for_path(highlight_path)
+                if highlight_window >= 0:
+                    self.windows.windows[highlight_window].editor.set_document_highlights(
+                        occurrences^,
                     )
             # inlayHint → end-of-line annotations on the matching editor.
             if self.lsp_managers[manager_index].has_pending_inlay():
-                var ip = self.lsp_managers[manager_index].pending_inlay_path()
-                var ihs = self.lsp_managers[manager_index].take_inlay()
-                var iw = self._find_window_for_path(ip)
-                if iw >= 0:
-                    self.windows.windows[iw].editor.set_inlay_hints(ihs^)
+                var hint_path = self.lsp_managers[manager_index].pending_inlay_path()
+                var hints = self.lsp_managers[manager_index].take_inlay()
+                var hint_window = self._find_window_for_path(hint_path)
+                if hint_window >= 0:
+                    self.windows.windows[hint_window].editor.set_inlay_hints(hints^)
             # codeLens → end-of-line annotations on the matching editor.
             if self.lsp_managers[manager_index].has_pending_codelens():
-                var cp = self.lsp_managers[manager_index].pending_codelens_path()
-                var cls = self.lsp_managers[manager_index].take_codelens()
-                var cw = self._find_window_for_path(cp)
-                if cw >= 0:
-                    self.windows.windows[cw].editor.set_code_lens(cls^)
+                var lens_path = self.lsp_managers[manager_index].pending_codelens_path()
+                var lenses = self.lsp_managers[manager_index].take_codelens()
+                var lens_window = self._find_window_for_path(lens_path)
+                if lens_window >= 0:
+                    self.windows.windows[lens_window].editor.set_code_lens(lenses^)
             # documentColor → swatch overlay on the matching editor.
             if self.lsp_managers[manager_index].has_pending_colors():
-                var clp = self.lsp_managers[manager_index].pending_color_path()
-                var cols = self.lsp_managers[manager_index].take_colors()
-                var clw = self._find_window_for_path(clp)
-                if clw >= 0:
-                    self.windows.windows[clw].editor.set_color_swatches(cols^)
+                var color_path = self.lsp_managers[manager_index].pending_color_path()
+                var colors = self.lsp_managers[manager_index].take_colors()
+                var color_window = self._find_window_for_path(color_path)
+                if color_window >= 0:
+                    self.windows.windows[color_window].editor.set_color_swatches(colors^)
             # documentLink → underlined clickable spans on the editor.
             if self.lsp_managers[manager_index].has_pending_doclinks():
-                var dlp = self.lsp_managers[manager_index].pending_doclink_path()
-                var dls = self.lsp_managers[manager_index].take_doclinks()
-                var dlw = self._find_window_for_path(dlp)
-                if dlw >= 0:
-                    self.windows.windows[dlw].editor.set_document_links(dls^)
+                var link_path = self.lsp_managers[manager_index].pending_doclink_path()
+                var links = self.lsp_managers[manager_index].take_doclinks()
+                var link_window = self._find_window_for_path(link_path)
+                if link_window >= 0:
+                    self.windows.windows[link_window].editor.set_document_links(links^)
             # foldingRange → mark foldable block starts on the editor.
             if self.lsp_managers[manager_index].has_pending_folding():
                 var file_path = self.lsp_managers[manager_index].pending_folding_path()
-                var frs = self.lsp_managers[manager_index].take_folding_ranges()
-                var fw = self._find_window_for_path(file_path)
-                if fw >= 0:
-                    self.windows.windows[fw].editor.set_fold_regions(frs^)
+                var fold_ranges = self.lsp_managers[manager_index].take_folding_ranges()
+                var fold_window = self._find_window_for_path(file_path)
+                if fold_window >= 0:
+                    self.windows.windows[fold_window].editor.set_fold_regions(fold_ranges^)
             # moniker → status-bar string (cross-repo symbol identity).
             if self.lsp_managers[manager_index].has_moniker():
-                var mn = self.lsp_managers[manager_index].take_moniker()
-                if len(mn.as_bytes()) > 0:
-                    self._say(String("Moniker: ") + mn)
+                var moniker = self.lsp_managers[manager_index].take_moniker()
+                if len(moniker.as_bytes()) > 0:
+                    self._say(String("Moniker: ") + moniker)
                 else:
                     self._say(String("No moniker for symbol"))
             # inlineCompletion → ghost text on the focused editor (the
             # manual request was issued there; a fast async round-trip).
             if self.lsp_managers[manager_index].has_inline_completion():
-                var ictext = self.lsp_managers[manager_index].inline_completion_text()
-                var icrow = self.lsp_managers[manager_index].inline_completion_row()
-                var iccol = self.lsp_managers[manager_index].inline_completion_col()
+                var ghost_text = self.lsp_managers[manager_index].inline_completion_text()
+                var ghost_row = self.lsp_managers[manager_index].inline_completion_row()
+                var ghost_col = self.lsp_managers[manager_index].inline_completion_col()
                 self.lsp_managers[manager_index].clear_inline_completion()
-                if len(ictext.as_bytes()) > 0:
-                    var icw = self._focused_editor_index()
-                    if icw >= 0:
-                        self.windows.windows[icw].editor \
-                            .set_inline_completion(ictext^, icrow, iccol)
+                if len(ghost_text.as_bytes()) > 0:
+                    var ghost_window = self._focused_editor_index()
+                    if ghost_window >= 0:
+                        self.windows.windows[ghost_window].editor \
+                            .set_inline_completion(ghost_text^, ghost_row, ghost_col)
             # linkedEditingRange → synchronized carets on the focused editor.
             if self.lsp_managers[manager_index].has_linked_editing():
-                var lr = self.lsp_managers[manager_index].take_linked_ranges()
-                var lw = self._focused_editor_index()
-                if lw >= 0 and len(lr) >= 2:
-                    self.windows.windows[lw].editor.begin_linked_edit(lr)
+                var linked_ranges = self.lsp_managers[manager_index].take_linked_ranges()
+                var linked_window = self._focused_editor_index()
+                if linked_window >= 0 and len(linked_ranges) >= 2:
+                    self.windows.windows[linked_window].editor.begin_linked_edit(linked_ranges)
             # inlineValue → end-of-line annotations on the stopped file.
             if self.lsp_managers[manager_index].has_inline_values():
-                var ivs = self.lsp_managers[manager_index].take_inline_values()
-                var ivw = self._find_window_for_path(self._dap_exec_path)
-                if ivw >= 0:
-                    self.windows.windows[ivw].editor.set_inline_values(ivs^)
+                var values = self.lsp_managers[manager_index].take_inline_values()
+                var value_window = self._find_window_for_path(self._dap_exec_path)
+                if value_window >= 0:
+                    self.windows.windows[value_window].editor.set_inline_values(values^)
                 # The variable-lookup / evaluable variants are resolved by
                 # evaluating each expression in the stopped frame; the
                 # value lands in _drain_evaluations and gets appended as
                 # "expr = value".
-                var ive = self.lsp_managers[manager_index].take_inline_value_exprs()
-                self._inlineval_pending_path = self._dap_exec_path
-                self._inlineval_pending_exprs = List[String]()
-                self._inlineval_pending_rows = List[Int]()
-                for ref inline_value in ive:
-                    self._inlineval_pending_exprs.append(inline_value.new_text)
-                    self._inlineval_pending_rows.append(inline_value.start_line)
+                var value_exprs = self.lsp_managers[manager_index].take_inline_value_exprs()
+                self._inline_value_pending_path = self._dap_exec_path
+                self._inline_value_pending_exprs = List[String]()
+                self._inline_value_pending_rows = List[Int]()
+                for ref inline_value in value_exprs:
+                    self._inline_value_pending_exprs.append(inline_value.new_text)
+                    self._inline_value_pending_rows.append(inline_value.start_line)
                     _ = self.dap.request_evaluate(
                         inline_value.new_text, self._dap_current_frame_id,
                         String("hover"),
                     )
             # selectionRange → cache the hierarchy on the matching editor.
             if self.lsp_managers[manager_index].has_pending_selection_range():
-                var rp = self.lsp_managers[manager_index].pending_selection_range_path()
-                var rngs = self.lsp_managers[manager_index].take_selection_range()
-                var rw = self._find_window_for_path(rp)
-                if rw >= 0:
-                    self.windows.windows[rw].editor.set_selection_ranges(rngs^)
+                var selection_path = self.lsp_managers[manager_index].pending_selection_range_path()
+                var selection_ranges = self.lsp_managers[manager_index].take_selection_range()
+                var selection_window = self._find_window_for_path(selection_path)
+                if selection_window >= 0:
+                    self.windows.windows[selection_window].editor.set_selection_ranges(selection_ranges^)
             # Route completion responses back to the focused editor —
             # but only if the request's file matches what's currently
             # focused. The user may have switched buffers between
@@ -12936,11 +12936,11 @@ struct Desktop(Movable):
             # rather than dumping it onto an unrelated editor.
             if self.lsp_managers[manager_index].has_pending_completions():
                 var focused_index = self._focused_editor_index()
-                var comp_path = self.lsp_managers[manager_index].pending_completion_path()
+                var completion_path = self.lsp_managers[manager_index].pending_completion_path()
                 var was_manual = self.lsp_managers[manager_index].pending_completion_manual()
                 var items = self.lsp_managers[manager_index].take_completions()
                 if focused_index >= 0 \
-                        and self.windows.windows[focused_index].editor.file_path == comp_path:
+                        and self.windows.windows[focused_index].editor.file_path == completion_path:
                     # Anchor at the start of the in-progress identifier
                     # rather than the bare cursor — accepting an item
                     # should replace what the user already typed.
@@ -12962,8 +12962,8 @@ struct Desktop(Movable):
             if self.lsp_managers[manager_index].has_completion_resolve_result():
                 # Read detail before take_completion_resolve_aux clears it.
                 var r_detail = self.lsp_managers[manager_index].completion_resolve_detail()
-                var r_aux = self.lsp_managers[manager_index].take_completion_resolve_aux()
-                self._apply_completion_resolve(r_detail, r_aux^)
+                var extra_edits = self.lsp_managers[manager_index].take_completion_resolve_aux()
+                self._apply_completion_resolve(r_detail, extra_edits^)
             if self.lsp_managers[manager_index].has_pending_hover():
                 var focused_index = self._focused_editor_index()
                 var hover_path = self.lsp_managers[manager_index].pending_hover_path()
@@ -12994,8 +12994,8 @@ struct Desktop(Movable):
         self._drain_prepare_rename()
         # Apply any parked formatting edits (and save, for format-on-save).
         self._drain_formatting()
-        self._drain_willsave()
-        self._drain_ontype()
+        self._drain_will_save()
+        self._drain_on_type()
         # Apply any server-driven workspace/applyEdit (e.g. from a code
         # action's executeCommand). Project-wide, like rename.
         self._drain_apply_edits(screen)
@@ -13062,16 +13062,16 @@ struct Desktop(Movable):
         # Drop stale inline-value annotations once the debugger resumes /
         # the session ends — they're only meaningful at a stopped frame.
         if not self.dap.is_stopped():
-            for ivc in range(len(self.windows.windows)):
-                if self.windows.windows[ivc].is_editor \
-                        and len(self.windows.windows[ivc]
+            for other_index in range(len(self.windows.windows)):
+                if self.windows.windows[other_index].is_editor \
+                        and len(self.windows.windows[other_index]
                                 .editor.inline_value_notes) > 0:
-                    self.windows.windows[ivc].editor.set_inline_values(
+                    self.windows.windows[other_index].editor.set_inline_values(
                         List[TextEditEntry]()
                     )
-            if len(self._inlineval_pending_exprs) > 0:
-                self._inlineval_pending_exprs = List[String]()
-                self._inlineval_pending_rows = List[Int]()
+            if len(self._inline_value_pending_exprs) > 0:
+                self._inline_value_pending_exprs = List[String]()
+                self._inline_value_pending_rows = List[Int]()
         self._expire_find_symbol_lsps(screen)
         self._refresh_lsp_status()
 
@@ -13093,8 +13093,8 @@ struct Desktop(Movable):
             self._on_doc_install_complete(result, screen)
         elif kind == _INSTALL_GRAMMAR:
             self._on_grammar_install_complete(result, screen)
-        elif kind == _INSTALL_DICT:
-            self._on_dict_install_complete(result, screen)
+        elif kind == _INSTALL_DICTIONARY:
+            self._on_dictionary_install_complete(result, screen)
         elif kind == _INSTALL_DEBUGPY:
             self._on_debugpy_install_complete(result, screen)
         else:
@@ -13191,15 +13191,15 @@ struct Desktop(Movable):
         # never.
         if self.lsp_managers[lsp_index].take_document_refresh():
             self._document_features_key = 0
-        var lc = self.windows.windows[window_index].editor.buffer.line_count()
-        var key = fnv_int(fnv_str(fnv_start(), path), lc)
+        var line_count = self.windows.windows[window_index].editor.buffer.line_count()
+        var key = fnv_int(fnv_str(fnv_start(), path), line_count)
         if key == self._document_features_key:
             return
         self._document_features_key = key
         if self.config.lsp_inlay_hints and self.lsp_managers[lsp_index] \
                 .server_supports(String("inlayHintProvider")):
             var t1 = self.windows.windows[window_index].editor.lsp_text()
-            _ = self.lsp_managers[lsp_index].request_inlay_hints(path, 0, lc, t1^)
+            _ = self.lsp_managers[lsp_index].request_inlay_hints(path, 0, line_count, t1^)
         if self.config.lsp_code_lens and self.lsp_managers[lsp_index] \
                 .server_supports(String("codeLensProvider")):
             var t2 = self.windows.windows[window_index].editor.lsp_text()
@@ -13250,12 +13250,12 @@ struct Desktop(Movable):
             return
         var lsp_index = self._ready_lsp_for_path(path, String("definitionProvider"))
         if lsp_index < 0 or self.lsp_managers[lsp_index].library_probes_inflight_tagged(
-            _LIBPROBE_EDITOR,
+            _LIBRARY_PROBE_EDITOR,
         ) > 0:
             return
         ref editor = self.windows.windows[window_index].editor
         var crow = editor.selections[0].row
-        var ccol = editor.selections[0].col
+        var caret_col = editor.selections[0].col
         # Everything a finished scan's verdict depends on. The caret is
         # part of it only when that scan skipped a word for it: a pass
         # over every flagged word on every cursor move was most of a
@@ -13264,49 +13264,49 @@ struct Desktop(Movable):
         key = fnv_int(key, editor.change_count)
         key = fnv_int(key, self.speller.word_version())
         key = fnv_int(key, len(editor.spell_highlights))
-        var caret_key = fnv_int(fnv_int(key, crow), ccol)
-        if self._libprobe_key == key and not self._libprobe_passed_caret:
+        var caret_key = fnv_int(fnv_int(key, crow), caret_col)
+        if self._library_probe_key == key and not self._library_probe_passed_caret:
             return
-        if self._libprobe_key == caret_key and self._libprobe_passed_caret:
+        if self._library_probe_key == caret_key and self._library_probe_passed_caret:
             return
         var passed_caret = False
         for spell_highlight_index in range(len(editor.spell_highlights)):
             var h = editor.spell_highlights[spell_highlight_index]
-            if h.row == crow and h.col_start <= ccol \
-                    and ccol <= h.col_end:
+            if h.row == crow and h.col_start <= caret_col \
+                    and caret_col <= h.col_end:
                 passed_caret = True
                 continue
             if h.row >= editor.buffer.line_count():
                 continue
             var word = byte_slice(editor.buffer.line(h.row), h.col_start, h.col_end)
-            var wk = spell_key(word)
-            var tries = self._libprobe_tries.get(wk, 0)
-            if tries >= _LIBPROBE_TRIES or self.library_negatives.contains(wk):
+            var word_key = spell_key(word)
+            var tries = self._library_probe_tries.get(word_key, 0)
+            if tries >= _LIBRARY_PROBE_TRIES or self.library_negatives.contains(word_key):
                 continue
             var at = path + String("|") + String(h.row) + String("|") \
                 + String(h.col_start)
-            if at in self._libprobe_seen:
+            if at in self._library_probe_seen:
                 continue
             var text = editor.lsp_text()
             if not self.lsp_managers[lsp_index].request_library_probe(
-                path, h.row, h.col_start, word^, text^, _LIBPROBE_EDITOR,
-                _LIBPROBE_EDITOR_LIMIT,
+                path, h.row, h.col_start, word^, text^, _LIBRARY_PROBE_EDITOR,
+                _LIBRARY_PROBE_EDITOR_LIMIT,
             ):
                 return
-            self._libprobe_seen[at] = True
-            self._libprobe_tries[wk] = tries + 1
+            self._library_probe_seen[at] = True
+            self._library_probe_tries[word_key] = tries + 1
             return
-        self._libprobe_key = caret_key if passed_caret else key
-        self._libprobe_passed_caret = passed_caret
+        self._library_probe_key = caret_key if passed_caret else key
+        self._library_probe_passed_caret = passed_caret
 
     def _on_library_probe(mut self, var probe: LibraryProbe):
         """A probe's answer. Defined in a library: learn the word, drop it
         from Project ▸ Spelling and re-check every editor. Defined in the
-        project, or found nowhere at ``_LIBPROBE_TRIES`` occurrences (or
+        project, or found nowhere at ``_LIBRARY_PROBE_TRIES`` occurrences (or
         at every occurrence Project ▸ Spelling has): rule it out for good.
         No answer at all says nothing."""
         var key = spell_key(probe.word)
-        var from_dialog = probe.tag == _LIBPROBE_DIALOG \
+        var from_dialog = probe.tag == _LIBRARY_PROBE_DIALOG \
             and self.spelling_dialog.active
         if not self.project:
             return
@@ -13318,7 +13318,7 @@ struct Desktop(Movable):
             probe.location.value().path, self.project.value(),
         ):
             _ = self.speller.add_library_word(probe.word)
-            self._libprobe_tries[key] = _LIBPROBE_TRIES
+            self._library_probe_tries[key] = _LIBRARY_PROBE_TRIES
             if from_dialog:
                 _ = self.spelling_dialog.library_result(key, True)
             for ref window in self.windows.windows:
@@ -13326,13 +13326,13 @@ struct Desktop(Movable):
                     window.editor.invalidate_spell()
             return
         var ruled_out = Bool(probe.location)
-        if probe.tag == _LIBPROBE_EDITOR \
-                and self._libprobe_tries.get(key, 0) >= _LIBPROBE_TRIES:
+        if probe.tag == _LIBRARY_PROBE_EDITOR \
+                and self._library_probe_tries.get(key, 0) >= _LIBRARY_PROBE_TRIES:
             ruled_out = True
         if from_dialog and self.spelling_dialog.library_result(key, False):
             ruled_out = True
         if ruled_out:
-            self._libprobe_tries[key] = _LIBPROBE_TRIES
+            self._library_probe_tries[key] = _LIBRARY_PROBE_TRIES
             self.library_negatives.add(key)
 
     def _library_check_step(mut self):
@@ -13341,16 +13341,16 @@ struct Desktop(Movable):
         file's language (starting one if needed), several in flight at a
         time. The jobs come grouped by file; a file without an editor is
         opened on the server for its lookups and closed when they move on
-        (``_libprobe_docs``) — after its in-flight ones are answered."""
+        (``_library_probe_docs``) — after its in-flight ones are answered."""
         if not self.spelling_dialog.active:
-            self._release_libprobe_docs()
+            self._release_library_probe_docs()
             return
         if self.spelling_dialog.library_check_due():
             self.spelling_dialog.start_library_check(self.library_negatives)
         while True:
             var job_opt = self.spelling_dialog.peek_library_job()
             if not job_opt:
-                self._release_libprobe_docs()
+                self._release_library_probe_docs()
                 return
             var job = job_opt.value()
             if self.speller.check_word(job.word):
@@ -13369,19 +13369,19 @@ struct Desktop(Movable):
                 self.spelling_dialog.library_skip(job.key)
                 continue
             var language = self.lsp_managers[li].language_id()
-            var scratch = self._libprobe_docs.get(language, String(""))
+            var scratch = self._library_probe_docs.get(language, String(""))
             if scratch != job.at.path and len(scratch.as_bytes()) > 0:
                 if self.lsp_managers[li].library_probes_inflight_tagged(
-                    _LIBPROBE_DIALOG,
+                    _LIBRARY_PROBE_DIALOG,
                 ) > 0:
                     return
-                self._release_libprobe_doc(li, scratch)
+                self._release_library_probe_doc(li, scratch)
                 try:
-                    _ = self._libprobe_docs.pop(language)
+                    _ = self._library_probe_docs.pop(language)
                 except:
                     pass
             if self.lsp_managers[li].library_probes_inflight() \
-                    >= _LIBPROBE_DIALOG_LIMIT:
+                    >= _LIBRARY_PROBE_DIALOG_LIMIT:
                 return
             var window = self._find_window_for_path(job.at.path)
             var text: String
@@ -13402,33 +13402,33 @@ struct Desktop(Movable):
                 self.spelling_dialog.library_skip(job.key)
                 continue
             if window < 0:
-                self._libprobe_docs[language] = job.at.path
+                self._library_probe_docs[language] = job.at.path
             if not self.lsp_managers[li].request_library_probe(
                 job.at.path, job.at.row, job.at.col, job.word, text^,
-                _LIBPROBE_DIALOG, _LIBPROBE_DIALOG_LIMIT,
+                _LIBRARY_PROBE_DIALOG, _LIBRARY_PROBE_DIALOG_LIMIT,
             ):
                 return
             self.spelling_dialog.pop_library_job()
 
-    def _release_libprobe_doc(mut self, li: Int, path: String):
+    def _release_library_probe_doc(mut self, li: Int, path: String):
         """Close ``path`` on server ``li`` unless an editor has it open."""
         if self._find_window_for_path(path) < 0:
             self.lsp_managers[li].notify_closed(path)
 
-    def _release_libprobe_docs(mut self):
-        if len(self._libprobe_docs) == 0:
+    def _release_library_probe_docs(mut self):
+        if len(self._library_probe_docs) == 0:
             return
         for manager_index in range(len(self.lsp_managers)):
-            var path = self._libprobe_docs.get(
+            var path = self._library_probe_docs.get(
                 self.lsp_managers[manager_index].language_id(), String(""),
             )
             if len(path.as_bytes()) > 0 \
                     and self.lsp_managers[manager_index].library_probes_inflight_tagged(
-                        _LIBPROBE_DIALOG,
+                        _LIBRARY_PROBE_DIALOG,
                     ) == 0:
-                self._release_libprobe_doc(manager_index, path)
+                self._release_library_probe_doc(manager_index, path)
                 try:
-                    _ = self._libprobe_docs.pop(self.lsp_managers[manager_index].language_id())
+                    _ = self._library_probe_docs.pop(self.lsp_managers[manager_index].language_id())
                 except:
                     pass
 
@@ -13475,7 +13475,7 @@ struct Desktop(Movable):
     ):
         """Fire ``textDocument/onTypeFormatting`` when the just-typed
         character is one the server declared as a trigger. The returned
-        edits are applied (without saving) in ``_drain_ontype``. Gated on
+        edits are applied (without saving) in ``_drain_on_type``. Gated on
         server support only — there's no user toggle yet."""
         if window_index < 0 or window_index >= len(self.windows.windows):
             return
@@ -13525,25 +13525,25 @@ struct Desktop(Movable):
         var w = self._find_window_for_path(path)
         if w < 0:
             return
-        var lc = self.windows.windows[w].editor.buffer.line_count()
+        var line_count = self.windows.windows[w].editor.buffer.line_count()
         var text = self.windows.windows[w].editor.lsp_text()
         _ = self.lsp_managers[lsp_index].request_inline_values(
-            path, 0, lc, stopped_line, frame_id, text^,
+            path, 0, line_count, stopped_line, frame_id, text^,
         )
 
-    def _drain_ontype(mut self):
+    def _drain_on_type(mut self):
         """Apply any parked onTypeFormatting ``TextEdit[]`` to its editor.
         Unlike formatting/willSaveWaitUntil this never writes the file —
         it just reflows as you type."""
         for manager_index in range(len(self.lsp_managers)):
-            if not self.lsp_managers[manager_index].has_pending_ontype():
+            if not self.lsp_managers[manager_index].has_pending_on_type():
                 continue
-            var op = self.lsp_managers[manager_index].pending_ontype_path()
-            var otext = self.lsp_managers[manager_index].pending_ontype_text()
-            var oe = self.lsp_managers[manager_index].take_ontype_edits()
+            var path = self.lsp_managers[manager_index].pending_on_type_path()
+            var text = self.lsp_managers[manager_index].pending_on_type_text()
+            var edits = self.lsp_managers[manager_index].take_on_type_edits()
             # Stale-range guard inside — typing goes on after the trigger
             # character, so dropping stale edits is the usual case.
-            _ = self._apply_parked_edits(op, otext, oe^)
+            _ = self._apply_parked_edits(path, text, edits^)
 
     def _maybe_request_doc_highlight(mut self, window_index: Int):
         """Fire a ``textDocument/documentHighlight`` for the cursor word
@@ -13552,8 +13552,8 @@ struct Desktop(Movable):
         the editor's occurrence overlay when the cursor isn't on a word."""
         if not self.config.lsp_document_highlight:
             # Setting off: make sure no stale overlay lingers.
-            if self._doc_hl_pos != 0:
-                self._doc_hl_pos = 0
+            if self._doc_highlight_pos != 0:
+                self._doc_highlight_pos = 0
                 if window_index >= 0 and window_index < len(self.windows.windows) \
                         and self.windows.windows[window_index].is_editor:
                     self.windows.windows[window_index].editor \
@@ -13568,17 +13568,17 @@ struct Desktop(Movable):
         var word = word_at(line, col)
         if len(word.as_bytes()) == 0:
             # Off a word: clear any overlay and reset the debounce key.
-            if self._doc_hl_pos != 0:
-                self._doc_hl_pos = 0
+            if self._doc_highlight_pos != 0:
+                self._doc_highlight_pos = 0
                 self.windows.windows[window_index].editor.clear_document_highlights()
             return
         var key = fnv_int(fnv_int(fnv_str(fnv_start(), path), row), col)
-        if key == self._doc_hl_pos:
+        if key == self._doc_highlight_pos:
             return
         var lsp_index = self._ready_lsp_for_path(path, String("documentHighlightProvider"))
         if lsp_index < 0:
             return
-        self._doc_hl_pos = key
+        self._doc_highlight_pos = key
         var text = self.windows.windows[window_index].editor.lsp_text()
         _ = self.lsp_managers[lsp_index].request_document_highlight(
             path, row, col, text^,
@@ -13625,7 +13625,7 @@ struct Desktop(Movable):
             self._pending_resolve_label = item.label
 
     def _apply_completion_resolve(
-        mut self, detail: String, var aux: List[TextEditEntry],
+        mut self, detail: String, var extra_edits: List[TextEditEntry],
     ):
         """Merge a resolved item's enrichment back into the popup, but
         only if the focused editor still shows the same item the resolve
@@ -13654,7 +13654,7 @@ struct Desktop(Movable):
         if self.windows.windows[focused_index].editor.completion_items[index].label != label:
             return
         self.windows.windows[focused_index].editor.patch_completion_item(
-            index, aux^, detail,
+            index, extra_edits^, detail,
         )
 
     def _dispatch_hover_request(
@@ -13682,7 +13682,7 @@ struct Desktop(Movable):
         )
 
     def _try_open_template_include(
-        mut self, window_index: Int, dreq: DefinitionRequest, screen: Rect,
+        mut self, window_index: Int, request: DefinitionRequest, screen: Rect,
     ) -> Bool:
         """Cmd+click on the filename in ``{% include "a/b.html" %}`` (or
         ``extends`` / any template tag with a quoted path) opens that
@@ -13702,8 +13702,8 @@ struct Desktop(Movable):
                 and ext != String("jinja") and ext != String("jinja2") \
                 and ext != String("j2") and ext != String("twig"):
             return False
-        var line = self.windows.windows[window_index].editor.buffer.line(dreq.row)
-        var rel = template_include_at(line, dreq.col)
+        var line = self.windows.windows[window_index].editor.buffer.line(request.row)
+        var rel = template_include_at(line, request.col)
         if len(rel.as_bytes()) == 0:
             return False
         var target = self._resolve_template_include(rel)
@@ -13841,10 +13841,10 @@ struct Desktop(Movable):
                 # Server protocol log (window/logMessage + telemetry/event)
                 # — a server that explains a problem via logMessage rather
                 # than crashing is otherwise invisible.
-                var lg = m.captured_log()
-                if len(lg.as_bytes()) > 0:
+                var log_text = m.captured_log()
+                if len(log_text.as_bytes()) > 0:
                     lines.append(String("  log:"))
-                    _append_indented(lines, lg, String("    "))
+                    _append_indented(lines, log_text, String("    "))
         # Show what python candidates are on $PATH so the user can
         # tell why ty (or pyright) was selected.
         var py_index = catalog_by_language(self.lsp_specs, String("python"))
@@ -13863,9 +13863,9 @@ struct Desktop(Movable):
                     marker = String("[found] ") + path
                 else:
                     marker = String("[missing]")
-                var argline = String(" ").join(cand.argv)
+                var command_line = String(" ").join(cand.argv)
                 lines.append(
-                    String("  ") + marker + String("  ") + argline,
+                    String("  ") + marker + String("  ") + command_line,
                 )
         var body = String("\n").join(lines)
         _ = self._add_text_window(String("Language servers"), body^, screen)
@@ -13998,17 +13998,17 @@ struct Desktop(Movable):
             self.attention_events += 1
         # Frame click from the pane: re-fetch scopes for the chosen frame
         # and jump the editor to its source location.
-        var fclick = self.debug_pane.consume_frame_click()
-        if fclick[0] != -1:
-            self._dap_current_frame_id = fclick[0]
+        var frame_click = self.debug_pane.consume_frame_click()
+        if frame_click[0] != -1:
+            self._dap_current_frame_id = frame_click[0]
             self._dap_var_target_kind = UInt8(0)
-            _ = self.dap.request_scopes(fclick[0])
+            _ = self.dap.request_scopes(frame_click[0])
             self._refresh_watches()
             for ref frame in self._dap_stack_cache:
-                if frame.id == fclick[0]:
-                    var fpath = frame.path
-                    var fline = frame.line
-                    if len(fpath.as_bytes()) > 0:
+                if frame.id == frame_click[0]:
+                    var frame_path = frame.path
+                    var frame_line = frame.line
+                    if len(frame_path.as_bytes()) > 0:
                         # Clicking a stack frame is a deliberate jump to
                         # that frame's source — golden-center it like every
                         # other navigation. (Single-stepping is the
@@ -14016,25 +14016,25 @@ struct Desktop(Movable):
                         # The pane keeps the keyboard, so the next frame
                         # is a click away.
                         self._jump_to(
-                            FileLocation(fpath, fline, 0),
+                            FileLocation(frame_path, frame_line, 0),
                             screen, golden=True, focus_editor=False,
                         )
                     break
         # Variable expand click: request children for the row's ref.
-        var eclick = self.debug_pane.consume_expand()
-        if eclick[0] != -1:
+        var expand_click = self.debug_pane.consume_expand()
+        if expand_click[0] != -1:
             self._dap_var_target_kind = UInt8(1)
-            self._dap_var_target_row = eclick[1]
-            self._dap_var_target_depth = eclick[2]
-            _ = self.dap.request_variables(eclick[0])
+            self._dap_var_target_row = expand_click[1]
+            self._dap_var_target_depth = expand_click[2]
+            _ = self.dap.request_variables(expand_click[0])
         # Collapse click: purely local, no DAP traffic.
-        var cclick = self.debug_pane.consume_collapse()
-        if cclick != -1:
-            self.debug_pane.collapse_at(cclick)
+        var collapse_click = self.debug_pane.consume_collapse()
+        if collapse_click != -1:
+            self.debug_pane.collapse_at(collapse_click)
         # Watch-row click: remove that watch expression and rebuild.
-        var rwatch = self.debug_pane.consume_remove_watch()
-        if rwatch != -1:
-            self.remove_watch_at(rwatch)
+        var removed_watch = self.debug_pane.consume_remove_watch()
+        if removed_watch != -1:
+            self.remove_watch_at(removed_watch)
         # Output-log link click: ``File "<path>", line N`` parsed out of
         # a stdout/stderr line and clicked. Open (or focus) the file
         # and jump to the line. Failures are logged but not fatal —
@@ -14054,23 +14054,23 @@ struct Desktop(Movable):
             self._submit_repl_eval(repl_expr^)
         # Console completions: forward the pane's request for the word
         # being typed, and hand the adapter's answer back to its popup.
-        var creq = self.debug_pane.consume_completion_request()
-        if creq:
+        var completion_request = self.debug_pane.consume_completion_request()
+        if completion_request:
             _ = self.dap.request_completions(
-                creq.value()[0], creq.value()[1], self._dap_current_frame_id,
+                completion_request.value()[0], completion_request.value()[1], self._dap_current_frame_id,
             )
         if self.dap.has_completions():
             var cres = self.dap.take_completions()
             self.debug_pane.set_completions(cres[0], cres[1], cres[2].copy())
         # …and the keys of a container the console is subscripting.
-        var kreq = self.debug_pane.consume_keys_request()
-        if len(kreq.as_bytes()) > 0:
+        var keys_request = self.debug_pane.consume_keys_request()
+        if len(keys_request.as_bytes()) > 0:
             _ = self.dap.request_container_keys(
-                kreq^, self._dap_current_frame_id,
+                keys_request^, self._dap_current_frame_id,
             )
         if self.dap.has_container_keys():
-            var kres = self.dap.take_container_keys()
-            self.debug_pane.set_container_keys(kres[0], kres[1].copy())
+            var keys_result = self.dap.take_container_keys()
+            self.debug_pane.set_container_keys(keys_result[0], keys_result[1].copy())
         # Title-strip command click (▶ Cont, ⏸ Pause, …). The pane
         # stamps the action id; we route it through the same
         # dispatch_action path the keyboard shortcut uses, so a click
@@ -14082,9 +14082,9 @@ struct Desktop(Movable):
         # (Stop / Re-run / Clear / close). It's held open after the run
         # exits, so consume here in dap_tick — which runs every frame —
         # rather than test_tick, which early-outs once the session ends.
-        var tcmd = self.test_pane.consume_command_id()
-        if len(tcmd.as_bytes()) > 0:
-            _ = self.dispatch_action(tcmd, screen)
+        var test_command = self.test_pane.consume_command_id()
+        if len(test_command.as_bytes()) > 0:
+            _ = self.dispatch_action(test_command, screen)
         # …and the same ``File "<path>", line N`` link channel — a click
         # on a traceback line in the test runner output should jump to
         # the source just like the debug pane above.
@@ -14095,13 +14095,13 @@ struct Desktop(Movable):
         # Find Results pane: ``[■]`` / Cmd+W close, plus the multi-select
         # open queue (Enter / double-click). Drained here in dap_tick so it
         # runs every frame regardless of any debug session.
-        var frcmd = self.find_results_pane.consume_command_id()
-        if frcmd == FIND_RESULTS_PANE_CLOSE:
+        var find_command = self.find_results_pane.consume_command_id()
+        if find_command == FIND_RESULTS_PANE_CLOSE:
             self.find_results_pane.close()
             self._focus_dock(DOCK_NONE)
-        var fopens = self.find_results_pane.take_pending_opens()
-        if len(fopens) > 0:
-            for ref opened_file in fopens:
+        var opened_paths = self.find_results_pane.take_pending_opens()
+        if len(opened_paths) > 0:
+            for ref opened_file in opened_paths:
                 self._jump_to(
                     FileLocation(opened_file.path, opened_file.line_no - 1, 0),
                     screen,
@@ -14265,9 +14265,9 @@ struct Desktop(Movable):
         # against — the output event arrives on the same tick as the
         # ``stopped`` event but the matching ``stackTrace`` response
         # we issue from there is one tick behind.
-        var pce = self.dap.take_condition_exception()
-        if pce:
-            self._pending_condition_exception = pce
+        var exception = self.dap.take_condition_exception()
+        if exception:
+            self._pending_condition_exception = exception
         if self._pending_condition_exception \
                 and len(self._dap_exec_path.as_bytes()) > 0 \
                 and self._dap_exec_line >= 0 \
@@ -14285,23 +14285,23 @@ struct Desktop(Movable):
         if self._breakpoint_error_runtime \
                 and self._breakpoint_error_test_pending \
                 and self.dap.has_test_evaluations():
-            var teval = self.dap.take_test_evaluation()
-            if teval:
-                self._on_runtime_condition_test_result(teval.value())
+            var evaluation = self.dap.take_test_evaluation()
+            if evaluation:
+                self._on_runtime_condition_test_result(evaluation.value())
         # Drain gutter clicks (one per editor) before recomputing
         # ``debug_gutter_width`` below — so a click that creates the very first
         # breakpoint also makes the gutter appear on this same frame.
         for window_index in range(len(self.windows.windows)):
             if not self.windows.windows[window_index].is_editor:
                 continue
-            var bp_row = self.windows.windows[window_index].editor.consume_breakpoint_toggle()
-            if not bp_row:
+            var breakpoint_row = self.windows.windows[window_index].editor.consume_breakpoint_toggle()
+            if not breakpoint_row:
                 continue
-            var bp_path = self.windows.windows[window_index].editor.file_path
-            if len(bp_path.as_bytes()) == 0:
+            var breakpoint_path = self.windows.windows[window_index].editor.file_path
+            if len(breakpoint_path.as_bytes()) == 0:
                 self._say_error(String("debug: file has no path — save it first"))
                 continue
-            self.dap.toggle_breakpoint(bp_path, bp_row.value())
+            self.dap.toggle_breakpoint(breakpoint_path, breakpoint_row.value())
         # Push gutter state to every editor window. We do this every
         # frame so the gutter stays in sync after window churn (open /
         # close / focus) — into the editor's own lists, so an idle frame
@@ -14594,12 +14594,12 @@ struct Desktop(Movable):
         stack — all panes drop their ``focused`` flag. ``index`` is
         only consulted for ``DOCK_TERMINAL`` (which terminal pane in
         the stack)."""
-        var pk = panel_kind_of_dock(kind)
-        if pk >= 0 and self._panel_visible(pk, index):
+        var panel_kind = panel_kind_of_dock(kind)
+        if panel_kind >= 0 and self._panel_visible(panel_kind, index):
             self._last_pane_kind = kind
             self._last_pane_index = index
             # Focusing an auto-hidden pane brings it back.
-            _ = self._panel_dock(pk, index).unhide()
+            _ = self._panel_dock(panel_kind, index).unhide()
         self.file_tree.focused = kind == DOCK_FILE_TREE
         self.debug_pane.focused = kind == DOCK_DEBUG_PANE
         self.test_pane.focused = kind == DOCK_TEST_PANE
@@ -14913,9 +14913,9 @@ struct Desktop(Movable):
         var to = self.tasks_pane.take_switch()
         if len(to.as_bytes()) > 0:
             self.show_task(to)
-        var rm = self.tasks_pane.take_remove()
-        if len(rm.as_bytes()) > 0:
-            self._confirm_remove_task(rm)
+        var to_remove = self.tasks_pane.take_remove()
+        if len(to_remove.as_bytes()) > 0:
+            self._confirm_remove_task(to_remove)
 
     def _refresh_task_rows(mut self):
         """Re-list the worktrees every ``_TASKS_POLL_MS``, and annotate
@@ -15345,14 +15345,14 @@ struct Desktop(Movable):
                     break
             # LSP inline values: a matching pending expression becomes an
             # "expr = value" annotation on the stopped file's editor.
-            for pending_index in range(len(self._inlineval_pending_exprs)):
-                if self._inlineval_pending_exprs[pending_index] == e:
-                    var ivw = self._find_window_for_path(
-                        self._inlineval_pending_path,
+            for pending_index in range(len(self._inline_value_pending_exprs)):
+                if self._inline_value_pending_exprs[pending_index] == e:
+                    var value_window = self._find_window_for_path(
+                        self._inline_value_pending_path,
                     )
-                    if ivw >= 0:
-                        self.windows.windows[ivw].editor.add_inline_value(
-                            self._inlineval_pending_rows[pending_index],
+                    if value_window >= 0:
+                        self.windows.windows[value_window].editor.add_inline_value(
+                            self._inline_value_pending_rows[pending_index],
                             e + String(" = ") + ev.value,
                         )
                     break
@@ -15851,16 +15851,16 @@ struct Desktop(Movable):
         # spell highlights so the next paint redraws without stale
         # underlines.
         # Copy the language id off ``settings`` first so the
-        # ``_start_dict_install`` / ``_do_dict_remove`` calls don't
+        # ``_start_dictionary_install`` / ``_do_dictionary_remove`` calls don't
         # alias a field on ``self.settings`` while we hold ``mut self``.
-        var dict_install = self.settings.pending_dict_install_language
-        if len(dict_install.as_bytes()) > 0:
+        var dictionary_to_install = self.settings.pending_dictionary_install_language
+        if len(dictionary_to_install.as_bytes()) > 0:
             self.settings.ack_dict_install()
-            self._start_dict_install(dict_install)
-        var dict_remove = self.settings.pending_dict_remove_language
-        if len(dict_remove.as_bytes()) > 0:
+            self._start_dictionary_install(dictionary_to_install)
+        var dictionary_to_remove = self.settings.pending_dictionary_remove_language
+        if len(dictionary_to_remove.as_bytes()) > 0:
             self.settings.ack_dict_remove()
-            self._do_dict_remove(dict_remove)
+            self._do_dictionary_remove(dictionary_to_remove)
 
     def _sync_project_settings(mut self):
         """Per-frame persistence hook for Project Settings, mirroring the
@@ -16670,10 +16670,10 @@ struct Desktop(Movable):
         var spec_index = catalog_by_extension(self.lsp_specs, ext)
         if spec_index < 0:
             return False
-        var deps = dependency_dirs_for_language_id(
+        var dependency_dirs = dependency_dirs_for_language_id(
             self.lsp_specs[spec_index].language_id,
         )
-        if len(deps) == 0:
+        if len(dependency_dirs) == 0:
             return False
         # First path segment after the project root prefix.
         var bytes = path.as_bytes()
@@ -16682,7 +16682,7 @@ struct Desktop(Movable):
         while seg_end < len(bytes) and bytes[seg_end] != 0x2F:
             seg_end += 1
         var seg = String(StringSpan(unsafe_from_utf8=bytes[seg_start:seg_end]))
-        for ref dep in deps:
+        for ref dep in dependency_dirs:
             if seg == dep:
                 return True
         return False
@@ -16809,13 +16809,13 @@ struct Desktop(Movable):
             return
         ref current = self._nav_stack[self._nav_pos]
         if current.file_path == path:
-            var dr = row - current.row
-            if dr < 0:
-                dr = -dr
-            var dc = col - current.col
-            if dc < 0:
-                dc = -dc
-            if dr < _NAV_ROW_THRESHOLD and dc < _NAV_COL_THRESHOLD:
+            var row_distance = row - current.row
+            if row_distance < 0:
+                row_distance = -row_distance
+            var col_distance = col - current.col
+            if col_distance < 0:
+                col_distance = -col_distance
+            if row_distance < _NAV_ROW_THRESHOLD and col_distance < _NAV_COL_THRESHOLD:
                 return
         self._push_nav_point(NavPoint(path, row, col))
 
@@ -16896,10 +16896,10 @@ struct Desktop(Movable):
         # recently focused window (other than the current one) appears
         # first in the picker.
         var seen = List[String]()
-        var zi = len(self.windows.z_order) - 1
-        while zi >= 0:
-            var window_index = self.windows.z_order[zi]
-            zi -= 1
+        var z_index = len(self.windows.z_order) - 1
+        while z_index >= 0:
+            var window_index = self.windows.z_order[z_index]
+            z_index -= 1
             if not self._is_editor_at(window_index):
                 continue
             var p = self.windows.windows[window_index].editor.file_path
@@ -16942,9 +16942,9 @@ struct Desktop(Movable):
             )
             # Tell servers a file was created so they can index
             # it / fix up imports (no-op unless one registered).
-            var spath = self.windows.windows[index].editor.file_path
+            var current_path = self.windows.windows[index].editor.file_path
             for ci in range(len(self.lsp_managers)):
-                self.lsp_managers[ci].notify_did_create_files(spath)
+                self.lsp_managers[ci].notify_did_create_files(current_path)
         else:
             self._say_error(String("Can't save ") + basename(path))
 
@@ -17266,10 +17266,10 @@ struct Desktop(Movable):
         # LSP pre-save hooks (only for a buffer we're actually going to
         # write — not read-only).
         if not self.windows.windows[index].editor.read_only:
-            var lwi = self._ready_lsp_for_path(path)
-            if lwi >= 0:
+            var lsp_manager_index = self._ready_lsp_for_path(path)
+            if lsp_manager_index >= 0:
                 # Notify the server a save is imminent (reason 1 = manual).
-                self.lsp_managers[lwi].notify_will_save(path, 1)
+                self.lsp_managers[lsp_manager_index].notify_will_save(path, 1)
                 # willSaveWaitUntil: let the server inject edits before the
                 # write (organize imports / final newline). Deferred like
                 # format-on-save — apply on response, then write. Takes
@@ -17277,14 +17277,14 @@ struct Desktop(Movable):
                 # offering pre-save edits rarely also needs the formatter,
                 # and chaining both is unnecessary). Skip if one is already
                 # pending for this path so a hung server can't block saving.
-                if self._willsave_then_save_path != path \
-                        and self.lsp_managers[lwi]
+                if self._will_save_then_save_path != path \
+                        and self.lsp_managers[lsp_manager_index]
                             .server_supports_will_save_wait_until():
-                    var wtext = self.windows.windows[index].editor.lsp_text()
-                    if self.lsp_managers[lwi].request_will_save_wait_until(
-                        path, 1, wtext^,
+                    var sent_text = self.windows.windows[index].editor.lsp_text()
+                    if self.lsp_managers[lsp_manager_index].request_will_save_wait_until(
+                        path, 1, sent_text^,
                     ):
-                        self._willsave_then_save_path = path
+                        self._will_save_then_save_path = path
                         return
         # LSP format-on-save: when enabled and the server formats, fire a
         # formatting request and let its response drain apply the edits and
@@ -17307,8 +17307,8 @@ struct Desktop(Movable):
         # file (we're writing it raw now).
         if self._format_then_save_path == path:
             self._format_then_save_path = String("")
-        if self._willsave_then_save_path == path:
-            self._willsave_then_save_path = String("")
+        if self._will_save_then_save_path == path:
+            self._will_save_then_save_path = String("")
         self._save_editor(index, String("_do_save"))
 
     def _save_editor(mut self, index: Int, who: String):
@@ -17742,24 +17742,24 @@ struct Desktop(Movable):
         for offset in range(len(bytes)):
             if bytes[offset] == 0x2E:   # '.'
                 cut = offset + 1
-        var cls = String(StringSpan(unsafe_from_utf8=bytes[cut:len(bytes)]))
-        if len(cls.as_bytes()) == 0:
+        var class_name = String(StringSpan(unsafe_from_utf8=bytes[cut:len(bytes)]))
+        if len(class_name.as_bytes()) == 0:
             return out^
-        var sites = self.symbol_index.definition_sites(cls)
+        var sites = self.symbol_index.definition_sites(class_name)
         for site_index in range(min(len(sites), 16)):
             var text = self._snapshot_or_read(sites[site_index].path)
             if not text:
                 continue
             var line0 = sites[site_index].line - 1
             var chain = enclosing_container(text.value(), line0)
-            var full = chain + String(".") + cls \
-                if len(chain.as_bytes()) > 0 else cls
+            var full = chain + String(".") + class_name \
+                if len(chain.as_bytes()) > 0 else class_name
             if not container_matches_qualifier(full, qualifier):
                 continue
-            if opens_container(text.value(), line0, cls):
+            if opens_container(text.value(), line0, class_name):
                 class_found = True
             var found = container_members_matching(
-                text.value(), line0, cls, member,
+                text.value(), line0, class_name, member,
             )
             for ref found_item in found:
                 if len(out) >= FIND_SYMBOL_RESULT_CAP:
@@ -18089,17 +18089,17 @@ struct Desktop(Movable):
         # Dedupe by (path, line): multiple LSPs in the same project
         # occasionally see the same file (e.g. an LSP-friendly
         # toolchain proxy) and would otherwise produce duplicate rows.
-        var deduped = List[WorkspaceSymbolItem]()
+        var unique = List[WorkspaceSymbolItem]()
         for ref symbol in filtered:
             var dup = False
-            for ref edit in deduped:
-                if edit.path == symbol.path \
-                        and edit.line == symbol.line:
+            for ref kept in unique:
+                if kept.path == symbol.path \
+                        and kept.line == symbol.line:
                     dup = True
                     break
             if not dup:
-                deduped.append(symbol)
-        if len(deduped) == 0:
+                unique.append(symbol)
+        if len(unique) == 0:
             self.find_symbol.close()
             self._find_symbol_pending_lsps = List[Int]()
             self._find_symbol_hit_path = String("")
@@ -18109,8 +18109,8 @@ struct Desktop(Movable):
                     screen,
                 )
             return
-        if len(deduped) == 1:
-            var it = deduped[0]
+        if len(unique) == 1:
+            var it = unique[0]
             self.find_symbol.close()
             self._find_symbol_pending_lsps = List[Int]()
             self._find_symbol_hit_path = String("")
@@ -18119,15 +18119,15 @@ struct Desktop(Movable):
             )
             return
         var choices = List[FindSymbolMatch]()
-        for ref edit in deduped:
+        for ref symbol in unique:
             # FindSymbolMatch holds 1-based (line, column) like rg's
             # output; workspace symbols arrive 0-based. The chooser's
             # submit handler subtracts 1 before passing to _jump_to.
             choices.append(FindSymbolMatch(
-                edit.name,
-                edit.path,
-                edit.line + 1,
-                edit.character + 1,
+                symbol.name,
+                symbol.path,
+                symbol.line + 1,
+                symbol.character + 1,
             ))
         self.find_symbol.set_choices(choices^)
         self._find_symbol_pending_lsps = List[Int]()
@@ -18383,8 +18383,8 @@ struct Desktop(Movable):
                 or len(venv_dir.as_bytes()) == 0:
             return False
         var py = join_path(venv_dir, String("bin/python"))
-        var info_py = stat_file(py)
-        if not info_py.is_file():
+        var python_info = stat_file(py)
+        if not python_info.is_file():
             return False
         if python_venv_has_debugpy(venv_dir):
             return False
@@ -18510,8 +18510,8 @@ struct Desktop(Movable):
                 or len(venv_dir.as_bytes()) == 0:
             return
         var py = join_path(venv_dir, String("bin/python"))
-        var info_py = stat_file(py)
-        if not info_py.is_file():
+        var python_info = stat_file(py)
+        if not python_info.is_file():
             return
         # Already installed?  Probe for the canonical ty binary plus a
         # couple of fallbacks; any hit means the venv has *some* Python
@@ -18641,20 +18641,20 @@ struct Desktop(Movable):
         )
         return True
 
-    def _hk_row(self, label: String, shortcut: String) -> String:
+    def _hotkey_row(self, label: String, shortcut: String) -> String:
         """One aligned ``label … shortcut`` line for the Keyboard
         Shortcuts page. A blank shortcut still renders (a few entries
         are purely informational)."""
         var pad = max(2, 30 - display_columns(label))
         return String("  ") + label + String(" ") * pad + shortcut + String("\n")
 
-    def _hk_doc_shortcut(self, hk: Hotkey) -> String:
+    def _hotkey_doc_shortcut(self, hotkey: Hotkey) -> String:
         """The shortcut text to print for one hotkey: its explicit
         ``doc_shortcut`` override when set (ranges / informational rows),
         otherwise the rendered ``(key, mods)`` combo."""
-        if len(hk.doc_shortcut.as_bytes()) > 0:
-            return hk.doc_shortcut
-        return format_hotkey(hk.key, hk.mods)
+        if len(hotkey.doc_shortcut.as_bytes()) > 0:
+            return hotkey.doc_shortcut
+        return format_hotkey(hotkey.key, hotkey.mods)
 
     def _hotkeys_help_text(self) -> String:
         """Render the Keyboard Shortcuts page straight from the live
@@ -18715,7 +18715,7 @@ struct Desktop(Movable):
                 var h = hotkey.help
                 if len(h.as_bytes()) == 0:
                     continue
-                var sc = self._hk_doc_shortcut(hotkey)
+                var shortcut = self._hotkey_doc_shortcut(hotkey)
                 var found = -1
                 for help_index in range(len(helps)):
                     if helps[help_index] == h:
@@ -18723,14 +18723,14 @@ struct Desktop(Movable):
                         break
                 if found < 0:
                     helps.append(h)
-                    shorts.append(sc)
-                elif len(sc.as_bytes()) > 0:
+                    shorts.append(shortcut)
+                elif len(shortcut.as_bytes()) > 0:
                     if len(shorts[found].as_bytes()) > 0:
-                        shorts[found] = shorts[found] + String(" / ") + sc
+                        shorts[found] = shorts[found] + String(" / ") + shortcut
                     else:
-                        shorts[found] = sc
+                        shorts[found] = shortcut
             for help_index in range(len(helps)):
-                t = t + self._hk_row(helps[help_index], shorts[help_index])
+                t = t + self._hotkey_row(helps[help_index], shorts[help_index])
         return t
 
     def _open_hotkeys_help(mut self, screen: Rect):
@@ -19037,10 +19037,10 @@ struct Desktop(Movable):
             # server applies the effect and pushes back a workspace/applyEdit
             # (handled by _drain_apply_edits).
             if len(action.command.as_bytes()) > 0:
-                var cpath = self.windows.windows[editor_index].editor.file_path
-                var cli = self._ready_lsp_for_path(cpath)
-                if cli >= 0:
-                    _ = self.lsp_managers[cli].request_execute_command(
+                var editor_path = self.windows.windows[editor_index].editor.file_path
+                var lsp_index = self._ready_lsp_for_path(editor_path)
+                if lsp_index >= 0:
+                    _ = self.lsp_managers[lsp_index].request_execute_command(
                         action.command, action.command_args.copy(),
                     )
                     self._say(String("Running: ") + action.title)
@@ -19181,7 +19181,7 @@ struct Desktop(Movable):
         project-wide. Focus is left where it is (these come from a code
         action the user already ran in place)."""
         for li in range(len(self.lsp_managers)):
-            if not self.lsp_managers[li].has_pending_applyedit():
+            if not self.lsp_managers[li].has_pending_apply_edit():
                 continue
             var edits = self.lsp_managers[li].take_applyedit()
             var n = self._apply_workspace_edits(edits^, screen)
@@ -19240,9 +19240,9 @@ struct Desktop(Movable):
         # Refocus the originating file so the user isn't left in the
         # last-opened buffer.
         if len(origin_path.as_bytes()) > 0:
-            var oi = self._find_window_for_path(origin_path)
-            if oi >= 0:
-                self.windows.focus_by_index(oi)
+            var origin_index = self._find_window_for_path(origin_path)
+            if origin_index >= 0:
+                self.windows.focus_by_index(origin_index)
         if files_changed > 0:
             self._say(
                 String("Renamed across ")
@@ -19274,13 +19274,13 @@ struct Desktop(Movable):
         else:
             # Window title bars, top-down through the z-order so the
             # frontmost window wins when titles overlap.
-            var dtitles = compute_display_titles(self.windows.windows)
+            var titles = compute_display_titles(self.windows.windows)
             var z_index = len(self.windows.z_order) - 1
             while z_index >= 0:
                 var window_index = self.windows.z_order[z_index]
                 if self.windows.windows[window_index].is_editor \
                         and self.windows.windows[window_index].title_text_hit(
-                            event.pos, dtitles[window_index],
+                            event.pos, titles[window_index],
                         ):
                     target = window_index
                     break
@@ -19414,9 +19414,9 @@ struct Desktop(Movable):
                 var rel = byte_slice(
                     p, len(old_prefix.as_bytes()), len(p.as_bytes()),
                 )
-                var np = join_path(new_path, rel)
-                window.editor.file_path = np
-                window.title = basename(np)
+                var renamed = join_path(new_path, rel)
+                window.editor.file_path = renamed
+                window.title = basename(renamed)
         self._refresh_file_tree()
         self._say(String("Renamed to ") + basename(new_path))
 
@@ -19706,14 +19706,14 @@ struct Desktop(Movable):
         var last = row
         if editor.has_selection():
             var selection = editor.selection()
-            var sr = selection[0]
-            var er = selection[2]
+            var start_row = selection[0]
+            var end_row = selection[2]
             # A selection ending at column 0 doesn't take in that line.
-            if er > sr and selection[3] == 0:
-                er -= 1
-            if sr <= row and row <= er:
-                first = sr
-                last = er
+            if end_row > start_row and selection[3] == 0:
+                end_row -= 1
+            if start_row <= row and row <= end_row:
+                first = start_row
+                last = end_row
         var loc = String("@") + self._location_label(editor.file_path) \
             + String("#L") + String(first + 1)
         if last > first:
@@ -20060,19 +20060,19 @@ struct Desktop(Movable):
             return
         # Normalize the selection so start precedes end.
         var selection = self.windows.windows[index].editor.selections[0]
-        var sr = selection.row
-        var sc = selection.col
-        var er = selection.anchor_row
-        var ec = selection.anchor_col
-        if er < sr or (er == sr and ec < sc):
-            var tr = sr; var tc = sc
-            sr = er; sc = ec
-            er = tr; ec = tc
+        var start_row = selection.row
+        var start_col = selection.col
+        var end_row = selection.anchor_row
+        var end_col = selection.anchor_col
+        if end_row < start_row or (end_row == start_row and end_col < start_col):
+            var swapped_row = start_row; var swapped_col = start_col
+            start_row = end_row; start_col = end_col
+            end_row = swapped_row; end_col = swapped_col
         var text = self.windows.windows[index].editor.lsp_text()
         var opts = self.windows.windows[index].editor.editorconfig \
             .formatting_options()
         _ = self.lsp_managers[lsp_index].request_range_formatting(
-            path, sr, sc, er, ec, text^, opts[0], opts[1],
+            path, start_row, start_col, end_row, end_col, text^, opts[0], opts[1],
         )
 
     def _apply_parked_edits(
@@ -20100,28 +20100,28 @@ struct Desktop(Movable):
         for manager_index in range(len(self.lsp_managers)):
             if not self.lsp_managers[manager_index].has_pending_formatting():
                 continue
-            var fpath = self.lsp_managers[manager_index].pending_formatting_path()
-            var ftext = self.lsp_managers[manager_index].pending_formatting_text()
-            var fedits = self.lsp_managers[manager_index].take_formatting_edits()
-            var window = self._apply_parked_edits(fpath, ftext, fedits^)
-            if self._format_then_save_path == fpath:
+            var path = self.lsp_managers[manager_index].pending_formatting_path()
+            var text = self.lsp_managers[manager_index].pending_formatting_text()
+            var edits = self.lsp_managers[manager_index].take_formatting_edits()
+            var window = self._apply_parked_edits(path, text, edits^)
+            if self._format_then_save_path == path:
                 self._format_then_save_path = String("")
                 if window >= 0:
                     self._save_editor(window, String("format-on-save"))
 
-    def _drain_willsave(mut self):
+    def _drain_will_save(mut self):
         """Apply any parked textDocument/willSaveWaitUntil ``TextEdit[]`` to
         its editor, then — when the edit was triggered by a save waiting on
-        the latch (``_willsave_then_save_path``) — write the file."""
+        the latch (``_will_save_then_save_path``) — write the file."""
         for manager_index in range(len(self.lsp_managers)):
-            if not self.lsp_managers[manager_index].has_pending_willsave():
+            if not self.lsp_managers[manager_index].has_pending_will_save():
                 continue
-            var wpath = self.lsp_managers[manager_index].pending_willsave_path()
-            var wtext = self.lsp_managers[manager_index].pending_willsave_text()
-            var wedits = self.lsp_managers[manager_index].take_willsave_edits()
-            var window = self._apply_parked_edits(wpath, wtext, wedits^)
-            if self._willsave_then_save_path == wpath:
-                self._willsave_then_save_path = String("")
+            var path = self.lsp_managers[manager_index].pending_will_save_path()
+            var text = self.lsp_managers[manager_index].pending_will_save_text()
+            var edits = self.lsp_managers[manager_index].take_will_save_edits()
+            var window = self._apply_parked_edits(path, text, edits^)
+            if self._will_save_then_save_path == path:
+                self._will_save_then_save_path = String("")
                 if window >= 0:
                     self._save_editor(window, String("willSaveWaitUntil"))
 
@@ -20403,7 +20403,7 @@ struct Desktop(Movable):
         self._close_runtime_breakpoint_error()
 
     def _on_runtime_condition_test_result(
-        mut self, teval: DapTestEvaluation,
+        mut self, evaluation: DapTestEvaluation,
     ):
         """Handle the response to a runtime-mode Try-again. On error,
         update the dialog's error line and stay open. On success,
@@ -20413,8 +20413,8 @@ struct Desktop(Movable):
         paused (the new condition is true and the BP would have
         legitimately stopped at this line)."""
         self._breakpoint_error_test_pending = False
-        if teval.is_error:
-            var msg = teval.value
+        if evaluation.is_error:
+            var msg = evaluation.value
             if len(msg.as_bytes()) == 0:
                 msg = String("evaluation failed")
             self.breakpoint_error.set_error(msg^)
@@ -20430,7 +20430,7 @@ struct Desktop(Movable):
         # condition been correct, so dropping the user back into
         # source at this line is a distraction. Truthy results stay
         # paused — the BP would have legitimately fired.
-        if _is_falsy_value(teval.value) and self.dap.is_stopped():
+        if _is_falsy_value(evaluation.value) and self.dap.is_stopped():
             _ = self.dap.cont()
 
     def _close_runtime_breakpoint_error(mut self):
@@ -20471,17 +20471,17 @@ struct Desktop(Movable):
         guard case .some(sa) = sa_opt else:
             return
         var view = self.windows.windows[index].editor_view()
-        # ``col_start`` / ``scroll_x`` are byte offsets, but ``sx`` is a screen
+        # ``col_start`` / ``scroll_x`` are byte offsets, but ``cell_x`` is a screen
         # cell column — convert both via the row's byte→cell map so a
         # multi-byte glyph before the word doesn't push the popup sideways.
-        var sa_line = self.windows.windows[index].editor.buffer.line(sa.row)
-        var sx = utf8_cell_of_byte(sa_line, sa.col_start) \
+        var line = self.windows.windows[index].editor.buffer.line(sa.row)
+        var cell_x = utf8_cell_of_byte(line, sa.col_start) \
             - utf8_cell_of_byte(
-                sa_line, self.windows.windows[index].editor.scroll_x
+                line, self.windows.windows[index].editor.scroll_x
             )
-        var sy = sa.row - self.windows.windows[index].editor.scroll_y
-        var ax = view.a.x + sx
-        var ay = view.a.y + sy
+        var row_y = sa.row - self.windows.windows[index].editor.scroll_y
+        var ax = view.a.x + cell_x
+        var ay = view.a.y + row_y
         if ax < view.a.x:
             ax = view.a.x
         if ay < view.a.y:
@@ -20598,7 +20598,7 @@ struct Desktop(Movable):
             msg = msg + String(" (session only — couldn't write the file)")
         self._say(msg)
 
-    def _on_colorpres_submit(mut self):
+    def _on_color_presentation_submit(mut self):
         """Apply the colorPresentation the user picked (rewriting the color
         literal in the buffer the context menu was opened on) and reset the
         picker latch."""
@@ -21105,13 +21105,13 @@ def _find_op(submit_kind: UInt8) -> String:
     return String("next")
 
 
-def _apply_session_view(mut editor: Editor, sw: StoredWindow):
+def _apply_session_view(mut editor: Editor, session_window: StoredWindow):
     """Restore a buffer's caret and scroll from a session entry or a
     draft. ``move_to`` clamps the caret to the buffer as it is now, so a
     file truncated since can't put it past the end."""
-    editor.move_to(sw.cursor_row, sw.cursor_col)
-    editor.scroll_x = sw.scroll_x
-    editor.scroll_y = sw.scroll_y
+    editor.move_to(session_window.cursor_row, session_window.cursor_col)
+    editor.scroll_x = session_window.scroll_x
+    editor.scroll_y = session_window.scroll_y
 
 
 def _append_indented(mut lines: List[String], text: String, pad: String):
@@ -21138,9 +21138,9 @@ def _same_file(a: String, b: String) -> Bool:
         return True
     if len(a.as_bytes()) == 0 or len(b.as_bytes()) == 0:
         return False
-    var ra = realpath(a)
-    var rb = realpath(b)
-    return len(ra.as_bytes()) > 0 and ra == rb
+    var real_a = realpath(a)
+    var real_b = realpath(b)
+    return len(real_a.as_bytes()) > 0 and real_a == real_b
 
 
 def _lsp_bypass_pyenv_shim(language_id: String) -> Bool:
@@ -21213,11 +21213,11 @@ def _pyenv_shim_would_fail(root: String) -> Bool:
     if len(pin.as_bytes()) == 0:
         if len(root.as_bytes()) == 0:
             return False
-        var vf = join_path(root, String(".python-version"))
-        if not stat_file(vf).ok:
+        var version_file = join_path(root, String(".python-version"))
+        if not stat_file(version_file).ok:
             return False
         try:
-            pin = read_file(vf)
+            pin = read_file(version_file)
         except:
             return False
     var pins = split_whitespace(pin)
@@ -21325,7 +21325,7 @@ def _lsp_status_key(manager: LspManager, inflight_ms: Int) -> UInt64:
 
 
 def _refresh_status_for(
-    mut sb: StatusBar, prefix: String, manager: LspManager, inflight_ms: Int,
+    mut status_bar: StatusBar, prefix: String, manager: LspManager, inflight_ms: Int,
 ):
     """Free function so the caller can pass ``self.status_bar`` and one
     of ``self.lsp_managers`` without tripping Mojo's exclusivity check (a
@@ -21345,7 +21345,7 @@ def _refresh_status_for(
     on a large Mojo file) just feels broken — the user types, nothing visibly
     updates, and there's no indication anything is happening."""
     if manager.is_failed():
-        sb.set_message(
+        status_bar.set_message(
             prefix + manager.failure_reason,
             status_error_attr(),
             clickable=True,
@@ -21353,7 +21353,7 @@ def _refresh_status_for(
         )
         return
     if manager.is_initializing():
-        sb.set_message(
+        status_bar.set_message(
             prefix + String("starting..."),
             Attr(BLACK, LIGHT_GRAY),
             clickable=True,
@@ -21371,7 +21371,7 @@ def _refresh_status_for(
         # from one request.
         var silent_secs = manager.unresponsive_secs()
         if silent_secs >= 0:
-            sb.set_message(
+            status_bar.set_message(
                 prefix + String("not responding (") + String(silent_secs)
                     + String("s)"),
                 status_error_attr(),
@@ -21386,7 +21386,7 @@ def _refresh_status_for(
             return
         var word = manager.inflight_word()
         if len(word.as_bytes()) > 0:
-            sb.set_message(
+            status_bar.set_message(
                 prefix + String("looking up ") + word + String("..."),
                 Attr(BLACK, LIGHT_GRAY),
                 clickable=True,
@@ -21410,7 +21410,7 @@ def _refresh_status_for(
             var tenths = secs_x10 % 10
             var elapsed = String(whole) + String(".") + String(tenths) \
                 + String("s")
-            sb.set_message(
+            status_bar.set_message(
                 prefix + String("analyzing edits (") + elapsed
                     + String(")"),
                 Attr(BLACK, LIGHT_GRAY),
@@ -21428,14 +21428,14 @@ def _refresh_status_for(
             )
             return
         if manager.definition_not_found():
-            sb.set_message(
+            status_bar.set_message(
                 prefix + String("no definition found"),
                 status_error_attr(),
                 clickable=True,
                 owner=String("lsp"),
             )
             return
-        sb.set_message(
+        status_bar.set_message(
             prefix + String("ready"),
             Attr(BLACK, LIGHT_GRAY),
             clickable=True,

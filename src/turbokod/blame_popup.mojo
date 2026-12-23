@@ -67,38 +67,38 @@ struct BlamePopup(Movable):
         self.body_rows = List[String]()
 
     def open(
-        mut self, bl: BlameLine, message: String, now_unix: Int, anchor: Point,
+        mut self, blame: BlameLine, message: String, now_unix: Int, anchor: Point,
     ):
-        """Build the rows for ``bl`` and show the popup at ``anchor``.
+        """Build the rows for ``blame`` and show the popup at ``anchor``.
 
         ``message`` is the full commit message body; empty falls back to
-        ``bl.summary`` (the porcelain subject line), so a failed or skipped
+        ``blame.summary`` (the porcelain subject line), so a failed or skipped
         ``git show`` still yields a useful popup. ``now_unix`` drives the
         relative age suffix — pass ``0`` to omit it.
         """
         self.head_rows = List[String]()
         self.body_rows = List[String]()
-        if bl.is_uncommitted():
+        if blame.is_uncommitted():
             # No object to describe: git's own placeholder author, and a
             # zero SHA / epoch timestamp that would only mislead.
             self.head_rows.append(_LABEL_UNCOMMITTED)
         else:
-            self.head_rows.append(bl.short_sha)
-            var who = bl.author
-            if len(bl.author_mail.as_bytes()) > 0:
-                who += String(" ") + bl.author_mail
+            self.head_rows.append(blame.short_sha)
+            var who = blame.author
+            if len(blame.author_mail.as_bytes()) > 0:
+                who += String(" ") + blame.author_mail
             if len(who.as_bytes()) > 0:
                 self.head_rows.append(truncate_to_columns(who, _MAX_BODY_COLS))
-            var when = format_commit_time(bl.author_time, bl.author_tz)
+            var when = format_commit_time(blame.author_time, blame.author_tz)
             if len(when.as_bytes()) > 0:
-                if now_unix > 0 and now_unix > bl.author_time:
+                if now_unix > 0 and now_unix > blame.author_time:
                     when += String(" (") \
-                        + format_age(now_unix - bl.author_time) \
+                        + format_age(now_unix - blame.author_time) \
                         + String(" ago)")
                 self.head_rows.append(when^)
         var text = message
         if len(text.as_bytes()) == 0:
-            text = bl.summary
+            text = blame.summary
         var wrapped = wrap_to_width(text, _MAX_BODY_COLS)
         for wrapped_index in range(len(wrapped)):
             if wrapped_index == _MAX_BODY_ROWS:
@@ -125,13 +125,13 @@ struct BlamePopup(Movable):
     def _widest_row_columns(self) -> Int:
         var w = 0
         for ref row in self.head_rows:
-            var hw = display_columns(row)
-            if hw > w:
-                w = hw
+            var row_width = display_columns(row)
+            if row_width > w:
+                w = row_width
         for ref row in self.body_rows:
-            var bw = display_columns(row)
-            if bw > w:
-                w = bw
+            var body_row_width = display_columns(row)
+            if body_row_width > w:
+                w = body_row_width
         return w
 
     def _rect(self, container_bounds: Rect) -> Rect:

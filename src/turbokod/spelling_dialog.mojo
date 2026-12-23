@@ -89,16 +89,16 @@ struct SpellingDialog(Movable, UIDialog):
     var library_check: Bool
     """Run the library check after the scan (off in tests that only
     exercise the scan)."""
-    var _lib_started: Bool
-    var _lib_jobs: List[LibraryCheckJob]
+    var _library_started: Bool
+    var _library_jobs: List[LibraryCheckJob]
     """Grouped by file, so consecutive lookups share an opened document."""
-    var _lib_next: Int
-    var _lib_left: Dict[String, Int]
+    var _library_next: Int
+    var _library_left: Dict[String, Int]
     """Jobs not yet answered, per word."""
-    var _lib_incomplete: Dict[String, Bool]
+    var _library_incomplete: Dict[String, Bool]
     """Words with an occurrence that couldn't be looked up (no server)."""
-    var _lib_hit: Dict[String, Bool]
-    var _lib_found: List[String]
+    var _library_hit: Dict[String, Bool]
+    var _library_found: List[String]
     """Words learned as library names, dropped from the list next tick."""
 
     def __init__(out self):
@@ -117,13 +117,13 @@ struct SpellingDialog(Movable, UIDialog):
         self.has_project = False
         self.root = String("")
         self.library_check = True
-        self._lib_started = False
-        self._lib_jobs = List[LibraryCheckJob]()
-        self._lib_next = 0
-        self._lib_left = Dict[String, Int]()
-        self._lib_incomplete = Dict[String, Bool]()
-        self._lib_hit = Dict[String, Bool]()
-        self._lib_found = List[String]()
+        self._library_started = False
+        self._library_jobs = List[LibraryCheckJob]()
+        self._library_next = 0
+        self._library_left = Dict[String, Int]()
+        self._library_incomplete = Dict[String, Bool]()
+        self._library_hit = Dict[String, Bool]()
+        self._library_found = List[String]()
 
     def open(
         mut self, var files: List[String], has_project: Bool,
@@ -158,35 +158,35 @@ struct SpellingDialog(Movable, UIDialog):
             return
         if self.scan.active:
             _ = self.scan.step(_SCAN_BUDGET_MS, speller)
-        if len(self._lib_found) > 0:
+        if len(self._library_found) > 0:
             # ``order`` indexes the list ``remove_keys`` shrinks.
             self.order = List[Int]()
-            self.scan.remove_keys(self._lib_found)
-            self._lib_found = List[String]()
+            self.scan.remove_keys(self._library_found)
+            self._library_found = List[String]()
         if self._sorted_version != self.scan.version:
             self._resort()
 
     # --- library check ----------------------------------------------------
 
     def _reset_library_check(mut self):
-        self._lib_started = False
-        self._lib_jobs = List[LibraryCheckJob]()
-        self._lib_next = 0
-        self._lib_left = Dict[String, Int]()
-        self._lib_incomplete = Dict[String, Bool]()
-        self._lib_hit = Dict[String, Bool]()
-        self._lib_found = List[String]()
+        self._library_started = False
+        self._library_jobs = List[LibraryCheckJob]()
+        self._library_next = 0
+        self._library_left = Dict[String, Int]()
+        self._library_incomplete = Dict[String, Bool]()
+        self._library_hit = Dict[String, Bool]()
+        self._library_found = List[String]()
 
     def library_check_due(self) -> Bool:
         """The scan just finished and the library check hasn't started."""
         return self.active and self.library_check and not self.scan.active \
-            and not self._lib_started
+            and not self._library_started
 
     def start_library_check(mut self, negatives: LibraryNegatives):
         """Queue every occurrence kept for each word ``negatives`` hasn't
         ruled out, grouped by file."""
         self._reset_library_check()
-        self._lib_started = True
+        self._library_started = True
         var by_path = Dict[String, List[Int]]()
         var paths = List[String]()
         var flat = List[LibraryCheckJob]()
@@ -194,9 +194,9 @@ struct SpellingDialog(Movable, UIDialog):
             ref w = self.scan.words[word_index]
             if negatives.contains(w.key):
                 continue
-            ref occ = self.scan.occurrences[word_index]
-            self._lib_left[w.key] = len(occ)
-            for ref at in occ:
+            ref occurrences = self.scan.occurrences[word_index]
+            self._library_left[w.key] = len(occurrences)
+            for ref at in occurrences:
                 if at.path not in by_path:
                     by_path[at.path] = List[Int]()
                     paths.append(at.path)
@@ -209,51 +209,51 @@ struct SpellingDialog(Movable, UIDialog):
             try:
                 ref ids = by_path[paths[path_index]]
                 for ref job_index in ids:
-                    self._lib_jobs.append(flat[job_index])
+                    self._library_jobs.append(flat[job_index])
             except:
                 pass
 
     def library_checking(self) -> Bool:
         """Lookups remain (the host may still have one in flight too)."""
-        return self.active and self._lib_started \
-            and self._lib_next < len(self._lib_jobs)
+        return self.active and self._library_started \
+            and self._library_next < len(self._library_jobs)
 
     def peek_library_job(mut self) -> Optional[LibraryCheckJob]:
         """The next lookup, skipping words already found to be library
         names; None when there are no more."""
-        while self._lib_next < len(self._lib_jobs):
-            var job = self._lib_jobs[self._lib_next]
-            if job.key in self._lib_hit:
-                self._lib_next += 1
+        while self._library_next < len(self._library_jobs):
+            var job = self._library_jobs[self._library_next]
+            if job.key in self._library_hit:
+                self._library_next += 1
                 continue
             return Optional[LibraryCheckJob](job)
         return Optional[LibraryCheckJob]()
 
     def pop_library_job(mut self):
-        if self._lib_next < len(self._lib_jobs):
-            self._lib_next += 1
+        if self._library_next < len(self._library_jobs):
+            self._library_next += 1
 
     def library_result(mut self, key: String, hit: Bool) -> Bool:
         """Record an answer for ``key``. True when that was the word's
         last occurrence, every one was looked up, and none was a
         library's — the host remembers it as ruled out."""
         if hit:
-            if key not in self._lib_hit:
-                self._lib_hit[key] = True
-                self._lib_found.append(key)
+            if key not in self._library_hit:
+                self._library_hit[key] = True
+                self._library_found.append(key)
             return False
         return self._answered(key)
 
     def library_skip(mut self, key: String):
         """An occurrence of ``key`` that couldn't be looked up."""
-        self._lib_incomplete[key] = True
+        self._library_incomplete[key] = True
         _ = self._answered(key)
 
     def _answered(mut self, key: String) -> Bool:
-        var left = self._lib_left.get(key, 0) - 1
-        self._lib_left[key] = left
-        return left == 0 and key not in self._lib_hit \
-            and key not in self._lib_incomplete
+        var left = self._library_left.get(key, 0) - 1
+        self._library_left[key] = left
+        return left == 0 and key not in self._library_hit \
+            and key not in self._library_incomplete
 
     # --- results ----------------------------------------------------------
 
@@ -343,8 +343,8 @@ struct SpellingDialog(Movable, UIDialog):
         var status: String
         if self.library_checking():
             status = String("Checking for library names ") \
-                + String(self._lib_next) + String(" / ") \
-                + String(len(self._lib_jobs)) + String("…")
+                + String(self._library_next) + String(" / ") \
+                + String(len(self._library_jobs)) + String("…")
         elif self.scan.active:
             status = String("Scanning ") + String(self.scan.files_done) \
                 + String(" / ") + String(len(self.scan.files)) \

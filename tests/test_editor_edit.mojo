@@ -634,9 +634,9 @@ def test_sort_lines_collated_follows_the_locale() raises:
     comptime if not CompilationTarget.is_macos():
         return
     var rows = _words(String("Öl apa Åsa ägg Zebra ÄPPLE"))
-    var sv = sorted_lines_collated(rows, String("sv_SE"))
-    assert_true(Bool(sv))
-    assert_equal(_joined(sv.value()), String("apa Zebra Åsa ägg ÄPPLE Öl"))
+    var swedish = sorted_lines_collated(rows, String("sv_SE"))
+    assert_true(Bool(swedish))
+    assert_equal(_joined(swedish.value()), String("apa Zebra Åsa ägg ÄPPLE Öl"))
     var de = sorted_lines_collated(rows, String("de_DE"))
     assert_true(Bool(de))
     assert_equal(_joined(de.value()), String("ägg apa ÄPPLE Åsa Öl Zebra"))
@@ -675,9 +675,9 @@ def test_editor_replace_all_keeps_the_caret_on_the_last_line() raises:
 
 def test_editor_replace_all_rehighlights_from_the_top() raises:
     var editor = Editor(String("foo\nbar\nfoo"))
-    editor._hl_dirty_row = editor.buffer.line_count()  # as after highlighting
+    editor._highlight_dirty_row = editor.buffer.line_count()  # as after highlighting
     _ = editor.replace_all(String("foo"), String("X"))
-    assert_equal(editor._hl_dirty_row, 0)
+    assert_equal(editor._highlight_dirty_row, 0)
 
 
 def test_editor_replace_all_zero_width_regex() raises:
@@ -833,13 +833,13 @@ def test_editor_rename_multirow_refreshes_all_highlights() raises:
     assert_true(editor.apply_text_edits(edits^))
     editor.flush_highlights(registry, speller)
 
-    var s_incr = _sorted_highlights(editor.highlights.to_list())
+    var incremental = _sorted_highlights(editor.highlights.to_list())
     var s_full = _sorted_highlights(highlight_for_extension(String("rs"), editor.buffer.lines))
-    assert_equal(len(s_incr), len(s_full))
-    for highlight_index in range(len(s_incr)):
-        assert_equal(s_incr[highlight_index].row, s_full[highlight_index].row)
-        assert_equal(s_incr[highlight_index].col_start, s_full[highlight_index].col_start)
-        assert_equal(s_incr[highlight_index].col_end, s_full[highlight_index].col_end)
+    assert_equal(len(incremental), len(s_full))
+    for highlight_index in range(len(incremental)):
+        assert_equal(incremental[highlight_index].row, s_full[highlight_index].row)
+        assert_equal(incremental[highlight_index].col_start, s_full[highlight_index].col_start)
+        assert_equal(incremental[highlight_index].col_end, s_full[highlight_index].col_end)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1293,8 +1293,8 @@ def test_editor_typing_word_char_stamps_autotrigger_request() raises:
     assert_true(Bool(request))
     assert_equal(request.value().col, 1)
     # ``.`` is also a trigger so member-access pops up the popup.
-    var ev2 = Event.key_event(UInt32(0x2E))  # '.'
-    _ = editor.handle_key(ev2, Rect(0, 0, 40, 5))
+    var second_event = Event.key_event(UInt32(0x2E))  # '.'
+    _ = editor.handle_key(second_event, Rect(0, 0, 40, 5))
     var req2 = editor.consume_completion_request()
     assert_true(Bool(req2))
 
@@ -1518,11 +1518,11 @@ def test_editor_paints_deletion_underscore_in_gutter() raises:
     editor.paint(canvas, Rect(0, 0, 40, 5), False)
     # The git-changes column sits just after the line-number gutter (no
     # breakpoints → no dap column).
-    var gx = editor._line_number_gutter()
-    assert_equal(canvas.get(gx, 0).glyph, String("_"))
-    assert_equal(canvas.get(gx, 0).attr.fg, LIGHT_RED)
+    var gutter_x = editor._line_number_gutter()
+    assert_equal(canvas.get(gutter_x, 0).glyph, String("_"))
+    assert_equal(canvas.get(gutter_x, 0).attr.fg, LIGHT_RED)
     # Row 1 has no deletion below it — gutter column blank there.
-    assert_equal(canvas.get(gx, 1).glyph, String(" "))
+    assert_equal(canvas.get(gutter_x, 1).glyph, String(" "))
 
 
 def test_editor_right_gutter_projects_full_file_when_scrolled() raises:
@@ -1647,9 +1647,9 @@ def test_editor_minimap_git_change_wins_over_spell_on_same_row() raises:
     # The right-edge cell on row 0 paints in the git-change color
     # (EDITOR_FG — the classic light gray under the default theme), not
     # the spell color (YELLOW).
-    var sq = canvas.get(39, 0)
-    assert_equal(sq.glyph, String("■"))
-    assert_equal(sq.attr.fg, EDITOR_FG)
+    var squiggle = canvas.get(39, 0)
+    assert_equal(squiggle.glyph, String("■"))
+    assert_equal(squiggle.attr.fg, EDITOR_FG)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -2156,7 +2156,7 @@ def test_editor_bracket_match_through_the_row_index() raises:
     editor.highlights.append(Highlight(0, 0, 1, highlight_string_attr()))
     editor.highlights.append(Highlight(1, 2, 5, highlight_string_attr()))
     editor._index_highlights()
-    var span = editor._hl_rows(1)
+    var span = editor._highlight_rows(1)
     assert_equal(span[1] - span[0], 2)
     editor.selections[0].row = 1
     editor.selections[0].col = 1  # outer '('
@@ -2180,14 +2180,14 @@ def test_editor_row_index_skips_the_order_list_when_in_row_order() raises:
     editor.highlights.append(Highlight(2, 0, 1, highlight_string_attr()))
     editor.highlights.append(Highlight(2, 1, 2, highlight_string_attr()))
     editor._index_highlights()
-    assert_equal(len(editor._hl_order), 0)
+    assert_equal(len(editor._highlight_order), 0)
     assert_true(editor._hl_indexed())
-    var none = editor._hl_rows(1)
+    var none = editor._highlight_rows(1)
     assert_equal(none[1] - none[0], 0)
-    var two = editor._hl_rows(2)
+    var two = editor._highlight_rows(2)
     assert_equal(two[1] - two[0], 2)
-    assert_equal(editor._hl_at(two[0]), 1)
-    assert_equal(editor._hl_at(two[0] + 1), 2)
+    assert_equal(editor._highlight_at(two[0]), 1)
+    assert_equal(editor._highlight_at(two[0] + 1), 2)
     # A row past the end isn't indexed, so positions stop matching indices.
     editor.highlights = HighlightList()
     editor.highlights.append(Highlight(7, 0, 1, highlight_string_attr()))
@@ -2195,17 +2195,17 @@ def test_editor_row_index_skips_the_order_list_when_in_row_order() raises:
     editor.highlights.append(Highlight(2, 0, 1, highlight_string_attr()))
     editor.highlights.append(Highlight(2, 1, 2, highlight_string_attr()))
     editor._index_highlights()
-    assert_equal(len(editor._hl_order), 3)
-    var zero = editor._hl_rows(0)
-    assert_equal(editor._hl_at(zero[0]), 1)
+    assert_equal(len(editor._highlight_order), 3)
+    var zero = editor._highlight_rows(0)
+    assert_equal(editor._highlight_at(zero[0]), 1)
     # Out of row order.
     editor.highlights = HighlightList()
     editor.highlights.append(Highlight(2, 0, 1, highlight_string_attr()))
     editor.highlights.append(Highlight(0, 0, 1, highlight_string_attr()))
     editor._index_highlights()
-    assert_equal(len(editor._hl_order), 2)
-    assert_equal(editor._hl_at(editor._hl_rows(0)[0]), 1)
-    assert_equal(editor._hl_at(editor._hl_rows(2)[0]), 0)
+    assert_equal(len(editor._highlight_order), 2)
+    assert_equal(editor._highlight_at(editor._highlight_rows(0)[0]), 1)
+    assert_equal(editor._highlight_at(editor._highlight_rows(2)[0]), 0)
 
 
 def test_editor_bracket_match_source_inside_string_returns_none() raises:
@@ -2302,13 +2302,13 @@ def test_editor_smooth_scroll_region_and_overdraw() raises:
     # Overdraw render at the current scroll_y. With scroll_y back at 10,
     # region row 0 carries buffer line 10 ("line 10").
     desktop.smooth_set(index, 10.0)
-    var rcols = interior.width()
-    var rrows = interior.height() + 2
-    var canvas = Canvas(rcols, rrows)
+    var right_cols = interior.width()
+    var right_rows = interior.height() + 2
+    var canvas = Canvas(right_cols, right_rows)
     canvas.clear(default_attr())
-    desktop.paint_editor_region(index, canvas, rcols, rrows, True)
+    desktop.paint_editor_region(index, canvas, right_cols, right_rows, True)
     var row0 = String("")
-    for x in range(rcols):
+    for x in range(right_cols):
         row0 = row0 + canvas.get(x, 0).glyph
     assert_true(String("line 10") in row0)
 
@@ -2378,10 +2378,10 @@ def test_kwarg_conceal_basic_python() raises:
 
 def test_kwarg_conceal_skips_statement_and_mismatch() raises:
     # Statement-level ``x = x`` is at paren depth 0 → never compressed.
-    var stmt = kwarg_conceal_ranges(
+    var statement = kwarg_conceal_ranges(
         String("x = x"), 0x3D, List[Tuple[Int, Int]](),
     )
-    assert_equal(len(stmt), 0)
+    assert_equal(len(statement), 0)
     # Inside parens but the names differ → not compressed.
     var diff = kwarg_conceal_ranges(
         String("foo(a=b)"), 0x3D, List[Tuple[Int, Int]](),
@@ -2391,10 +2391,10 @@ def test_kwarg_conceal_skips_statement_and_mismatch() raises:
 
 def test_kwarg_conceal_skips_strings_and_eq_eq() raises:
     # ``==`` comparison is not a keyword-arg separator.
-    var cmp = kwarg_conceal_ranges(
+    var comparison = kwarg_conceal_ranges(
         String("foo(a == a)"), 0x3D, List[Tuple[Int, Int]](),
     )
-    assert_equal(len(cmp), 0)
+    assert_equal(len(comparison), 0)
     # A ``name=name`` that lives inside a string span is masked out.
     var line = String("foo('a=a')")
     var spans = List[Tuple[Int, Int]]()

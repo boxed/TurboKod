@@ -286,9 +286,9 @@ struct StatusBar(Movable):
         if self.git_unpushed > 0:
             _ = painter.put_text(canvas, Point(x, y), String("↑"), Attr(GREEN, LIGHT_GRAY))
             x += 2
-            var ulbl = String(self.git_unpushed) + String(" unpushed")
-            _ = painter.put_text(canvas, Point(x, y), ulbl, description_attr)
-            x += display_columns(ulbl) + 2
+            var unpushed_label = String(self.git_unpushed) + String(" unpushed")
+            _ = painter.put_text(canvas, Point(x, y), unpushed_label, description_attr)
+            x += display_columns(unpushed_label) + 2
         # End of the cluster (exclusive). The trailing ``+ 2`` gap above is
         # included so the whole painted span — not just the last glyph — is
         # clickable; harmless when empty since start_x == end_x then.
@@ -345,12 +345,12 @@ struct StatusBar(Movable):
             if self.message_spinner:
                 rendered = _spinner_glyph_now() + String(" ") + self.message
             var msg_w = display_columns(rendered)
-            var mx = container_bounds.b.x - msg_w - 1
-            if mx < x + 1:
+            var message_x = container_bounds.b.x - msg_w - 1
+            if message_x < x + 1:
                 return
-            _ = painter.put_text(canvas, Point(mx, y), rendered, self.message_attr)
-            self._message_start_x = mx
-            self._message_end_x = mx + msg_w
+            _ = painter.put_text(canvas, Point(message_x, y), rendered, self.message_attr)
+            self._message_start_x = message_x
+            self._message_end_x = message_x + msg_w
 
     def update_hover(mut self, pos: Point, container_bounds: Rect):
         """Track whether the cursor is currently resting on the

@@ -84,15 +84,15 @@ def _decode_sgr_mouse(buffer: List[UInt8], start: Int, end: Int) -> String:
         else:              button_text = String("WheelUp")
     elif (raw & 32) != 0:
         button_text = String("Motion(")
-        var bn = raw & 3
-        if bn == 0:   button_text = button_text + String("Left)")
-        elif bn == 1: button_text = button_text + String("Middle)")
-        elif bn == 2: button_text = button_text + String("Right)")
+        var button_bits = raw & 3
+        if button_bits == 0:   button_text = button_text + String("Left)")
+        elif button_bits == 1: button_text = button_text + String("Middle)")
+        elif button_bits == 2: button_text = button_text + String("Right)")
         else:         button_text = button_text + String("None)")
     else:
-        var bn = raw & 3
-        if bn == 0:   button_text = String("Left")
-        elif bn == 1: button_text = String("Middle")
+        var button_bits = raw & 3
+        if button_bits == 0:   button_text = String("Left")
+        elif button_bits == 1: button_text = String("Middle")
         else:         button_text = String("Right")
     var mods = String("")
     if (raw & 4)  != 0: mods = mods + String("+Shift")
@@ -111,15 +111,15 @@ def _decode_sgr_mouse(buffer: List[UInt8], start: Int, end: Int) -> String:
 def _emit_burst(buffer: List[UInt8], n: Int):
     """Write one human-readable line per read() burst."""
     var hex_part = String("")
-    var asc_part = String("")
+    var ascii_part = String("")
     for offset in range(n):
         if offset > 0:
             hex_part = hex_part + String(" ")
-            asc_part = asc_part + String(" ")
+            ascii_part = ascii_part + String(" ")
         hex_part = hex_part + _hex_byte(buffer[offset])
-        asc_part = asc_part + _printable(buffer[offset])
+        ascii_part = ascii_part + _printable(buffer[offset])
     write_string(STDOUT_FD, String("[") + String(n) + String("B] ") + hex_part
-                            + String("  | ") + asc_part + String("\r\n"))
+                            + String("  | ") + ascii_part + String("\r\n"))
     # Try to also decode the burst as an SGR mouse report.
     var decoded = _decode_sgr_mouse(buffer, 0, n)
     if len(decoded.as_bytes()) > 0:
@@ -135,13 +135,13 @@ def main() raises:
         "\r\n"
     ))
 
-    var orig = alloc_zero_buffer(TERMIOS_SIZE)
-    if tcgetattr(STDIN_FD, orig) != 0:
+    var original = alloc_zero_buffer(TERMIOS_SIZE)
+    if tcgetattr(STDIN_FD, original) != 0:
         write_string(STDOUT_FD, String("tcgetattr failed; not a TTY?\r\n"))
         return
     var raw = alloc_zero_buffer(TERMIOS_SIZE)
     for offset in range(TERMIOS_SIZE):
-        raw[offset] = orig[offset]
+        raw[offset] = original[offset]
     cfmakeraw(raw)
     if tcsetattr(STDIN_FD, TCSANOW, raw) != 0:
         write_string(STDOUT_FD, String("tcsetattr failed\r\n"))
@@ -171,5 +171,5 @@ def main() raises:
     finally:
         write_string(STDOUT_FD, SEQ_ANY_EVENT_OFF)
         write_string(STDOUT_FD, SEQ_MOUSE_OFF)
-        _ = tcsetattr(STDIN_FD, TCSANOW, orig)
+        _ = tcsetattr(STDIN_FD, TCSANOW, original)
         write_string(STDOUT_FD, String("\r\nbye.\r\n"))

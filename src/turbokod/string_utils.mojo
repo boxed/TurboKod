@@ -1026,10 +1026,10 @@ def utf8_step_forward(text: String, col: Int) -> Int:
     var length = len(bytes)
     if col >= length:
         return length
-    var nxt = col + utf8_codepoint_size(Int(bytes[col]))
-    if nxt > length:
-        nxt = length
-    return nxt
+    var next_position = col + utf8_codepoint_size(Int(bytes[col]))
+    if next_position > length:
+        next_position = length
+    return next_position
 
 
 def past_empty_match(text: Span[UInt8, _], at: Int) -> Int:

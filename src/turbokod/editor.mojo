@@ -477,16 +477,16 @@ def _detect_line_ending(text: String) -> String:
     """
     var bytes = text.as_bytes()
     var length = len(bytes)
-    var lf_count = 0
+    var newline_count = 0
     var crlf_count = 0
     var offset = 0
     while offset < length:
         if bytes[offset] == 0x0A:
-            lf_count += 1
+            newline_count += 1
             if offset > 0 and bytes[offset - 1] == 0x0D:
                 crlf_count += 1
         offset += 1
-    if lf_count > 0 and crlf_count * 2 >= lf_count:
+    if newline_count > 0 and crlf_count * 2 >= newline_count:
         return String("crlf")
     return String("lf")
 
@@ -533,7 +533,7 @@ def _merged_mark(
 
 comptime _NO_EDIT = 1 << 60
 """``TextBuffer._edit_head`` / ``_edit_tail`` (and the editor's
-``_hl_clean_tail``) when nothing has been edited: more rows than any
+``_highlight_clean_tail``) when nothing has been edited: more rows than any
 buffer has."""
 
 
@@ -559,7 +559,7 @@ struct TextBuffer(Copyable, Movable):
     buffer starts as all edit. This is what lets the tokenizer (and
     anything else with per-row state) follow an edit that changes the line
     count instead of starting over. A row written through ``lines[r] =``
-    isn't seen here; ``Editor._mark_hl_dirty`` is told about those."""
+    isn't seen here; ``Editor._mark_highlight_dirty`` is told about those."""
     var _edit_tail: Int
 
     def __init__(out self):
@@ -738,45 +738,45 @@ struct TextBuffer(Copyable, Movable):
         if clamped_end_row == start_row and clamped_end_col < clamped_start_col:
             clamped_end_col = clamped_start_col
         var text_bytes = text.as_bytes()
-        var tn = len(text_bytes)
-        var first_nl = -1
-        var last_nl = -1
-        for offset in range(tn):
+        var text_length = len(text_bytes)
+        var first_newline = -1
+        var last_newline = -1
+        for offset in range(text_length):
             if text_bytes[offset] == 0x0A:
-                if first_nl < 0:
-                    first_nl = offset
-                last_nl = offset
-        var head_end = tn if first_nl < 0 else first_nl
+                if first_newline < 0:
+                    first_newline = offset
+                last_newline = offset
+        var head_end = text_length if first_newline < 0 else first_newline
         # The start row becomes head + the text up to its first newline
         # (+ the tail, with no newline); the tail goes on the last new row.
         var head = self.lines[start_row]
         var tail = self.lines[clamped_end_row]
         var head_bytes = head.as_bytes()
-        var tlb = tail.as_bytes()
+        var tail_bytes = tail.as_bytes()
         var tail_n = end_row_length - clamped_end_col
         var row0 = String()
-        row0.reserve_bytes(clamped_start_col + head_end + (tail_n if first_nl < 0 else 0))
+        row0.reserve_bytes(clamped_start_col + head_end + (tail_n if first_newline < 0 else 0))
         row0 += StringSpan(unsafe_from_utf8=head_bytes[0:clamped_start_col])
         row0 += StringSpan(unsafe_from_utf8=text_bytes[0:head_end])
         var rows = List[String]()
         var inserted_end_row = start_row
         var inserted_end_col: Int
-        if first_nl < 0:
+        if first_newline < 0:
             inserted_end_col = len(row0.as_bytes())
-            row0 += StringSpan(unsafe_from_utf8=tlb[clamped_end_col:end_row_length])
+            row0 += StringSpan(unsafe_from_utf8=tail_bytes[clamped_end_col:end_row_length])
         else:
-            var p = first_nl + 1
-            while p <= last_nl:
+            var p = first_newline + 1
+            while p <= last_newline:
                 var q = p
                 while text_bytes[q] != 0x0A:
                     q += 1
                 rows.append(String(StringSpan(unsafe_from_utf8=text_bytes[p:q])))
                 p = q + 1
             var last = String()
-            last.reserve_bytes(tn - last_nl - 1 + tail_n)
-            last += StringSpan(unsafe_from_utf8=text_bytes[last_nl + 1:tn])
+            last.reserve_bytes(text_length - last_newline - 1 + tail_n)
+            last += StringSpan(unsafe_from_utf8=text_bytes[last_newline + 1:text_length])
             inserted_end_col = len(last.as_bytes())
-            last += StringSpan(unsafe_from_utf8=tlb[clamped_end_col:end_row_length])
+            last += StringSpan(unsafe_from_utf8=tail_bytes[clamped_end_col:end_row_length])
             rows.append(last^)
             inserted_end_row = start_row + len(rows)
         if len(self.marks) > 0:
@@ -808,8 +808,8 @@ struct TextBuffer(Copyable, Movable):
             if row + 1 < len(self.lines):
                 _ = self.replace_range(row, length, row + 1, 0, String(""))
             return
-        var nxt = utf8_step_forward(self.lines[row], col)
-        _ = self.replace_range(row, col, row, nxt, String(""))
+        var next_position = utf8_step_forward(self.lines[row], col)
+        _ = self.replace_range(row, col, row, next_position, String(""))
 
     def delete_before(mut self, row: Int, col: Int) -> Tuple[Int, Int]:
         """Backspace one codepoint. Returns the new cursor (row, col)."""
@@ -1241,11 +1241,11 @@ def _file_is_test(path: String, globs: List[String]) -> Bool:
     var length = len(bytes)
     if length == 0:
         return False
-    var bn = 0
+    var base_start = 0
     for offset in range(length):
         if Int(bytes[offset]) == 0x2F:  # '/'
-            bn = offset + 1
-    var base = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(bn), length=length - bn)))
+            base_start = offset + 1
+    var base = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(base_start), length=length - base_start)))
     if len(globs) == 0:
         return _glob_match(base, String("test_*.py")) \
             or _glob_match(base, String("*_test.py"))
@@ -1340,16 +1340,16 @@ struct EditorSnapshot(Copyable, Movable):
         var p = 0
         while p < length and p < m and same_text(self.lines[p], base[p]):
             p += 1
-        var sfx = 0
-        while sfx < length - p and sfx < m - p \
-                and same_text(self.lines[length - 1 - sfx], base[m - 1 - sfx]):
-            sfx += 1
-        var middle = List[String](capacity=length - p - sfx)
-        for line_index in range(p, length - sfx):
+        var suffix_length = 0
+        while suffix_length < length - p and suffix_length < m - p \
+                and same_text(self.lines[length - 1 - suffix_length], base[m - 1 - suffix_length]):
+            suffix_length += 1
+        var middle = List[String](capacity=length - p - suffix_length)
+        for line_index in range(p, length - suffix_length):
             middle.append(self.lines[line_index])
         self.lines = middle^
         self.prefix = p
-        self.suffix = sfx
+        self.suffix = suffix_length
         self.is_delta = True
         self._stamp_size()
 
@@ -1452,16 +1452,16 @@ struct Editor(Copyable, Movable):
     # global visual-row coordinate to a (buffer line, sub-row) anchor in
     # O(log n) without re-wrapping the whole document every event.
     # Rebuilt lazily by ``_ensure_vis_metrics`` when the width / wrap mode
-    # changes or ``_vis_dirty`` is set by an edit. ``_vis_prefix[i]`` is the
-    # number of visual rows in buffer lines ``[0, i)``; ``_vis_prefix[-1]`` is
+    # changes or ``_visual_dirty`` is set by an edit. ``_visual_prefix[i]`` is the
+    # number of visual rows in buffer lines ``[0, i)``; ``_visual_prefix[-1]`` is
     # the document total (a line's own count is the difference of two).
     # Empty / unused when not wrapping (visual row == buffer line there, so
     # no table is needed). 32-bit and sized once: it is a row per buffer
     # line for as long as a wrapped file is open.
-    var _vis_prefix: List[Int32]
-    var _vis_w: Int
-    var _vis_mode: Int
-    var _vis_dirty: Bool
+    var _visual_prefix: List[Int32]
+    var _visual_width: Int
+    var _visual_mode: Int
+    var _visual_dirty: Bool
     # ``max_scroll_y`` under wrap, cached by ``clamp_scroll`` (every frame,
     # for every editor) against what it depends on, so the scroll bar's
     # call in the same frame and the frames after it don't re-wrap the
@@ -1511,17 +1511,17 @@ struct Editor(Copyable, Movable):
     var default_insert_final_newline: Int
     # Syntax highlighting overlay. ``_highlights_dirty`` makes the next
     # ``flush_highlights`` (driven by paint) re-tokenize;
-    # ``_hl_dirty_row`` says where to start re-tokenizing — every
+    # ``_highlight_dirty_row`` says where to start re-tokenizing — every
     # row below it potentially has stale state (block comment
     # opened, scope changed, etc.). 0 means "the whole buffer"
     # (the conservative default for operations that may have
     # touched any row, e.g. undo / redo / file load).
     var highlights: HighlightList
     var _highlights_dirty: Bool
-    var _hl_dirty_row: Int
-    # Companion to ``_hl_dirty_row``: how many rows at the *bottom* no
+    var _highlight_dirty_row: Int
+    # Companion to ``_highlight_dirty_row``: how many rows at the *bottom* no
     # edit has touched since the last flush, so the last edited row is
-    # ``line_count - 1 - _hl_clean_tail`` whatever the edits in between
+    # ``line_count - 1 - _highlight_clean_tail`` whatever the edits in between
     # did to the line count (``_NO_EDIT`` for none). An in-place
     # multi-row edit (toggle-comment, indent/dedent, multi-caret
     # typing) changes several rows' text, and without this the tokenizer
@@ -1532,21 +1532,21 @@ struct Editor(Copyable, Movable):
     # Edits that add or remove rows report theirs through
     # ``TextBuffer.take_edit_span``; ``flush_highlights`` takes the
     # smaller of the two.
-    var _hl_clean_tail: Int
-    var _hl_order: List[Int]
+    var _highlight_clean_tail: Int
+    var _highlight_order: List[Int]
     """Indices into ``highlights`` grouped by row (stable within a row):
-    row ``r``'s are ``_hl_order[_hl_row_start[r] : _hl_row_start[r + 1]]``.
+    row ``r``'s are ``_highlight_order[_highlight_row_start[r] : _highlight_row_start[r + 1]]``.
     Built by ``flush_highlights`` — the overlay passes can leave
     ``highlights`` out of row order — so paint and the bracket match look
     at one row's spans instead of scanning the whole file's. Empty when
     ``highlights`` is already in row order, as a tokenizer's output is:
-    position ``k`` is then index ``k`` (``_hl_at``), and the file's
+    position ``k`` is then index ``k`` (``_highlight_at``), and the file's
     highlights aren't shadowed by 8 bytes apiece."""
-    var _hl_row_start: List[Int32]
-    var _hl_indexed_n: Int
+    var _highlight_row_start: List[Int32]
+    var _highlight_indexed_count: Int
     """``len(highlights)`` when the index was built, ``-1`` for none. An
     index that doesn't match (highlights set some other way, or an edit
-    changed the row count since) isn't used: see ``_hl_rows``."""
+    changed the row count since) isn't used: see ``_highlight_rows``."""
     # Spell-check overlay. ``spell_highlights`` holds underline-only
     # ``Highlight`` entries painted *after* the syntax pass so a
     # misspelled word inside a comment stays cyan but gets a squiggle.
@@ -1782,7 +1782,7 @@ struct Editor(Copyable, Movable):
     # then re-derives the screen column from the caret's actual position.
     # Only consulted by the wrapped (``WRAP_SOFT``/``WRAP_SMART``) path;
     # ``WRAP_NONE`` keeps ``desired_col`` as a logical cell column.
-    var _vmove_streak: Bool
+    var _vertical_move_streak: Bool
     # ``compress_kwargs`` (Settings ▸ Editor) renders redundant ``name=name``
     # call arguments with the label concealed on every line that doesn't hold
     # a caret — a paint-time effect only; the buffer is never modified. The
@@ -1837,18 +1837,18 @@ struct Editor(Copyable, Movable):
     # that belong to no buffer line (``line_index = -1``): no line number, a red
     # background, their own (before-file) syntax, and the cursor can't land on
     # them. ``diff_phantom_buckets[a]`` lists the indices (into
-    # ``diff_phantom_text`` / ``diff_phantom_hl``) of the removed lines shown
+    # ``diff_phantom_text`` / ``diff_phantom_highlights``) of the removed lines shown
     # *before* after-file row ``a`` (index ``line_count`` = end of file).
     var diff_active: Bool
     var diff_phantom_text: List[String]
-    var diff_phantom_hl: List[List[Highlight]]
+    var diff_phantom_highlights: List[List[Highlight]]
     var diff_phantom_buckets: List[List[Int]]
     # Intra-line change emphasis (byte ranges that actually changed within a
-    # modified line). ``diff_phantom_emph`` is parallel to ``diff_phantom_text``
-    # (the removed side); ``diff_emph_by_row`` is indexed by after-file buffer
+    # modified line). ``diff_phantom_emphasis`` is parallel to ``diff_phantom_text``
+    # (the removed side); ``diff_emphasis_by_row`` is indexed by after-file buffer
     # row (the added side). Empty ⇒ whole-line change, no emphasis.
-    var diff_phantom_emph: List[List[Tuple[Int, Int]]]
-    var diff_emph_by_row: List[List[Tuple[Int, Int]]]
+    var diff_phantom_emphasis: List[List[Tuple[Int, Int]]]
+    var diff_emphasis_by_row: List[List[Tuple[Int, Int]]]
     # Git blame overlay. ``blame_lines[i]`` carries the short SHA and
     # author for buffer row ``i`` when the gutter is on; the list is
     # populated by the host (Desktop's ``EDITOR_TOGGLE_BLAME`` action
@@ -1946,22 +1946,22 @@ struct Editor(Copyable, Movable):
     var _typing_kind: Int
     # Multi-click tracking: consecutive presses on one (row, col).
     # Double-click selects the word under the pointer; triple-click
-    # selects the whole line. ``_dc_active`` / ``_tc_active`` stay True
+    # selects the whole line. ``_double_click_active`` / ``_triple_click_active`` stay True
     # until release or a press elsewhere; while set, drag-motion extends
     # in whole-word / whole-line units anchored to the originally clicked
-    # word (``_dc_anchor_*``) or row (``_tc_anchor_row``).
+    # word (``_double_click_anchor_*``) or row (``_triple_click_anchor_row``).
     var _clicks: ClickCycle
-    var _dc_active: Bool
-    var _dc_anchor_row: Int
-    var _dc_anchor_start: Int
-    var _dc_anchor_end: Int
-    var _tc_active: Bool
-    var _tc_anchor_row: Int
+    var _double_click_active: Bool
+    var _double_click_anchor_row: Int
+    var _double_click_anchor_start: Int
+    var _double_click_anchor_end: Int
+    var _triple_click_active: Bool
+    var _triple_click_anchor_row: Int
     # Per-buffer incremental tokenizer state: the last pass's highlights
     # and each row's end-of-line scope stack, so an edit re-tokenizes from
     # the dirty row. The grammars themselves live in the shared
     # ``GrammarRegistry`` that ``flush_highlights`` is handed.
-    var _hl_cache: HighlightCache
+    var _highlight_cache: HighlightCache
     # Compiled search state for Find / Find-Next / Replace. Cached rather
     # than rebuilt per call because a compiled regex is never reclaimed
     # (``OnigRegex`` has no destructor), so recompiling on every F3 leaked.
@@ -2129,10 +2129,10 @@ struct Editor(Copyable, Movable):
         self.scroll_x = 0
         self.scroll_sub = 0
         self.scroll_frac = 0.0
-        self._vis_prefix = List[Int32]()
-        self._vis_w = -1
-        self._vis_mode = -1
-        self._vis_dirty = True
+        self._visual_prefix = List[Int32]()
+        self._visual_width = -1
+        self._visual_mode = -1
+        self._visual_dirty = True
         self._max_scroll_y_cache = -1
         self._max_scroll_y_key = _WrapKey(0, 0, 0, 0, 0)
         self._longest_w = -1
@@ -2147,11 +2147,11 @@ struct Editor(Copyable, Movable):
         self.default_insert_final_newline = -1
         self.highlights = HighlightList()
         self._highlights_dirty = True
-        self._hl_dirty_row = 0
-        self._hl_clean_tail = _NO_EDIT
-        self._hl_order = List[Int]()
-        self._hl_row_start = List[Int32]()
-        self._hl_indexed_n = -1
+        self._highlight_dirty_row = 0
+        self._highlight_clean_tail = _NO_EDIT
+        self._highlight_order = List[Int]()
+        self._highlight_row_start = List[Int32]()
+        self._highlight_indexed_count = -1
         self.spell_highlights = List[Highlight]()
         self.spell_lines = List[Bool]()
         self._spell_text = List[String]()
@@ -2201,7 +2201,7 @@ struct Editor(Copyable, Movable):
         self.wrap_mode = WRAP_NONE
         self._big_buffer = False
         self.smart_wrap_comma_threshold = -1
-        self._vmove_streak = False
+        self._vertical_move_streak = False
         self.compress_kwargs = False
         self.caret_visible = True
         self._copy_flash_line = -1
@@ -2212,10 +2212,10 @@ struct Editor(Copyable, Movable):
         self.review_palette = List[UInt32]()
         self.diff_active = False
         self.diff_phantom_text = List[String]()
-        self.diff_phantom_hl = List[List[Highlight]]()
+        self.diff_phantom_highlights = List[List[Highlight]]()
         self.diff_phantom_buckets = List[List[Int]]()
-        self.diff_phantom_emph = List[List[Tuple[Int, Int]]]()
-        self.diff_emph_by_row = List[List[Tuple[Int, Int]]]()
+        self.diff_phantom_emphasis = List[List[Tuple[Int, Int]]]()
+        self.diff_emphasis_by_row = List[List[Tuple[Int, Int]]]()
         self.blame_lines = BlameTable()
         self.blame_visible = False
         self.git_changes_visible = False
@@ -2236,13 +2236,13 @@ struct Editor(Copyable, Movable):
         self._typing_last_ms = 0
         self._typing_kind = _RUN_INSERT
         self._clicks = ClickCycle()
-        self._dc_active = False
-        self._dc_anchor_row = 0
-        self._dc_anchor_start = 0
-        self._dc_anchor_end = 0
-        self._tc_active = False
-        self._tc_anchor_row = 0
-        self._hl_cache = HighlightCache()
+        self._double_click_active = False
+        self._double_click_anchor_row = 0
+        self._double_click_anchor_start = 0
+        self._double_click_anchor_end = 0
+        self._triple_click_active = False
+        self._triple_click_anchor_row = 0
+        self._highlight_cache = HighlightCache()
         self._search_cache = SearcherCache()
         self._smart_select_stack = List[Caret]()
         self._alt_armed = False
@@ -2368,7 +2368,7 @@ struct Editor(Copyable, Movable):
         Called from the render path (``Desktop.paint`` walks all
         editors before drawing). Edit methods on ``Editor`` no
         longer tokenize inline — they just set the dirty flag and
-        the dirty-row marker via ``_mark_hl_dirty``, so highlights
+        the dirty-row marker via ``_mark_highlight_dirty``, so highlights
         stay slightly stale between an edit and the next paint.
         Tests that need synchronous highlights call this directly.
 
@@ -2399,8 +2399,8 @@ struct Editor(Copyable, Movable):
         if self._big_buffer:
             self.highlights = HighlightList()
             self._highlights_dirty = False
-            self._hl_dirty_row = self.buffer.line_count()
-            self._hl_clean_tail = _NO_EDIT
+            self._highlight_dirty_row = self.buffer.line_count()
+            self._highlight_clean_tail = _NO_EDIT
             self._index_highlights()
             self.spell_highlights = List[Highlight]()
             self.spell_lines = List[Bool]()
@@ -2410,20 +2410,20 @@ struct Editor(Copyable, Movable):
         # the buffer saw happen to its rows: everything above the first
         # and below the last is as it was at the last flush.
         var last_edited = self.buffer.line_count() - 1 \
-            - min(self._hl_clean_tail, span[1])
+            - min(self._highlight_clean_tail, span[1])
         sync_highlights(
-            ext, self.buffer.lines, min(self._hl_dirty_row, span[0]),
-            registry, self._hl_cache, self.highlights,
+            ext, self.buffer.lines, min(self._highlight_dirty_row, span[0]),
+            registry, self._highlight_cache, self.highlights,
             max(last_edited, -1), need_row, slice_ms, view_top,
         )
         # Still dirty while rows wait their turn: the next paint resumes.
-        self._highlights_dirty = self._hl_cache.pending()
+        self._highlights_dirty = self._highlight_cache.pending()
         # Mark the cache as fully clean by parking the dirty row
         # past the end of the buffer. Any subsequent edit will
-        # bring it back to a real row via ``_mark_hl_dirty``, and the
+        # bring it back to a real row via ``_mark_highlight_dirty``, and the
         # clean tail back to a real count.
-        self._hl_dirty_row = self.buffer.line_count()
-        self._hl_clean_tail = _NO_EDIT
+        self._highlight_dirty_row = self.buffer.line_count()
+        self._highlight_clean_tail = _NO_EDIT
         self._index_highlights()
         speller.load_default()
         self._refresh_spell(speller)
@@ -2431,10 +2431,10 @@ struct Editor(Copyable, Movable):
     def highlights_pending(self) -> Bool:
         """A sliced tokenize pass has rows left (``flush_highlights``'
         ``need_row``): the host should keep the frames coming."""
-        return self._highlights_dirty and self._hl_cache.pending()
+        return self._highlights_dirty and self._highlight_cache.pending()
 
     def _index_highlights(mut self):
-        """Build ``_hl_order`` / ``_hl_row_start``: a counting sort of
+        """Build ``_highlight_order`` / ``_highlight_row_start``: a counting sort of
         ``highlights`` by row, O(highlights + rows)."""
         var n_rows = self.buffer.line_count()
         var start = List[Int32](length=n_rows + 1, fill=0)
@@ -2453,9 +2453,9 @@ struct Editor(Copyable, Movable):
         for row in range(n_rows):
             start[row + 1] += start[row]
         if in_order:
-            self._hl_order = List[Int]()
-            self._hl_row_start = start^
-            self._hl_indexed_n = length
+            self._highlight_order = List[Int]()
+            self._highlight_row_start = start^
+            self._highlight_indexed_count = length
             return
         var fill = List[Int](capacity=n_rows)
         for row in range(n_rows):
@@ -2466,33 +2466,33 @@ struct Editor(Copyable, Movable):
             if 0 <= r and r < n_rows:
                 order[fill[r]] = highlight_index
                 fill[r] += 1
-        self._hl_order = order^
-        self._hl_row_start = start^
-        self._hl_indexed_n = length
+        self._highlight_order = order^
+        self._highlight_row_start = start^
+        self._highlight_indexed_count = length
 
     def _hl_indexed(self) -> Bool:
-        """Whether ``_hl_order`` describes the current ``highlights``."""
-        return self._hl_indexed_n == len(self.highlights) \
-            and len(self._hl_row_start) == self.buffer.line_count() + 1
+        """Whether ``_highlight_order`` describes the current ``highlights``."""
+        return self._highlight_indexed_count == len(self.highlights) \
+            and len(self._highlight_row_start) == self.buffer.line_count() + 1
 
-    def _hl_rows(self, row: Int) -> Tuple[Int, Int]:
-        """``(lo, hi)`` such that ``_hl_at(k)`` for ``k`` in ``[lo, hi)``
+    def _highlight_rows(self, row: Int) -> Tuple[Int, Int]:
+        """``(lo, hi)`` such that ``_highlight_at(k)`` for ``k`` in ``[lo, hi)``
         covers every highlight on ``row``: row ``row``'s slice of the index,
         or (no usable index) every highlight, for the caller to filter by
         row."""
         if not self._hl_indexed():
             return (0, len(self.highlights))
-        if row < 0 or row + 1 >= len(self._hl_row_start):
+        if row < 0 or row + 1 >= len(self._highlight_row_start):
             return (0, 0)
         return (
-            Int(self._hl_row_start[row]), Int(self._hl_row_start[row + 1]),
+            Int(self._highlight_row_start[row]), Int(self._highlight_row_start[row + 1]),
         )
 
-    def _hl_at(self, k: Int) -> Int:
-        """The ``highlights`` index at position ``k`` of a ``_hl_rows``
+    def _highlight_at(self, k: Int) -> Int:
+        """The ``highlights`` index at position ``k`` of a ``_highlight_rows``
         range."""
-        if self._hl_indexed() and len(self._hl_order) > 0:
-            return self._hl_order[k]
+        if self._hl_indexed() and len(self._highlight_order) > 0:
+            return self._highlight_order[k]
         return k
 
     def _node_id(self, enclosing: List[String], leaf: String) -> String:
@@ -2523,8 +2523,8 @@ struct Editor(Copyable, Movable):
         if not _file_is_test(self.file_path, self.test_file_globs):
             return
         # Enclosing collectable Test classes: parallel (indent, name).
-        var stk_indent = List[Int]()
-        var stk_name = List[String]()
+        var open_indents = List[Int]()
+        var open_names = List[String]()
         var line_count = self.buffer.line_count()
         for row in range(line_count):
             var line = self.buffer.line(row)
@@ -2532,24 +2532,24 @@ struct Editor(Copyable, Movable):
             if indent >= len(line.as_bytes()):
                 continue  # blank / whitespace-only line
             # Pop classes we've dedented back out of.
-            while len(stk_indent) > 0 \
-                    and indent <= stk_indent[len(stk_indent) - 1]:
-                _ = stk_indent.pop()
-                _ = stk_name.pop()
+            while len(open_indents) > 0 \
+                    and indent <= open_indents[len(open_indents) - 1]:
+                _ = open_indents.pop()
+                _ = open_names.pop()
             # pytest collects only at module level (indent 0, no enclosing
             # class) or directly inside an enclosing Test class.
             var collectable: Bool
-            if len(stk_indent) == 0:
+            if len(open_indents) == 0:
                 collectable = indent == 0
             else:
-                collectable = indent > stk_indent[len(stk_indent) - 1]
+                collectable = indent > open_indents[len(open_indents) - 1]
             if _lit_at(line, indent, "class "):
-                var cname = _test_ident_at(line, indent + 6)
-                if collectable and _lit_at(cname, 0, "Test"):
+                var class_name = _test_ident_at(line, indent + 6)
+                if collectable and _lit_at(class_name, 0, "Test"):
                     self.test_rows.append(row)
-                    self.test_nodes.append(self._node_id(stk_name, cname))
-                    stk_indent.append(indent)
-                    stk_name.append(cname^)
+                    self.test_nodes.append(self._node_id(open_names, class_name))
+                    open_indents.append(indent)
+                    open_names.append(class_name^)
             else:
                 var doff = -1
                 if _lit_at(line, indent, "async def "):
@@ -2557,10 +2557,10 @@ struct Editor(Copyable, Movable):
                 elif _lit_at(line, indent, "def "):
                     doff = indent + 4
                 if doff >= 0:
-                    var fname = _test_ident_at(line, doff)
-                    if collectable and _lit_at(fname, 0, "test"):
+                    var function_name = _test_ident_at(line, doff)
+                    if collectable and _lit_at(function_name, 0, "test"):
                         self.test_rows.append(row)
-                        self.test_nodes.append(self._node_id(stk_name, fname))
+                        self.test_nodes.append(self._node_id(open_names, function_name))
 
     def _refresh_spell(mut self, speller: Speller):
         """Rebuild ``spell_highlights`` and ``spell_lines`` from the
@@ -2627,10 +2627,10 @@ struct Editor(Copyable, Movable):
         while pre < length and pre < old_n \
                 and same_text(lines[pre], self._spell_text[pre]):
             pre += 1
-        var suf = 0
-        while suf < length - pre and suf < old_n - pre \
-                and same_text(lines[length - 1 - suf], self._spell_text[old_n - 1 - suf]):
-            suf += 1
+        var suffix_length = 0
+        while suffix_length < length - pre and suffix_length < old_n - pre \
+                and same_text(lines[length - 1 - suffix_length], self._spell_text[old_n - 1 - suffix_length]):
+            suffix_length += 1
         # The runs: the unchanged rows' copied across, the rows between
         # re-checked. Rebuilt whole each time — a few integers a row.
         var old_start = List[Int32]()
@@ -2644,13 +2644,13 @@ struct Editor(Copyable, Movable):
             for col_index in range(Int(old_start[r]), Int(old_start[r + 1])):
                 run_cols.append(old_cols[col_index])
             run_start.append(Int32(len(run_cols)))
-        for r in range(pre, length - suf):
+        for r in range(pre, length - suffix_length):
             var found = find_misspelled_runs(speller, lines[r])
             for ref found_item in found:
                 run_cols.append(Int32(found_item[0]))
                 run_cols.append(Int32(found_item[1]))
             run_start.append(Int32(len(run_cols)))
-        for r in range(old_n - suf, old_n):
+        for r in range(old_n - suffix_length, old_n):
             for col_index in range(Int(old_start[r]), Int(old_start[r + 1])):
                 run_cols.append(old_cols[col_index])
             run_start.append(Int32(len(run_cols)))
@@ -2659,7 +2659,7 @@ struct Editor(Copyable, Movable):
         if length == old_n:
             # Same row count (typing, in-place edits): the changed rows'
             # text and flags are updated where they are.
-            for r in range(pre, length - suf):
+            for r in range(pre, length - suffix_length):
                 self._spell_text[r] = lines[r]
                 self._spell_directive[r] = has_spell_noinspection_directive(lines[r])
         else:
@@ -2670,10 +2670,10 @@ struct Editor(Copyable, Movable):
                 text.append(String())
                 swap(text[len(text) - 1], self._spell_text[r])
                 directive.append(self._spell_directive[r])
-            for r in range(pre, length - suf):
+            for r in range(pre, length - suffix_length):
                 text.append(lines[r])
                 directive.append(has_spell_noinspection_directive(lines[r]))
-            for r in range(old_n - suf, old_n):
+            for r in range(old_n - suffix_length, old_n):
                 text.append(String())
                 swap(text[len(text) - 1], self._spell_text[r])
                 directive.append(self._spell_directive[r])
@@ -2706,7 +2706,7 @@ struct Editor(Copyable, Movable):
         it re-check every row. The grammar pass hits the incremental cache
         so the extra cost is microseconds."""
         self._highlights_dirty = True
-        self._hl_dirty_row = 0
+        self._highlight_dirty_row = 0
 
     def set_document_highlights(mut self, var ranges: List[TextEditEntry]):
         """Replace the LSP document-highlight occurrence ranges. Each entry
@@ -2885,17 +2885,17 @@ struct Editor(Copyable, Movable):
         usual. (Assumes single-line ranges — the LSP word ranges are.)"""
         if self.read_only or len(ranges) < 2:
             return
-        var cr = self.selections[0].row
-        var cc = self.selections[0].col
+        var caret_row = self.selections[0].row
+        var caret_col = self.selections[0].col
         var host = -1
         for range_index in range(len(ranges)):
-            if cr == ranges[range_index].start_line and cc >= ranges[range_index].start_char \
-                    and cc <= ranges[range_index].end_char:
+            if caret_row == ranges[range_index].start_line and caret_col >= ranges[range_index].start_char \
+                    and caret_col <= ranges[range_index].end_char:
                 host = range_index
                 break
         if host < 0:
             return
-        var offset = cc - ranges[host].start_char
+        var offset = caret_col - ranges[host].start_char
         self.clear_extra_carets()
         for range_index in range(len(ranges)):
             if range_index == host:
@@ -2941,17 +2941,17 @@ struct Editor(Copyable, Movable):
                 kept.append(link)
         self.document_links = kept^
 
-    def _link_covers_template_tag(self, lk: TextEditEntry) -> Bool:
+    def _link_covers_template_tag(self, link: TextEditEntry) -> Bool:
         """True when the link's span contains a ``{%`` or ``{{`` opener."""
-        var nlines = self.buffer.line_count()
-        for row in range(lk.start_line, lk.end_line + 1):
-            if row < 0 or row >= nlines:
+        var line_count = self.buffer.line_count()
+        for row in range(link.start_line, link.end_line + 1):
+            if row < 0 or row >= line_count:
                 continue
             var line = self.buffer.line(row)
             var bytes = line.as_bytes()
             var length = len(bytes)
-            var lo = lk.start_char if row == lk.start_line else 0
-            var hi = lk.end_char if row == lk.end_line else length
+            var lo = link.start_char if row == link.start_line else 0
+            var hi = link.end_char if row == link.end_line else length
             if lo < 0:
                 lo = 0
             if hi > length:
@@ -2967,13 +2967,13 @@ struct Editor(Copyable, Movable):
         """Return the target uri of the document link covering ``(row,
         col)`` (buffer coordinates), or empty when none. Used by the host
         to open a link on Cmd+click instead of firing a definition."""
-        for ref lk in self.document_links:
-            if row < lk.start_line or row > lk.end_line:
+        for ref link in self.document_links:
+            if row < link.start_line or row > link.end_line:
                 continue
-            var lo = lk.start_char if row == lk.start_line else 0
-            var hi = lk.end_char if row == lk.end_line else col + 1
+            var lo = link.start_char if row == link.start_line else 0
+            var hi = link.end_char if row == link.end_line else col + 1
             if col >= lo and col < hi:
-                return lk.new_text
+                return link.new_text
         return String("")
 
     def set_diagnostics(mut self, var diagnostics: List[Diagnostic]):
@@ -3044,7 +3044,7 @@ struct Editor(Copyable, Movable):
         truth.
 
         ``from_row`` is the lowest row the edit could have touched
-        (passed through from ``_mark_hl_dirty``). ``line_delta`` is
+        (passed through from ``_mark_highlight_dirty``). ``line_delta`` is
         ``new_line_count - old_line_count``:
 
         * ``line_delta == 0`` (inline edit): no-op. The edited row's
@@ -3125,13 +3125,13 @@ struct Editor(Copyable, Movable):
         grammar download lands so the editor immediately picks up the
         newly-installed ``.tmLanguage.json`` instead of continuing to
         paint stale (or empty) highlights from before the download."""
-        self._hl_cache = HighlightCache()
+        self._highlight_cache = HighlightCache()
         self._highlights_dirty = True
-        self._hl_dirty_row = 0
+        self._highlight_dirty_row = 0
         # The language (so smart wrap) may have changed with the path.
         self._max_scroll_y_cache = -1
 
-    def _mark_hl_dirty(mut self, row: Int, max_row: Int = -1):
+    def _mark_highlight_dirty(mut self, row: Int, max_row: Int = -1):
         """Note that ``row`` (and possibly later rows) need
         re-tokenizing. The dirty pointer only ever moves *up*
         toward the top of the buffer — once row 5 is dirty,
@@ -3144,7 +3144,7 @@ struct Editor(Copyable, Movable):
         ``max_row`` is the *highest* row this edit touched, for
         in-place multi-row edits (toggle-comment, indent/dedent,
         multi-caret typing) that change several rows without changing
-        the line count. It feeds ``_hl_clean_tail`` so the incremental
+        the line count. It feeds ``_highlight_clean_tail`` so the incremental
         tokenizer doesn't early-exit before re-tokenizing every edited
         row. Defaults to ``row`` — a single-row edit's last row is its
         own. Rows an edit added or removed needn't be covered: the
@@ -3152,12 +3152,12 @@ struct Editor(Copyable, Movable):
         var r = row
         if r < 0:
             r = 0
-        if r < self._hl_dirty_row:
-            self._hl_dirty_row = r
+        if r < self._highlight_dirty_row:
+            self._highlight_dirty_row = r
         var hi = max_row if max_row >= r else r
         var below = max(self.buffer.line_count() - 1 - hi, 0)
-        if below < self._hl_clean_tail:
-            self._hl_clean_tail = below
+        if below < self._highlight_clean_tail:
+            self._highlight_clean_tail = below
         self._buffer_changed(r)
 
     def _buffer_changed(mut self, row: Int):
@@ -3167,7 +3167,7 @@ struct Editor(Copyable, Movable):
         self._highlights_dirty = True
         # A buffer edit can change wrap counts, so the smooth-scroll
         # visual-row metrics cache must rebuild on next access.
-        self._vis_dirty = True
+        self._visual_dirty = True
         self._longest_w = -1
         # Every code path that mutates the buffer eventually flows
         # through here — same hook drives the change-bar gutter so
@@ -3191,11 +3191,11 @@ struct Editor(Copyable, Movable):
 
     def _buffer_edited(mut self, row: Int, max_row: Int = -1):
         """An edit changed the buffer from ``row`` (to ``max_row``): mark
-        it modified and note the rows for re-tokenizing (``_mark_hl_dirty``).
+        it modified and note the rows for re-tokenizing (``_mark_highlight_dirty``).
         ``_restore`` is the one edit that doesn't come through here — it can
         land back on the saved bytes."""
         self.dirty = True
-        self._mark_hl_dirty(row, max_row)
+        self._mark_highlight_dirty(row, max_row)
 
     def refresh_highlights(mut self):
         """Mark highlights dirty so the next ``flush_highlights``
@@ -3209,7 +3209,7 @@ struct Editor(Copyable, Movable):
         Callers that need a synchronous refresh in test code can
         call ``flush_highlights(local_registry)`` instead.
         """
-        self._mark_hl_dirty(0)
+        self._mark_highlight_dirty(0)
 
     # --- undo / redo ------------------------------------------------------
 
@@ -3470,10 +3470,10 @@ struct Editor(Copyable, Movable):
         # Sort ascending by (row, col).
         _sort_carets(carets, False)
         # Dedupe: collapse runs of carets at the same (row, col).
-        var deduped = List[Caret]()
+        var unique = List[Caret]()
         for ref c in carets:
-            if len(deduped) > 0:
-                var previous = deduped[len(deduped) - 1]
+            if len(unique) > 0:
+                var previous = unique[len(unique) - 1]
                 if previous.row == c.row and previous.col == c.col:
                     # Keep whichever has the larger selection span;
                     # equal-span ties break in favor of the existing
@@ -3481,14 +3481,14 @@ struct Editor(Copyable, Movable):
                     var previous_span = _caret_anchor_span(previous)
                     var current_span = _caret_anchor_span(c)
                     if current_span > previous_span:
-                        deduped[len(deduped) - 1] = c
+                        unique[len(unique) - 1] = c
                     continue
-            deduped.append(c)
+            unique.append(c)
         # Selection-range merge pass.
-        if len(deduped) > 1:
+        if len(unique) > 1:
             var by_range = List[Caret]()
-            for ref edit in deduped:
-                by_range.append(edit)
+            for ref caret in unique:
+                by_range.append(caret)
             _sort_carets(by_range, True)
             var merged = List[Caret]()
             merged.append(by_range[0])
@@ -3503,8 +3503,8 @@ struct Editor(Copyable, Movable):
             # Re-sort by cursor (row, col) so the primary slot is the
             # topmost caret, matching the rest of the editor.
             _sort_carets(merged, False)
-            deduped = merged^
-        self.selections = deduped^
+            unique = merged^
+        self.selections = unique^
 
     def _add_caret(mut self, caret: Caret):
         """Append a caret and renormalize. Public-facing convenience for
@@ -3532,9 +3532,9 @@ struct Editor(Copyable, Movable):
         no-op off the buffer."""
         if row < 0 or row >= self.buffer.line_count():
             return
-        var dc = self.selections[0].desired_col
-        var nc = utf8_byte_of_cell(self.buffer.line(row), dc)
-        self._add_caret(Caret(row, nc, dc, row, nc))
+        var desired_col = self.selections[0].desired_col
+        var next_col = utf8_byte_of_cell(self.buffer.line(row), desired_col)
+        self._add_caret(Caret(row, next_col, desired_col, row, next_col))
 
     def _all_carets_inline_safe(
         self, op: Int,
@@ -3797,7 +3797,7 @@ struct Editor(Copyable, Movable):
         self.completion_is_message = False
 
     def patch_completion_item(
-        mut self, index: Int, var aux: List[TextEditEntry], detail: String,
+        mut self, index: Int, var extra_edits: List[TextEditEntry], detail: String,
     ):
         """Merge a ``completionItem/resolve`` result into the parked
         item at ``index`` — fill in the auto-import edits and detail the
@@ -3810,8 +3810,8 @@ struct Editor(Copyable, Movable):
             return
         if index < 0 or index >= len(self.completion_items):
             return
-        if len(aux) > 0:
-            self.completion_items[index].additional_text_edits = aux^
+        if len(extra_edits) > 0:
+            self.completion_items[index].additional_text_edits = extra_edits^
         if len(detail.as_bytes()) > 0:
             self.completion_items[index].detail = detail
         self.completion_items[index].resolved = True
@@ -3911,8 +3911,8 @@ struct Editor(Copyable, Movable):
             )
         if clamped_start_col < 0: clamped_start_col = 0
         var s_line = self.buffer.line(start_row)
-        var s_ln = len(s_line.as_bytes())
-        if clamped_start_col > s_ln: clamped_start_col = s_ln
+        var start_length = len(s_line.as_bytes())
+        if clamped_start_col > start_length: clamped_start_col = start_length
 
         var clamped_end_row = end_row
         var clamped_end_col = end_col
@@ -3923,9 +3923,9 @@ struct Editor(Copyable, Movable):
             clamped_end_row = n_lines - 1
             clamped_end_col = len(self.buffer.line(clamped_end_row).as_bytes())
         var e_line = self.buffer.line(clamped_end_row)
-        var e_ln = len(e_line.as_bytes())
+        var end_length = len(e_line.as_bytes())
         if clamped_end_col < 0: clamped_end_col = 0
-        if clamped_end_col > e_ln: clamped_end_col = e_ln
+        if clamped_end_col > end_length: clamped_end_col = end_length
         # A column inside a character (stale, or from a server counting
         # in other units) would split it into invalid UTF-8.
         clamped_start_col = utf8_floor(s_line, clamped_start_col)
@@ -3988,11 +3988,11 @@ struct Editor(Copyable, Movable):
         var item = self.completion_items[self.completion_selected].copy()
         var pre = self.selections[0].row
         var line = self.buffer.line(self.selections[0].row)
-        var ln = len(line.as_bytes())
+        var length = len(line.as_bytes())
         var start = self.completion_anchor_col
         var end = self.selections[0].col
-        if end > ln:
-            end = ln
+        if end > length:
+            end = length
         # Pick the widest sensible replacement span. Priority:
         # 1. LSP ``textEdit`` range — the server's authoritative answer.
         # 2. Longest typed-prefix overlap with ``insert_text`` — catches
@@ -4018,8 +4018,8 @@ struct Editor(Copyable, Movable):
             start = 0
         if end < start:
             end = start
-        if start > ln:
-            start = ln
+        if start > length:
+            start = length
         self._push_undo()
         self._typing_active = False
         # Replace the prefix span. Both ends go to a character boundary
@@ -4039,12 +4039,12 @@ struct Editor(Copyable, Movable):
         # lands fully above it — ``insert_text`` rarely contains '\n',
         # but the import edits do (they end with ``\n``), and without
         # the nudge the cursor would float into the wrong row.
-        var hl_low = pre
-        var hl_high = pre
+        var lowest_row = pre
+        var highest_row = pre
         self._apply_edits_description(
-            item.additional_text_edits.copy(), hl_low, hl_high,
+            item.additional_text_edits.copy(), lowest_row, highest_row,
         )
-        self._buffer_edited(hl_low, hl_high)
+        self._buffer_edited(lowest_row, highest_row)
         self.close_completion_popup()
         return True
 
@@ -4096,15 +4096,15 @@ struct Editor(Copyable, Movable):
         so a cursor parked just past the last letter still finds the
         word — typing usually leaves the cursor there."""
         for spell_highlight_index in range(len(self.spell_highlights)):
-            var hl = self.spell_highlights[spell_highlight_index]
-            if hl.row != self.selections[0].row:
+            var highlight = self.spell_highlights[spell_highlight_index]
+            if highlight.row != self.selections[0].row:
                 continue
-            if hl.col_start <= self.selections[0].col \
-                    and self.selections[0].col <= hl.col_end:
-                var line = self.buffer.line(hl.row)
+            if highlight.col_start <= self.selections[0].col \
+                    and self.selections[0].col <= highlight.col_end:
+                var line = self.buffer.line(highlight.row)
                 var bytes = line.as_bytes()
-                var lo = hl.col_start
-                var hi = hl.col_end
+                var lo = highlight.col_start
+                var hi = highlight.col_end
                 if lo < 0:
                     lo = 0
                 if hi > len(bytes):
@@ -4115,7 +4115,7 @@ struct Editor(Copyable, Movable):
                     StringSpan(unsafe_from_utf8=bytes[lo:hi])
                 )
                 return Optional[SpellActionRequest](
-                    SpellActionRequest(hl.row, lo, hi, word)
+                    SpellActionRequest(highlight.row, lo, hi, word)
                 )
         return Optional[SpellActionRequest]()
 
@@ -4142,8 +4142,8 @@ struct Editor(Copyable, Movable):
         var per_row = List[Int]()
         for ref diagnostic in diagnostics:
             var row = diagnostic.start_row
-            var sev = diagnostic.severity
-            if row < 0 or row >= n_lines or sev <= 0:
+            var severity = diagnostic.severity
+            if row < 0 or row >= n_lines or severity <= 0:
                 continue
             # A row per line only once there is something to flag: a
             # server publishes an empty set for every file it has open,
@@ -4152,8 +4152,8 @@ struct Editor(Copyable, Movable):
             if len(per_row) == 0:
                 per_row = List[Int](length=n_lines, fill=0)
             # Lower numeric value wins (1=Error beats 2=Warning).
-            if per_row[row] == 0 or sev < per_row[row]:
-                per_row[row] = sev
+            if per_row[row] == 0 or severity < per_row[row]:
+                per_row[row] = severity
         return per_row^
 
     def diagnostic_at_cursor(self) -> Optional[Diagnostic]:
@@ -4202,16 +4202,16 @@ struct Editor(Copyable, Movable):
         return self.apply_text_edits(edits^)
 
     def _apply_edits_description(
-        mut self, var edits: List[TextEditEntry], mut hl_low: Int,
-        mut hl_high: Int,
+        mut self, var edits: List[TextEditEntry], mut lowest_row: Int,
+        mut highest_row: Int,
     ):
         """Apply ``edits`` (buffer coordinates) without touching undo.
         They're sorted descending by start first, so applying one never
         shifts the coordinates of those still to come; every caret
         and its anchor are relocated past each edit (by the line delta when
         it ended above them, tracking the relocated tail when it ended on
-        their row). ``hl_low`` / ``hl_high`` are widened to the rows
-        touched, for ``_mark_hl_dirty``.
+        their row). ``lowest_row`` / ``highest_row`` are widened to the rows
+        touched, for ``_mark_highlight_dirty``.
 
         Inserts at the same position must come out in array order (LSP),
         so those are applied last first: each lands in front of the one
@@ -4235,18 +4235,18 @@ struct Editor(Copyable, Movable):
                     self.selections[selection_index].row, self.selections[selection_index].col,
                     res[1], res[2], res[0], res[3],
                 )
-                var anc = self._shift_pos_after_edit(
+                var anchor = self._shift_pos_after_edit(
                     self.selections[selection_index].anchor_row, self.selections[selection_index].anchor_col,
                     res[1], res[2], res[0], res[3],
                 )
                 self.selections[selection_index].row = current[0]
                 self.selections[selection_index].col = current[1]
-                self.selections[selection_index].anchor_row = anc[0]
-                self.selections[selection_index].anchor_col = anc[1]
-            if ed.start_line < hl_low:
-                hl_low = ed.start_line
-            if ed.end_line > hl_high:
-                hl_high = ed.end_line
+                self.selections[selection_index].anchor_row = anchor[0]
+                self.selections[selection_index].anchor_col = anchor[1]
+            if ed.start_line < lowest_row:
+                lowest_row = ed.start_line
+            if ed.end_line > highest_row:
+                highest_row = ed.end_line
 
     def apply_text_edits(mut self, var edits: List[TextEditEntry]) -> Bool:
         """Apply a flat ``TextEdit[]`` to this buffer. Used by formatting
@@ -4261,7 +4261,7 @@ struct Editor(Copyable, Movable):
             return False
         self._push_undo()
         self._typing_active = False
-        var hl_low = self.selections[0].row
+        var lowest_row = self.selections[0].row
         # High-water mark: the *highest* row any edit touches. A rename
         # replaces the symbol at several rows in place (no line-count
         # change), so without this the incremental tokenizer early-exits
@@ -4271,16 +4271,16 @@ struct Editor(Copyable, Movable):
         # reports itself (``TextBuffer.take_edit_span``), and
         # ``flush_highlights`` takes the more cautious of the two, so the
         # pre-edit ``end_line`` that ``_apply_edits_description`` tracks is enough.
-        var hl_high = -1
+        var highest_row = -1
         var finer = List[TextEditEntry]()
         for edit in edits:
             for f in self._finer_edits(edit):
                 finer.append(f)
-        self._apply_edits_description(finer^, hl_low, hl_high)
+        self._apply_edits_description(finer^, lowest_row, highest_row)
         # A caret inside a range taken out stays where it was: back into
         # the buffer with it, merged with any it now sits on
         self._install_carets(self.selections.copy())
-        self._buffer_edited(hl_low, hl_high)
+        self._buffer_edited(lowest_row, highest_row)
         return True
 
     def _finer_edits(self, e: TextEditEntry) -> List[TextEditEntry]:
@@ -4508,13 +4508,13 @@ struct Editor(Copyable, Movable):
         # where the lines used to live — so it's anchored on the marker
         # row and one row tall.
         var top_row = row if deletion else block.buf_start
-        var sr = self._screen_row_for(layout, top_row, 0)
+        var marker_row = self._screen_row_for(layout, top_row, 0)
         var new_count = 1 if deletion \
             else block.buf_end_excl - block.buf_start
         return Optional[GitRevertRequest](GitRevertRequest(
             row, anchor_x, anchor_y,
             view.a.x + self._total_gutter(),
-            (view.a.y + sr) if sr >= 0 else -1,
+            (view.a.y + marker_row) if marker_row >= 0 else -1,
             new_count, block.head_lines.copy(), deletion,
         ))
 
@@ -4896,13 +4896,13 @@ struct Editor(Copyable, Movable):
         # back to the global Settings ▸ Editor default. Both use ``-1``
         # for "unset", so the fallback only fires when neither source
         # has an opinion.
-        var tw = self.editorconfig.trim_trailing_whitespace
-        if tw < 0:
-            tw = self.default_trim_trailing_whitespace
-        var trim = tw == 1
-        var ifn = self.editorconfig.insert_final_newline
-        if ifn < 0:
-            ifn = self.default_insert_final_newline
+        var trim_setting = self.editorconfig.trim_trailing_whitespace
+        if trim_setting < 0:
+            trim_setting = self.default_trim_trailing_whitespace
+        var trim = trim_setting == 1
+        var newline_setting = self.editorconfig.insert_final_newline
+        if newline_setting < 0:
+            newline_setting = self.default_insert_final_newline
         var sep = self.editorconfig.line_separator()
         var line_count = self.buffer.line_count()
         # ``has_trailing_newline``: by buffer convention, a file that ends
@@ -4910,10 +4910,10 @@ struct Editor(Copyable, Movable):
         var has_trailing_newline = line_count > 0 \
             and len(self.buffer.line(line_count - 1).as_bytes()) == 0
         var emit_count = line_count
-        if ifn == 1 and not has_trailing_newline:
+        if newline_setting == 1 and not has_trailing_newline:
             # Pretend there's an extra empty line at the end.
             emit_count = line_count + 1
-        elif ifn == 0 and has_trailing_newline:
+        elif newline_setting == 0 and has_trailing_newline:
             # Drop the trailing empty line.
             emit_count = line_count - 1
         # Accumulate into a byte buffer (same O(N) reason as
@@ -5065,7 +5065,7 @@ struct Editor(Copyable, Movable):
         if not searcher.usable():
             return 0
         var count = 0
-        var rlen = len(replacement.as_bytes())
+        var replacement_length = len(replacement.as_bytes())
         for row in range(self.buffer.line_count()):
             var m = searcher.search(self.buffer.lines[row], 0)
             if not m:
@@ -5076,23 +5076,23 @@ struct Editor(Copyable, Movable):
             var bytes = line.as_bytes()
             var h = len(bytes)
             var rebuilt = String()
-            rebuilt.reserve_bytes(h + rlen)
+            rebuilt.reserve_bytes(h + replacement_length)
             var seg_start = 0
             while m:
-                var mv = m.value()
-                if mv.start > seg_start:
-                    rebuilt += StringSpan(unsafe_from_utf8=bytes[seg_start:mv.start])
+                var found = m.value()
+                if found.start > seg_start:
+                    rebuilt += StringSpan(unsafe_from_utf8=bytes[seg_start:found.start])
                 rebuilt += replacement
                 count += 1
                 var pos: Int
-                if mv.end == mv.start:
+                if found.end == found.start:
                     # Zero-width match (regex mode only): advance one
                     # character so the loop can't spin forever.
-                    seg_start = mv.start
-                    pos = past_empty_match(bytes, mv.start)
+                    seg_start = found.start
+                    pos = past_empty_match(bytes, found.start)
                 else:
-                    seg_start = mv.end
-                    pos = mv.end
+                    seg_start = found.end
+                    pos = found.end
                 if pos > h:
                     break
                 m = searcher.search(line, pos)
@@ -5106,8 +5106,8 @@ struct Editor(Copyable, Movable):
             # Clamp the cursor (line lengths may have changed under it).
             var max_row = self.buffer.line_count() - 1
             if self.selections[0].row > max_row: self.selections[0].row = max_row
-            var nlen = self.buffer.line_length(self.selections[0].row)
-            if self.selections[0].col > nlen: self.selections[0].col = nlen
+            var line_length = self.buffer.line_length(self.selections[0].row)
+            if self.selections[0].col > line_length: self.selections[0].col = line_length
             self.selections[0].anchor_row = self.selections[0].row
             self.selections[0].anchor_col = self.selections[0].col
         return count
@@ -5179,33 +5179,33 @@ struct Editor(Copyable, Movable):
             var line = self.buffer.line(row)
             var bytes = line.as_bytes()
             var length = len(bytes)
-            var rm = 0
+            var removed_count = 0
             if length > 0 and bytes[0] == 0x09:  # leading tab
-                rm = 1
+                removed_count = 1
             else:
-                while rm < width and rm < length and bytes[rm] == 0x20:  # leading space
-                    rm += 1
-            removed.append(rm)
-            if rm > 0:
+                while removed_count < width and removed_count < length and bytes[removed_count] == 0x20:  # leading space
+                    removed_count += 1
+            removed.append(removed_count)
+            if removed_count > 0:
                 any_change = True
         if not any_change:
             return
         self._push_undo()
         for row in range(start_row, end_row + 1):
-            var rm = removed[row - start_row]
-            if rm > 0:
+            var removed_count = removed[row - start_row]
+            if removed_count > 0:
                 var line = self.buffer.line(row)
-                self.buffer.lines[row] = byte_slice(line, rm, len(line.as_bytes()))
+                self.buffer.lines[row] = byte_slice(line, removed_count, len(line.as_bytes()))
         if self.selections[0].row >= start_row and self.selections[0].row <= end_row:
-            var rm_c = removed[self.selections[0].row - start_row]
-            var nc = self.selections[0].col - rm_c
-            if nc < 0: nc = 0
-            self.selections[0].col = nc
+            var removed_at_caret = removed[self.selections[0].row - start_row]
+            var next_col = self.selections[0].col - removed_at_caret
+            if next_col < 0: next_col = 0
+            self.selections[0].col = next_col
         if self.selections[0].anchor_row >= start_row and self.selections[0].anchor_row <= end_row:
-            var rm_a = removed[self.selections[0].anchor_row - start_row]
-            var nca = self.selections[0].anchor_col - rm_a
-            if nca < 0: nca = 0
-            self.selections[0].anchor_col = nca
+            var removed_at_anchor = removed[self.selections[0].anchor_row - start_row]
+            var anchor_col = self.selections[0].anchor_col - removed_at_anchor
+            if anchor_col < 0: anchor_col = 0
+            self.selections[0].anchor_col = anchor_col
         self.selections[0].desired_col = utf8_cell_of_byte(
             self.buffer.line(self.selections[0].row), self.selections[0].col,
         )
@@ -5231,22 +5231,22 @@ struct Editor(Copyable, Movable):
         # from a server or the nav history can be stale, and typing there
         # would split the character into invalid UTF-8.
         var trow = min(max(row, 0), self.buffer.line_count() - 1)
-        var tcol = utf8_floor(self.buffer.lines[trow], col)
+        var target_col = utf8_floor(self.buffer.lines[trow], col)
         if len(self.folded_starts) > 0 and self._is_row_hidden(trow):
             trow = self._next_visible_row(trow, False)
-            var tl = self.buffer.line_length(trow)
-            if tcol > tl:
-                tcol = tl
+            var line_length = self.buffer.line_length(trow)
+            if target_col > line_length:
+                target_col = line_length
         self.selections[0].row = trow
-        self.selections[0].col = tcol
+        self.selections[0].col = target_col
         if set_desired_col:
-            self.selections[0].desired_col = utf8_cell_of_byte(self.buffer.line(trow), tcol)
+            self.selections[0].desired_col = utf8_cell_of_byte(self.buffer.line(trow), target_col)
             # A horizontal/positional move ends any vertical streak, so the
             # next up/down re-derives its screen column from here.
-            self._vmove_streak = False
+            self._vertical_move_streak = False
         if not extend:
             self.selections[0].anchor_row = trow
-            self.selections[0].anchor_col = tcol
+            self.selections[0].anchor_col = target_col
 
     # --- view options ------------------------------------------------------
 
@@ -5537,14 +5537,14 @@ struct Editor(Copyable, Movable):
         for li in range(max(start, 0), end):
             var rank = 7
             if li < n_diagnostic:
-                var sev = self.diagnostic_lines[li]
-                if sev == DIAGNOSTIC_SEVERITY_ERROR:
+                var severity = self.diagnostic_lines[li]
+                if severity == DIAGNOSTIC_SEVERITY_ERROR:
                     rank = 0
-                elif sev == DIAGNOSTIC_SEVERITY_WARNING:
+                elif severity == DIAGNOSTIC_SEVERITY_WARNING:
                     rank = 1
-                elif sev == DIAGNOSTIC_SEVERITY_INFO:
+                elif severity == DIAGNOSTIC_SEVERITY_INFO:
                     rank = 5
-                elif sev == DIAGNOSTIC_SEVERITY_HINT:
+                elif severity == DIAGNOSTIC_SEVERITY_HINT:
                     rank = 6
             if rank > 2 and marks and self.buffer.is_marked(li):
                 rank = 2
@@ -5674,14 +5674,14 @@ struct Editor(Copyable, Movable):
     ):
         """Minimap-column branch of ``_update_tooltip``."""
         var sy = pos.y - view.a.y
-        var rng = self._minimap_buf_range_for_screen_row(sy, view.height())
-        var mark = self._minimap_first_mark(rng[0], rng[1])
+        var row_range = self._minimap_buf_range_for_screen_row(sy, view.height())
+        var mark = self._minimap_first_mark(row_range[0], row_range[1])
         var kind = mark[0]
         if kind == 0:
             return
         var buf_row = mark[1]
         if buf_row < 0:
-            buf_row = rng[0]
+            buf_row = row_range[0]
         self._tooltip_kind = kind
         self._tooltip_buf_row = buf_row
         self._tooltip_x = pos.x
@@ -5779,16 +5779,16 @@ struct Editor(Copyable, Movable):
         if not resolved:
             self._clear_hover_candidate()
             return
-        var rc = resolved.value()
-        var row = rc[0]
-        var byte_col = rc[1]
-        var seg_byte_start = rc[2]
-        var seg_byte_end = rc[3]
-        var seg_x0 = rc[4]
+        var hit = resolved.value()
+        var row = hit[0]
+        var byte_col = hit[1]
+        var seg_byte_start = hit[2]
+        var seg_byte_end = hit[3]
+        var seg_x0 = hit[4]
         var line = self.buffer.line(row)
-        var rng = word_range_at(line, byte_col)
-        var word_start = rng[0]
-        var word_end = rng[1]
+        var word_range = word_range_at(line, byte_col)
+        var word_start = word_range[0]
+        var word_end = word_range[1]
         if word_end <= word_start:
             self._clear_hover_candidate()
             return
@@ -5890,14 +5890,14 @@ struct Editor(Copyable, Movable):
         (painted from ``text_x0`` / ``top``), or empty when no visual row
         of the layout holds it. Unclipped: callers check it against their
         content area. The one place the caret / anchor geometry lives."""
-        var sr = self._screen_row_for(layout, row, col)
-        if sr < 0:
+        var screen_row = self._screen_row_for(layout, row, col)
+        if screen_row < 0:
             return Optional[Point]()
-        var x = text_x0 + layout[sr].indent_cells + _seg_cell_of_byte(
-            self.buffer.lines[row], layout[sr].byte_start,
-            layout[sr].byte_end, col,
+        var x = text_x0 + layout[screen_row].indent_cells + _seg_cell_of_byte(
+            self.buffer.lines[row], layout[screen_row].byte_start,
+            layout[screen_row].byte_end, col,
         )
-        return Optional[Point](Point(x, top + sr))
+        return Optional[Point](Point(x, top + screen_row))
 
     def _screen_point_of(
         self, view: Rect, row: Int, col: Int,
@@ -5917,13 +5917,13 @@ struct Editor(Copyable, Movable):
         var content_h = view.height()
         var content_w = self._content_width(view)
         var layout = self._layout_lines(content_h, content_w)
-        var pt = self._layout_point(layout, text_x0, view.a.y, row, col)
-        guard case .some(p) = pt else:
+        var point = self._layout_point(layout, text_x0, view.a.y, row, col)
+        guard case .some(p) = point else:
             return miss
         if not (view.a.x <= p.x and p.x < content_right
                 and view.a.y <= p.y and p.y < content_bottom):
             return miss
-        return pt
+        return point
 
     def request_context_menu_at_cursor(mut self, view: Rect) -> Bool:
         """Stash an ``EditorContextMenuRequest`` anchored at the primary
@@ -5933,8 +5933,8 @@ struct Editor(Copyable, Movable):
         var row = self.selections[0].row
         var col = self.selections[0].col
         var word = word_at(self.buffer.line(row), col)
-        var pt_opt = self._cursor_screen_point(view)
-        guard case .some(pt) = pt_opt else:
+        var anchor_point = self._cursor_screen_point(view)
+        guard case .some(pt) = anchor_point else:
             return False
         self.pending_context_menu = Optional[EditorContextMenuRequest](
             EditorContextMenuRequest(row, col, word, pt.x, pt.y),
@@ -6032,14 +6032,14 @@ struct Editor(Copyable, Movable):
             return False
         var sy = pos.y - view.a.y
         var content_h = view.height()
-        var rng = self._minimap_buf_range_for_screen_row(sy, content_h)
-        if rng[0] >= rng[1]:
+        var row_range = self._minimap_buf_range_for_screen_row(sy, content_h)
+        if row_range[0] >= row_range[1]:
             return False
-        var mark = self._minimap_first_mark(rng[0], rng[1])
+        var mark = self._minimap_first_mark(row_range[0], row_range[1])
         var kind = mark[0]
         var buf_row = mark[1]
         if buf_row < 0:
-            buf_row = rng[0]
+            buf_row = row_range[0]
         var n_lines = self.buffer.line_count()
         if buf_row >= n_lines:
             buf_row = n_lines - 1
@@ -6083,14 +6083,14 @@ struct Editor(Copyable, Movable):
         if last > n_items:
             last = n_items
         for completion_item_index in range(first, last):
-            var lw = display_columns(self.completion_items[completion_item_index].label)
-            if lw > longest_label:
-                longest_label = lw
-            var kw = display_columns(_completion_kind_name(
+            var label_width = display_columns(self.completion_items[completion_item_index].label)
+            if label_width > longest_label:
+                longest_label = label_width
+            var kind_width = display_columns(_completion_kind_name(
                 self.completion_items[completion_item_index].kind,
             ))
-            if kw > longest_kind:
-                longest_kind = kw
+            if kind_width > longest_kind:
+                longest_kind = kind_width
         var kind_col_w = longest_kind + 2 if longest_kind > 0 else 0
         var width: Int
         if kind_col_w > 0:
@@ -6138,14 +6138,14 @@ struct Editor(Copyable, Movable):
         var content_h = view.height()
         var content_w = self._content_width(view)
         var layout = self._layout_lines(content_h, content_w)
-        var pt = self._layout_point(
+        var point = self._layout_point(
             layout, view.a.x + total_gutter, view.a.y,
             self.completion_anchor_row, self.completion_anchor_col,
         )
-        if not pt:
+        if not point:
             return Optional[Rect]()
         return Optional[Rect](
-            self._completion_popup_rect_at(view, pt.value().x, pt.value().y)
+            self._completion_popup_rect_at(view, point.value().x, point.value().y)
         )
 
     def _paint_completion_popup_at(
@@ -6176,11 +6176,11 @@ struct Editor(Copyable, Movable):
         if last > n_items:
             last = n_items
         for completion_item_index in range(first, last):
-            var kw = len(_completion_kind_name(
+            var kind_width = len(_completion_kind_name(
                 self.completion_items[completion_item_index].kind
             ).as_bytes())
-            if kw > longest_kind:
-                longest_kind = kw
+            if kind_width > longest_kind:
+                longest_kind = kind_width
         var kind_col_w = longest_kind + 2 if longest_kind > 0 else 0
         var rect = self._completion_popup_rect_at(view, anchor_x, anchor_y)
         var attr = Attr(BLACK, LIGHT_GRAY)
@@ -6216,22 +6216,22 @@ struct Editor(Copyable, Movable):
             var index = self.completion_scroll + row
             if index >= n_items:
                 break
-            var ty = rect.a.y + row
+            var item_y = rect.a.y + row
             var item = self.completion_items[index].copy()
-            var is_hl = (index == self.completion_selected)
-            var row_attr = selected_attr if is_hl else attr
-            if is_hl:
+            var is_highlighted = (index == self.completion_selected)
+            var row_attr = selected_attr if is_highlighted else attr
+            if is_highlighted:
                 # Selection spans the left pad, label area, and the
                 # pad-before-kind cell. When there's no kind column we
                 # extend to the right pad so the whole row is green.
                 var selection_right = kind_col_left if kind_col_w > 0 else rect.b.x
                 pop_painter.fill(
-                    canvas, Rect(rect.a.x, ty, selection_right, ty + 1),
+                    canvas, Rect(rect.a.x, item_y, selection_right, item_y + 1),
                     String(" "), row_attr,
                 )
             if kind_col_w > 0:
                 pop_painter.fill(
-                    canvas, Rect(kind_col_left, ty, rect.b.x, ty + 1),
+                    canvas, Rect(kind_col_left, item_y, rect.b.x, item_y + 1),
                     String(" "), kind_attr,
                 )
             var label = item.label
@@ -6243,12 +6243,12 @@ struct Editor(Copyable, Movable):
                 # columns so a multi-byte label isn't sliced mid-codepoint.
                 label = truncate_to_columns(label, max_label - 1) + String("…")
             _ = pop_painter.put_text(
-                canvas, Point(label_left, ty),
+                canvas, Point(label_left, item_y),
                 label, row_attr,
             )
             if kind_col_w > 0:
                 _ = pop_painter.put_text(
-                    canvas, Point(kind_col_left + 1, ty),
+                    canvas, Point(kind_col_left + 1, item_y),
                     _completion_kind_name(item.kind), kind_attr,
                 )
 
@@ -6443,8 +6443,8 @@ struct Editor(Copyable, Movable):
         var col = 0
         while col < len(line) and (line[col] == 0x20 or line[col] == 0x09):
             col += 1
-        var pt_opt = self._screen_point_of(view, self._save_notice_row, col)
-        guard case .some(pt) = pt_opt else:
+        var anchor_point = self._screen_point_of(view, self._save_notice_row, col)
+        guard case .some(pt) = anchor_point else:
             return None
         # Rows under the sticky-scroll band are as good as scrolled away.
         var top = view.a.y + self.sticky_row_count(view)
@@ -6579,40 +6579,40 @@ struct Editor(Copyable, Movable):
         if max_rows < 0:
             max_rows = 0
         var n_lines = self.buffer.line_count()
-        var br = self.scroll_y
+        var buf_row = self.scroll_y
         if self.wrap_mode == WRAP_NONE:
             var out = List[VisualLine]()
-            while br < n_lines and len(out) < max_rows:
+            while buf_row < n_lines and len(out) < max_rows:
                 # Inline-diff: weave in the removed (phantom) rows that belong
                 # just before this after-file row. Phantom VisualLines carry
                 # ``line_index = -1`` (no buffer line → no line number) and stash
                 # their phantom-store index in ``byte_start``.
-                if self.diff_active and br < len(self.diff_phantom_buckets):
-                    for pk in range(len(self.diff_phantom_buckets[br])):
+                if self.diff_active and buf_row < len(self.diff_phantom_buckets):
+                    for phantom_index in range(len(self.diff_phantom_buckets[buf_row])):
                         if len(out) >= max_rows:
                             break
                         out.append(VisualLine(
-                            -1, self.diff_phantom_buckets[br][pk], 0, 0, 0, 0,
+                            -1, self.diff_phantom_buckets[buf_row][phantom_index], 0, 0, 0, 0,
                         ))
                     if len(out) >= max_rows:
                         return out^
                 # Skip rows hidden inside a collapsed fold (the start line
                 # is never hidden, so the fold header still renders).
-                if self._is_row_hidden(br):
-                    br += 1
+                if self._is_row_hidden(buf_row):
+                    buf_row += 1
                     continue
-                var n = self.buffer.line_length(br)
-                out.append(VisualLine(br, self.scroll_x, n, 0, 0, 0))
-                br += 1
+                var n = self.buffer.line_length(buf_row)
+                out.append(VisualLine(buf_row, self.scroll_x, n, 0, 0, 0))
+                buf_row += 1
             # Phantoms anchored past the last line (deletions at end of file)
             # show once we've scrolled to the bottom.
-            if self.diff_active and br >= n_lines \
+            if self.diff_active and buf_row >= n_lines \
                     and n_lines < len(self.diff_phantom_buckets):
-                for pk in range(len(self.diff_phantom_buckets[n_lines])):
+                for phantom_index in range(len(self.diff_phantom_buckets[n_lines])):
                     if len(out) >= max_rows:
                         break
                     out.append(VisualLine(
-                        -1, self.diff_phantom_buckets[n_lines][pk], 0, 0, 0, 0,
+                        -1, self.diff_phantom_buckets[n_lines][phantom_index], 0, 0, 0, 0,
                     ))
             return out^
         var w = text_width
@@ -6648,15 +6648,15 @@ struct Editor(Copyable, Movable):
         var pt = self._layout_point(layout, text_x0, view.a.y, row, col)
         if not pt:
             return
-        var sx = pt.value().x
-        var sy = pt.value().y
-        if not (sx < content_right
-                and view.a.y <= sy and sy < content_bottom):
+        var caret_x = pt.value().x
+        var caret_y = pt.value().y
+        if not (caret_x < content_right
+                and view.a.y <= caret_y and caret_y < content_bottom):
             return
         if col < self.buffer.line_length(row):
-            painter.set_attr(canvas, sx, sy, Attr(CARET_FG, CARET_BG))
+            painter.set_attr(canvas, caret_x, caret_y, Attr(CARET_FG, CARET_BG))
         else:
-            painter.set(canvas, sx, sy, Cell(String(" "), Attr(CARET_FG, CARET_BG), 1))
+            painter.set(canvas, caret_x, caret_y, Cell(String(" "), Attr(CARET_FG, CARET_BG), 1))
 
     def _paint_attr_at(
         self, mut canvas: Canvas, painter: Painter, view: Rect,
@@ -6690,9 +6690,9 @@ struct Editor(Copyable, Movable):
         fallback tokenizer in ``highlight.mojo`` does the same."""
         var s_attr = highlight_string_attr()
         var c_attr = highlight_comment_attr()
-        var span = self._hl_rows(row)
+        var span = self._highlight_rows(row)
         for highlight_index in range(span[0], span[1]):
-            var h = self.highlights[self._hl_at(highlight_index)]
+            var h = self.highlights[self._highlight_at(highlight_index)]
             if h.row != row:
                 continue
             if not (h.col_start <= col and col < h.col_end):
@@ -6769,10 +6769,10 @@ struct Editor(Copyable, Movable):
         var c = col + 1 if forward else col - 1
         while r != stop:
             var bytes = self.buffer.lines[r].as_bytes()
-            var ln = len(bytes)
-            if not forward and c >= ln:
-                c = ln - 1
-            while 0 <= c and c < ln:
+            var length = len(bytes)
+            if not forward and c >= length:
+                c = length - 1
+            while 0 <= c and c < length:
                 var b = Int(bytes[c])
                 if (b == near or b == far) and not (
                     skip_scopes and self._bracket_in_skip_scope(r, c)
@@ -6802,21 +6802,21 @@ struct Editor(Copyable, Movable):
         to the *next* segment (so a caret parked at a wrap point shows
         up at the start of the next visual line, matching most
         editors)."""
-        for sr in range(len(layout)):
-            var br = layout[sr].line_index
-            if br != row:
+        for screen_row in range(len(layout)):
+            var buf_row = layout[screen_row].line_index
+            if buf_row != row:
                 continue
-            var sb = layout[sr].byte_start
-            var eb = layout[sr].byte_end
-            var is_last = (sr + 1 >= len(layout)) or (
-                layout[sr + 1].line_index != row
+            var segment_start = layout[screen_row].byte_start
+            var segment_end = layout[screen_row].byte_end
+            var is_last = (screen_row + 1 >= len(layout)) or (
+                layout[screen_row + 1].line_index != row
             )
-            if col < sb:
+            if col < segment_start:
                 continue
-            if col < eb:
-                return sr
+            if col < segment_end:
+                return screen_row
             if is_last:
-                return sr
+                return screen_row
         return -1
 
     # --- painting ----------------------------------------------------------
@@ -6824,7 +6824,7 @@ struct Editor(Copyable, Movable):
     def _concealed_display_rows(
         self,
         layout: List[VisualLine],
-        hl_buckets: List[List[Int]],
+        highlight_buckets: List[List[Int]],
         vis_lo: Int,
         carets: List[Caret],
         bracket_rows: List[Int],
@@ -6859,8 +6859,8 @@ struct Editor(Copyable, Movable):
         if self.compress_kwargs and not self.review_mode:
             sep = kwarg_separator_for_extension(extension_of(self.file_path))
         for visual_index in range(len(layout)):
-            var vrow = layout[visual_index]
-            var buf_row = vrow.line_index
+            var visual_row = layout[visual_index]
+            var buf_row = visual_row.line_index
             # Phantom inline-diff (removed) rows have no buffer line; the
             # normal text pass paints nothing for them and ``_paint_phantom_rows``
             # fills them in. Emit empty placeholders so the arrays stay aligned.
@@ -6871,8 +6871,8 @@ struct Editor(Copyable, Movable):
                 continue
             var line = self.buffer.line(buf_row)
             var line_n = len(line.as_bytes())
-            var start_byte = vrow.byte_start
-            var end_byte = vrow.byte_end
+            var start_byte = visual_row.byte_start
+            var end_byte = visual_row.byte_end
             var compress = sep >= 0 and start_byte < min(end_byte, line_n) \
                 and not _row_is_expanded(buf_row, carets, bracket_rows)
             if not compress and end_byte - start_byte > max_cells:
@@ -6891,31 +6891,31 @@ struct Editor(Copyable, Movable):
             if compress:
                 # String/comment byte spans (line coordinates) from this
                 # row's highlight bucket.
-                var sc_spans = List[Tuple[Int, Int]]()
+                var literal_spans = List[Tuple[Int, Int]]()
                 var visible_index = buf_row - vis_lo
-                if visible_index >= 0 and visible_index < len(hl_buckets):
-                    ref bucket = hl_buckets[visible_index]
-                    for bi in range(len(bucket)):
-                        var hl = self.highlights[bucket[bi]]
-                        if hl.attr.fg == SYN_STRING \
-                                or hl.attr.fg == SYN_COMMENT:
-                            sc_spans.append((hl.col_start, hl.col_end))
-                var line_hide = kwarg_conceal_ranges(line, sep, sc_spans)
+                if visible_index >= 0 and visible_index < len(highlight_buckets):
+                    ref bucket = highlight_buckets[visible_index]
+                    for bucket_index in range(len(bucket)):
+                        var highlight = self.highlights[bucket[bucket_index]]
+                        if highlight.attr.fg == SYN_STRING \
+                                or highlight.attr.fg == SYN_COMMENT:
+                            literal_spans.append((highlight.col_start, highlight.col_end))
+                var line_hide = kwarg_conceal_ranges(line, sep, literal_spans)
                 # Intersect line-coordinate hide ranges into this segment.
                 var seg_hide = List[Tuple[Int, Int]]()
                 for hi in range(len(line_hide)):
-                    var lo = line_hide[hi][0]
-                    var hh = line_hide[hi][1]
-                    if hh <= start_byte or lo >= end_byte:
+                    var hide_start = line_hide[hi][0]
+                    var hide_end = line_hide[hi][1]
+                    if hide_end <= start_byte or hide_start >= end_byte:
                         continue
-                    var clo = lo - start_byte
-                    var chh = hh - start_byte
-                    if clo < 0:
-                        clo = 0
-                    if chh > seg_n:
-                        chh = seg_n
-                    if chh > clo:
-                        seg_hide.append((clo, chh))
+                    var segment_lo = hide_start - start_byte
+                    var segment_hi = hide_end - start_byte
+                    if segment_lo < 0:
+                        segment_lo = 0
+                    if segment_hi > seg_n:
+                        segment_hi = seg_n
+                    if segment_hi > segment_lo:
+                        seg_hide.append((segment_lo, segment_hi))
                 if len(seg_hide) > 0:
                     var built = build_concealed_segment(
                         seg, seg_hide, String("≡"),
@@ -6924,9 +6924,9 @@ struct Editor(Copyable, Movable):
                     cell_maps.append(built[1].copy())
                     cell_counts.append(built[2])
                     continue
-            var cmap = List[Int](capacity=seg_n)
-            cell_counts.append(utf8_cell_map(seg, cmap))
-            cell_maps.append(cmap^)
+            var cell_map = List[Int](capacity=seg_n)
+            cell_counts.append(utf8_cell_map(seg, cell_map))
+            cell_maps.append(cell_map^)
             display_rows.append(seg^)
 
     def _indent_cols(self, row: Int) -> Int:
@@ -7107,12 +7107,12 @@ struct Editor(Copyable, Movable):
         for head_index in range(len(heads) - 1, -1, -1):
             var s = heads[head_index]
             var e = self._logical_end(s)
-            var rr = s
-            while rr <= e and len(out) < budget:
-                if rr > last:
-                    out.append(rr)
-                    last = rr
-                rr += 1
+            var folded_row = s
+            while folded_row <= e and len(out) < budget:
+                if folded_row > last:
+                    out.append(folded_row)
+                    last = folded_row
+                folded_row += 1
         return out^
 
     def _paint_phantom_rows(
@@ -7125,7 +7125,7 @@ struct Editor(Copyable, Movable):
         no buffer line, so we paint them here: a red wash, a red change bar,
         no line number, and the removed line's own (before-file) syntax.
         ``byte_start`` on a phantom ``VisualLine`` carries its index into
-        ``diff_phantom_text`` / ``diff_phantom_hl``.
+        ``diff_phantom_text`` / ``diff_phantom_highlights``.
 
         When ``selection_active``, a phantom row that falls inside the primary
         selection is recolored with ``selected_attr`` so it reads as selected —
@@ -7141,7 +7141,7 @@ struct Editor(Copyable, Movable):
         # The change bar sits in the git-changes gutter column; with that
         # column off, phantom rows get none.
         var g = self._gutters()
-        var gc = g.git
+        var git_gutter = g.git
         var bar_x = view.a.x + g.git_x()
         for screen_row in range(len(layout)):
             if layout[screen_row].line_index >= 0:
@@ -7150,12 +7150,12 @@ struct Editor(Copyable, Movable):
             if p_index < 0 or p_index >= len(self.diff_phantom_text):
                 continue
             var y = view.a.y + screen_row
-            var rem_attr = Attr(SYN_IDENT, DIFF_REM_BG)
+            var removed_attr = Attr(SYN_IDENT, DIFF_REM_BG)
             painter.fill(
                 canvas, Rect(view.a.x, y, content_right, y + 1),
-                String(" "), rem_attr,
+                String(" "), removed_attr,
             )
-            if gc > 0:
+            if git_gutter > 0:
                 _ = painter.put_text(
                     canvas, Point(bar_x, y), String("▌"), Attr(LIGHT_RED, DIFF_REM_BG),
                 )
@@ -7173,41 +7173,41 @@ struct Editor(Copyable, Movable):
                         full, utf8_cell_of_byte(full, self.scroll_x),
                     )
             var text = byte_slice(full, skip, len(full.as_bytes()))
-            _ = painter.put_text(canvas, Point(text_x0, y), text, rem_attr)
+            _ = painter.put_text(canvas, Point(text_x0, y), text, removed_attr)
             # Before-file syntax overlay (fg only, keep the red wash bg).
-            if p_index < len(self.diff_phantom_hl) \
-                    and len(self.diff_phantom_hl[p_index]) > 0:
+            if p_index < len(self.diff_phantom_highlights) \
+                    and len(self.diff_phantom_highlights[p_index]) > 0:
                 var b2c = List[Int]()
                 var cells = utf8_cell_map(text, b2c)
-                for hi in range(len(self.diff_phantom_hl[p_index])):
-                    var hl = self.diff_phantom_hl[p_index][hi]
+                for highlight_index in range(len(self.diff_phantom_highlights[p_index])):
+                    var highlight = self.diff_phantom_highlights[p_index][highlight_index]
                     var span = _span_cells(
-                        b2c, cells, hl.col_start - skip, hl.col_end - skip,
+                        b2c, cells, highlight.col_start - skip, highlight.col_end - skip,
                     )
-                    for cc in range(span[0], span[1]):
-                        var sx = text_x0 + cc
+                    for cell in range(span[0], span[1]):
+                        var sx = text_x0 + cell
                         if sx >= content_right:
                             break
                         var current = canvas.attr_at(sx, y)
                         var na: Attr
-                        if (hl.attr.color_mode & FG_TRUECOLOR) != 0:
-                            na = current.with_fg_rgb(hl.attr.fg_rgb)
+                        if (highlight.attr.color_mode & FG_TRUECOLOR) != 0:
+                            na = current.with_fg_rgb(highlight.attr.fg_rgb)
                         else:
-                            na = current.with_fg(hl.attr.fg)
-                        canvas.set_attr(sx, y, na.with_style(hl.attr.style))
+                            na = current.with_fg(highlight.attr.fg)
+                        canvas.set_attr(sx, y, na.with_style(highlight.attr.style))
             # Intra-line emphasis: a stronger red on the characters that
             # actually changed within this (modified) line.
-            if p_index < len(self.diff_phantom_emph) \
-                    and len(self.diff_phantom_emph[p_index]) > 0:
-                var eb2c = List[Int]()
-                var ecells = utf8_cell_map(text, eb2c)
-                for er in range(len(self.diff_phantom_emph[p_index])):
-                    var rng = self.diff_phantom_emph[p_index][er]
+            if p_index < len(self.diff_phantom_emphasis) \
+                    and len(self.diff_phantom_emphasis[p_index]) > 0:
+                var emphasis_cell_map = List[Int]()
+                var emphasis_cells = utf8_cell_map(text, emphasis_cell_map)
+                for emphasis_index in range(len(self.diff_phantom_emphasis[p_index])):
+                    var emphasis_range = self.diff_phantom_emphasis[p_index][emphasis_index]
                     var span = _span_cells(
-                        eb2c, ecells, rng[0] - skip, rng[1] - skip,
+                        emphasis_cell_map, emphasis_cells, emphasis_range[0] - skip, emphasis_range[1] - skip,
                     )
-                    for cc in range(span[0], span[1]):
-                        var sx = text_x0 + cc
+                    for cell in range(span[0], span[1]):
+                        var sx = text_x0 + cell
                         if sx >= content_right:
                             break
                         var current = canvas.attr_at(sx, y)
@@ -7218,9 +7218,9 @@ struct Editor(Copyable, Movable):
             # removed line's newline is part of the selection too.
             if selection_active:
                 var anchor = self.buffer.line_count()
-                for sr2 in range(screen_row + 1, len(layout)):
-                    if layout[sr2].line_index >= 0:
-                        anchor = layout[sr2].line_index
+                for below in range(screen_row + 1, len(layout)):
+                    if layout[below].line_index >= 0:
+                        anchor = layout[below].line_index
                         break
                 var in_selection: Bool
                 if anchor < self.buffer.line_count():
@@ -7229,19 +7229,19 @@ struct Editor(Copyable, Movable):
                     in_selection = selection_eol \
                         and selection_e_line == self.buffer.line_count() - 1
                 if in_selection:
-                    var tcells = text_cells(text)
-                    var cc = 0
-                    while cc <= tcells:
-                        var sx = text_x0 + cc
+                    var text_cell_count = text_cells(text)
+                    var cell = 0
+                    while cell <= text_cell_count:
+                        var sx = text_x0 + cell
                         if sx >= content_right:
                             break
-                        if cc < tcells:
+                        if cell < text_cell_count:
                             painter.set_attr(canvas, sx, y, selected_attr)
                         else:
                             painter.set(
                                 canvas, sx, y, Cell(String(" "), selected_attr, 1),
                             )
-                        cc += 1
+                        cell += 1
 
     def paint(self, mut canvas: Canvas, view: Rect, focused: Bool):
         # Nothing to draw when the host workspace has collapsed (e.g.
@@ -7301,16 +7301,16 @@ struct Editor(Copyable, Movable):
         # this segment isn't a continuation row produced by soft-wrap).
         if total_gutter > 0:
             var gutter_attr = Attr(EDITOR_FG, EDITOR_BG)
-            var bp_attr = Attr(LIGHT_RED, EDITOR_BG)
+            var breakpoint_attr = Attr(LIGHT_RED, EDITOR_BG)
             var exec_attr = Attr(LIGHT_YELLOW, EDITOR_BG)
-            var ln_attr = Attr(DARK_GRAY, EDITOR_BG)
+            var number_attr = Attr(DARK_GRAY, EDITOR_BG)
             for screen_row in range(len(layout)):
                 var buf_row = layout[screen_row].line_index
                 var seg_start = layout[screen_row].byte_start
-                var sy_g = view.a.y + screen_row
+                var row_y = view.a.y + screen_row
                 for gx in range(total_gutter):
                     painter.set(
-                        canvas, view.a.x + gx, sy_g,
+                        canvas, view.a.x + gx, row_y,
                         Cell(String(" "), gutter_attr, 1),
                     )
                 # Each layout entry is the *first* visual segment of its
@@ -7327,7 +7327,7 @@ struct Editor(Copyable, Movable):
                     # separator column (the whole cell with no numbers).
                     for gx in range(max(line_number_gutter - 1, 1)):
                         painter.set(
-                            canvas, view.a.x + gx, sy_g,
+                            canvas, view.a.x + gx, row_y,
                             Cell(String(" "), _bookmark_attr(), 1),
                         )
                 if self.line_numbers and is_first_seg and buf_row >= 0:
@@ -7339,8 +7339,8 @@ struct Editor(Copyable, Movable):
                     if sx < view.a.x:
                         sx = view.a.x
                     _ = painter.put_text(
-                        canvas, Point(sx, sy_g), number_str,
-                        _bookmark_attr() if marked else ln_attr,
+                        canvas, Point(sx, row_y), number_str,
+                        _bookmark_attr() if marked else number_attr,
                     )
                 if dap_gutter > 0 and is_first_seg:
                     for breakpoint_line_index in range(len(self.breakpoint_lines)):
@@ -7353,7 +7353,7 @@ struct Editor(Copyable, Movable):
                             # lockstep with ``breakpoint_lines`` by the
                             # Desktop's ``dap_tick``; a length mismatch
                             # falls back to the plain red default.
-                            var dot_attr = bp_attr
+                            var dot_attr = breakpoint_attr
                             if breakpoint_line_index < len(self.breakpoint_enabled) \
                                     and not self.breakpoint_enabled[breakpoint_line_index]:
                                 dot_attr = Attr(DARK_GRAY, EDITOR_BG)
@@ -7361,14 +7361,14 @@ struct Editor(Copyable, Movable):
                                     and self.breakpoint_conditional[breakpoint_line_index]:
                                 dot_attr = Attr(LIGHT_YELLOW, EDITOR_BG)
                             painter.set(
-                                canvas, view.a.x + g.dap_x(), sy_g,
+                                canvas, view.a.x + g.dap_x(), row_y,
                                 Cell(String("●"), dot_attr, 1),
                             )
                             break
                     if buf_row == self.exec_line:
                         var ax = view.a.x + g.dap_x() \
                             + (1 if dap_gutter >= 2 else 0)
-                        painter.set(canvas, ax, sy_g, Cell(String("▶"), exec_attr, 1))
+                        painter.set(canvas, ax, row_y, Cell(String("▶"), exec_attr, 1))
                 if git_gutter > 0 and is_first_seg \
                         and buf_row >= 0 \
                         and buf_row < len(self.git_change_lines):
@@ -7383,7 +7383,7 @@ struct Editor(Copyable, Movable):
                         if self.review_mode:
                             bar_fg = LIGHT_GREEN
                         var bar_attr = Attr(bar_fg, EDITOR_BG)
-                        painter.set(canvas, gx, sy_g, Cell(String("│"), bar_attr, 1))
+                        painter.set(canvas, gx, row_y, Cell(String("│"), bar_attr, 1))
                     elif not self.review_mode \
                             and buf_row < len(self.git_deleted_below) \
                             and self.git_deleted_below[buf_row]:
@@ -7394,26 +7394,26 @@ struct Editor(Copyable, Movable):
                         # (Review mode draws its own red phantom rows for
                         # deletions, so the underscore is suppressed there.)
                         painter.set(
-                            canvas, gx, sy_g,
+                            canvas, gx, row_y,
                             Cell(String("_"), Attr(LIGHT_RED, EDITOR_BG), 1),
                         )
                 if blame_gutter > 0 and is_first_seg \
                         and buf_row >= 0 \
                         and buf_row < len(self.blame_lines):
-                    var bl = self.blame_lines[buf_row]
-                    var bx = view.a.x + g.blame_x()
-                    # Blame columns: clip to ``[bx, bx + blame_gutter - 1)``
+                    var blame = self.blame_lines[buf_row]
+                    var blame_x = view.a.x + g.blame_x()
+                    # Blame columns: clip to ``[blame_x, blame_x + blame_gutter - 1)``
                     # via a sub-painter so a long author/commit can't
                     # bleed into the trailing separator or the text.
-                    var bl_p = painter.sub(
-                        Rect(bx, sy_g, bx + blame_gutter - 1, sy_g + 1),
+                    var blame_painter = painter.sub(
+                        Rect(blame_x, row_y, blame_x + blame_gutter - 1, row_y + 1),
                     )
-                    _ = bl_p.put_text(
-                        canvas, Point(bx, sy_g), bl.short_sha, ln_attr,
+                    _ = blame_painter.put_text(
+                        canvas, Point(blame_x, row_y), blame.short_sha, number_attr,
                     )
-                    var ax = bx + 8 + 1
-                    _ = bl_p.put_text(
-                        canvas, Point(ax, sy_g), bl.author, ln_attr,
+                    var ax = blame_x + 8 + 1
+                    _ = blame_painter.put_text(
+                        canvas, Point(ax, row_y), blame.author, number_attr,
                     )
                 # Test run-icon: green ▶ at the right end of the gutter
                 # (just left of the text) on each detected-test row. Green
@@ -7421,9 +7421,9 @@ struct Editor(Copyable, Movable):
                 if test_gutter > 0 and is_first_seg:
                     for ref test_row in self.test_rows:
                         if test_row == buf_row:
-                            var tx = view.a.x + g.test_x()
+                            var test_x = view.a.x + g.test_x()
                             painter.set(
-                                canvas, tx, sy_g,
+                                canvas, test_x, row_y,
                                 Cell(String("▶"), Attr(LIGHT_GREEN, EDITOR_BG), 1),
                             )
                             break
@@ -7437,9 +7437,9 @@ struct Editor(Copyable, Movable):
         # buckets and caret list are built up front because the keyword-arg
         # conceal pre-pass needs them to decide what to hide.
         var all_carets_paint = self._all_carets_asc()
-        var hl_buckets = List[List[Int]]()
+        var highlight_buckets = List[List[Int]]()
         # Spell + diagnostic overlays index these by row the same way the
-        # syntax pass uses ``hl_buckets`` — built once here instead of
+        # syntax pass uses ``highlight_buckets`` — built once here instead of
         # rescanning every spell highlight / diagnostic for each visible row.
         var spell_buckets = List[List[Int]]()
         var diagnostic_buckets = List[List[Int]]()
@@ -7464,46 +7464,46 @@ struct Editor(Copyable, Movable):
                 if r > vis_hi:
                     vis_hi = r
             for _ in range(vis_hi - vis_lo + 1):
-                hl_buckets.append(List[Int]())
+                highlight_buckets.append(List[Int]())
                 spell_buckets.append(List[Int]())
                 diagnostic_buckets.append(List[Int]())
                 color_buckets.append(List[Int]())
             # Syntax highlights through the row index: O(visible spans),
             # not a pass over the whole file's every frame.
             if self._hl_indexed():
-                var in_order = len(self._hl_order) == 0
-                for row in range(vis_lo, min(vis_hi + 1, len(self._hl_row_start) - 1)):
-                    for ordered_index in range(Int(self._hl_row_start[row]), Int(self._hl_row_start[row + 1])):
-                        hl_buckets[row - vis_lo].append(
-                            ordered_index if in_order else self._hl_order[ordered_index],
+                var in_order = len(self._highlight_order) == 0
+                for row in range(vis_lo, min(vis_hi + 1, len(self._highlight_row_start) - 1)):
+                    for ordered_index in range(Int(self._highlight_row_start[row]), Int(self._highlight_row_start[row + 1])):
+                        highlight_buckets[row - vis_lo].append(
+                            ordered_index if in_order else self._highlight_order[ordered_index],
                         )
             else:
                 for highlight_index in range(len(self.highlights)):
                     var r = self.highlights.row(highlight_index)
                     if r >= vis_lo and r <= vis_hi:
-                        hl_buckets[r - vis_lo].append(highlight_index)
-            for ch in range(len(self.color_highlights)):
-                var r = self.color_highlights[ch].row
+                        highlight_buckets[r - vis_lo].append(highlight_index)
+            for color_index in range(len(self.color_highlights)):
+                var r = self.color_highlights[color_index].row
                 if r >= vis_lo and r <= vis_hi:
-                    color_buckets[r - vis_lo].append(ch)
+                    color_buckets[r - vis_lo].append(color_index)
             # Spell highlights are built top to bottom, so in row order:
             # binary-search the first visible one.
-            var sp_lo = 0
-            var sp_hi = len(self.spell_highlights)
-            while sp_lo < sp_hi:
-                var mid = (sp_lo + sp_hi) // 2
+            var spell_lo = 0
+            var spell_hi = len(self.spell_highlights)
+            while spell_lo < spell_hi:
+                var mid = (spell_lo + spell_hi) // 2
                 if self.spell_highlights[mid].row < vis_lo:
-                    sp_lo = mid + 1
+                    spell_lo = mid + 1
                 else:
-                    sp_hi = mid
-            for sh in range(sp_lo, len(self.spell_highlights)):
-                var r = self.spell_highlights[sh].row
+                    spell_hi = mid
+            for spell_index in range(spell_lo, len(self.spell_highlights)):
+                var r = self.spell_highlights[spell_index].row
                 if r > vis_hi:
                     break
-                spell_buckets[r - vis_lo].append(sh)
+                spell_buckets[r - vis_lo].append(spell_index)
             for diagnostic_index in range(len(self.diagnostics)):
-                ref dg = self.diagnostics[diagnostic_index]
-                for row in range(max(dg.start_row, vis_lo), min(dg.end_row, vis_hi) + 1):
+                ref visible_diagnostic = self.diagnostics[diagnostic_index]
+                for row in range(max(visible_diagnostic.start_row, vis_lo), min(visible_diagnostic.end_row, vis_hi) + 1):
                     diagnostic_buckets[row - vis_lo].append(diagnostic_index)
         # Bracket-match partner rows stay expanded too, so the pair highlight
         # lands on real geometry; same guard as the bracket overlay below.
@@ -7516,9 +7516,9 @@ struct Editor(Copyable, Movable):
                 and not self.has_selection():
             bracket_match = self._find_bracket_match_at_cursor()
             if bracket_match:
-                var bp = bracket_match.value()
-                bracket_rows.append(bp[0])
-                bracket_rows.append(bp[2])
+                var bracket_pair = bracket_match.value()
+                bracket_rows.append(bracket_pair[0])
+                bracket_rows.append(bracket_pair[2])
         # Conceal pre-pass: per visual row, the string to paint plus its
         # byte→cell map and cell count — raw on caret/selection/bracket rows,
         # keyword-arg-compressed elsewhere when ``compress_kwargs`` is on. The
@@ -7528,7 +7528,7 @@ struct Editor(Copyable, Movable):
         var cell_maps = List[List[Int]]()
         var cell_counts = List[Int]()
         self._concealed_display_rows(
-            layout, hl_buckets, vis_lo, all_carets_paint, bracket_rows,
+            layout, highlight_buckets, vis_lo, all_carets_paint, bracket_rows,
             content_w, display_rows, cell_maps, cell_counts,
         )
         # Text pass — paint each row's (possibly concealed) display string.
@@ -7602,15 +7602,15 @@ struct Editor(Copyable, Movable):
             # display cell they sit in — overlays land on the painted text.
             ref visible_cell_map = cell_maps[screen_row]
             var visible_cell_count = cell_counts[screen_row]
-            var sy_hl = view.a.y + screen_row
+            var segment_y = view.a.y + screen_row
             # Syntax-highlight overlay: change the attr on cells covered by
             # any highlight that targets this buffer row. Glyphs come from
             # the text pass above; we only adjust attributes here.
-            ref row_bucket = hl_buckets[buf_row - vis_lo]
+            ref row_bucket = highlight_buckets[buf_row - vis_lo]
             for highlight_index in row_bucket:
-                var hl = self.highlights[highlight_index]
+                var highlight = self.highlights[highlight_index]
                 var hl_cells = _span_cells(
-                    visible_cell_map, visible_cell_count, hl.col_start - start_byte, hl.col_end - start_byte,
+                    visible_cell_map, visible_cell_count, highlight.col_start - start_byte, highlight.col_end - start_byte,
                 )
                 if hl_cells[0] >= hl_cells[1]:
                     continue
@@ -7618,22 +7618,22 @@ struct Editor(Copyable, Movable):
                 # we hit gets recolored exactly once even though several
                 # bytes feed into it.
                 _paint_attr_span(
-                    canvas, painter, seg_x0, content_right, sy_hl, hl_cells,
-                    hl.attr,
+                    canvas, painter, seg_x0, content_right, segment_y, hl_cells,
+                    highlight.attr,
                 )
             # documentColor swatch overlay: recolor the color literal's
             # cells to the literal's actual color (truecolor bg).
             ref color_bucket = color_buckets[buf_row - vis_lo]
-            for cm in range(len(color_bucket)):
-                ref ch2 = self.color_highlights[color_bucket[cm]]
-                var c2_cells = _span_cells(
-                    visible_cell_map, visible_cell_count, ch2.col_start - start_byte, ch2.col_end - start_byte,
+            for color_position in range(len(color_bucket)):
+                ref color_highlight = self.color_highlights[color_bucket[color_position]]
+                var color_cells = _span_cells(
+                    visible_cell_map, visible_cell_count, color_highlight.col_start - start_byte, color_highlight.col_end - start_byte,
                 )
-                if c2_cells[0] >= c2_cells[1]:
+                if color_cells[0] >= color_cells[1]:
                     continue
                 _paint_attr_span(
-                    canvas, painter, seg_x0, content_right, sy_hl, c2_cells,
-                    ch2.attr,
+                    canvas, painter, seg_x0, content_right, segment_y, color_cells,
+                    color_highlight.attr,
                 )
             # Spell-check overlay: same byte-to-cell mapping as the
             # syntax pass above. A misspelling can sit on any token, so
@@ -7641,28 +7641,28 @@ struct Editor(Copyable, Movable):
             # attr and layer the squiggle (style + underline color, and
             # the red fg on terminals without a separate underline
             # color) onto it.
-            ref sp_bucket = spell_buckets[buf_row - vis_lo]
-            for sb in range(len(sp_bucket)):
-                ref sh = self.spell_highlights[sp_bucket[sb]]
-                var sh_cells = _span_cells(
-                    visible_cell_map, visible_cell_count, sh.col_start - start_byte, sh.col_end - start_byte,
+            ref spell_bucket = spell_buckets[buf_row - vis_lo]
+            for spell_position in range(len(spell_bucket)):
+                ref spell_highlight = self.spell_highlights[spell_bucket[spell_position]]
+                var spell_cells = _span_cells(
+                    visible_cell_map, visible_cell_count, spell_highlight.col_start - start_byte, spell_highlight.col_end - start_byte,
                 )
-                if sh_cells[0] >= sh_cells[1]:
+                if spell_cells[0] >= spell_cells[1]:
                     continue
-                var curly = (sh.attr.style & STYLE_UNDERLINE_CURLY) != 0
-                for cell_off in range(sh_cells[0], sh_cells[1]):
-                    var sx_s = seg_x0 + cell_off
-                    if sx_s >= content_right:
+                var curly = (spell_highlight.attr.style & STYLE_UNDERLINE_CURLY) != 0
+                for cell_off in range(spell_cells[0], spell_cells[1]):
+                    var spell_x = seg_x0 + cell_off
+                    if spell_x >= content_right:
                         break
-                    var cell_attr = canvas.attr_at(sx_s, sy_hl) \
-                        .add_style(sh.attr.style)
+                    var cell_attr = canvas.attr_at(spell_x, segment_y) \
+                        .add_style(spell_highlight.attr.style)
                     if curly:
                         cell_attr = cell_attr.with_underline_color(
-                            sh.attr.underline_color,
+                            spell_highlight.attr.underline_color,
                         )
                     else:
-                        cell_attr = cell_attr.with_fg(sh.attr.fg)
-                    painter.set_attr(canvas, sx_s, sy_hl, cell_attr)
+                        cell_attr = cell_attr.with_fg(spell_highlight.attr.fg)
+                    painter.set_attr(canvas, spell_x, segment_y, cell_attr)
             # Diagnostic overlay: third underline pass. Like spell, a
             # diagnostic can land anywhere (operators, identifiers,
             # even whitespace), so we read
@@ -7689,10 +7689,10 @@ struct Editor(Copyable, Movable):
                 else:
                     add_style = STYLE_UNDERLINE
                 for cell_off in range(d_cells[0], d_cells[1]):
-                    var sx_d = seg_x0 + cell_off
-                    if sx_d >= content_right:
+                    var diagnostic_x = seg_x0 + cell_off
+                    if diagnostic_x >= content_right:
                         break
-                    var existing = canvas.attr_at(sx_d, sy_hl)
+                    var existing = canvas.attr_at(diagnostic_x, segment_y)
                     var new_attr = existing.add_style(add_style) \
                         .with_underline_color(Int16(underline_color))
                     if not diagnostic_extended:
@@ -7700,31 +7700,31 @@ struct Editor(Copyable, Movable):
                         # color, so override fg to make the severity
                         # visible on its own.
                         new_attr = new_attr.with_fg(underline_color)
-                    painter.set_attr(canvas, sx_d, sy_hl, new_attr)
+                    painter.set_attr(canvas, diagnostic_x, segment_y, new_attr)
             # Document-link overlay: underline the link spans (LSP
             # documentLink). Read the existing cell attr and OR in
             # STYLE_UNDERLINE so the syntax color underneath is kept;
             # Cmd+click on the span opens the target (host-side).
-            for dl in range(len(self.document_links)):
-                ref dk = self.document_links[dl]
-                if buf_row < dk.start_line or buf_row > dk.end_line:
+            for link_index in range(len(self.document_links)):
+                ref link = self.document_links[link_index]
+                if buf_row < link.start_line or buf_row > link.end_line:
                     continue
-                var dk_nb = len(line.as_bytes())
-                var dk_lo = dk.start_char if buf_row == dk.start_line else 0
-                var dk_hi = dk.end_char if buf_row == dk.end_line else dk_nb
-                var dk_cells = _span_cells(
-                    visible_cell_map, visible_cell_count, dk_lo - start_byte, dk_hi - start_byte,
+                var link_line_length = len(line.as_bytes())
+                var link_lo = link.start_char if buf_row == link.start_line else 0
+                var link_hi = link.end_char if buf_row == link.end_line else link_line_length
+                var link_cells = _span_cells(
+                    visible_cell_map, visible_cell_count, link_lo - start_byte, link_hi - start_byte,
                 )
-                if dk_cells[0] >= dk_cells[1]:
+                if link_cells[0] >= link_cells[1]:
                     continue
-                for cell_off in range(dk_cells[0], dk_cells[1]):
-                    var sx_dk = seg_x0 + cell_off
-                    if sx_dk >= content_right:
+                for cell_off in range(link_cells[0], link_cells[1]):
+                    var link_x = seg_x0 + cell_off
+                    if link_x >= content_right:
                         break
-                    var dk_attr = canvas.attr_at(sx_dk, sy_hl).add_style(
+                    var link_attr = canvas.attr_at(link_x, segment_y).add_style(
                         STYLE_UNDERLINE,
                     )
-                    painter.set_attr(canvas, sx_dk, sy_hl, dk_attr)
+                    painter.set_attr(canvas, link_x, segment_y, link_attr)
             # Match-highlight overlay: byte-equality search of the
             # selection text within this row's visible segment. Sits
             # before the selection pass below so the actual selection
@@ -7735,56 +7735,56 @@ struct Editor(Copyable, Movable):
             # on this side.
             if match_active:
                 var line_bytes = line.as_bytes()
-                var line_nb = len(line_bytes)
+                var line_length = len(line_bytes)
                 var needle_bytes = match_needle.as_bytes()
                 var search_lo = start_byte - (match_needle_n - 1)
                 if search_lo < 0:
                     search_lo = 0
                 var search_hi = end_byte
-                if search_hi > line_nb - match_needle_n + 1:
-                    search_hi = line_nb - match_needle_n + 1
-                var ii = search_lo
-                while ii < search_hi:
+                if search_hi > line_length - match_needle_n + 1:
+                    search_hi = line_length - match_needle_n + 1
+                var match_start = search_lo
+                while match_start < search_hi:
                     var matched = True
                     for offset in range(match_needle_n):
-                        if line_bytes[ii + offset] != needle_bytes[offset]:
+                        if line_bytes[match_start + offset] != needle_bytes[offset]:
                             matched = False
                             break
                     if matched:
                         if not (buf_row == match_selection_row \
-                                and ii == match_selection_byte):
+                                and match_start == match_selection_byte):
                             _paint_attr_span(
-                                canvas, painter, seg_x0, content_right, sy_hl,
+                                canvas, painter, seg_x0, content_right, segment_y,
                                 _span_cells(
                                     visible_cell_map, visible_cell_count,
-                                    ii - start_byte,
-                                    ii + match_needle_n - start_byte,
+                                    match_start - start_byte,
+                                    match_start + match_needle_n - start_byte,
                                 ),
                                 match_attr,
                             )
-                        ii += match_needle_n
+                        match_start += match_needle_n
                     else:
-                        ii += 1
+                        match_start += 1
             # Document-highlight overlay: LSP occurrences of the symbol
             # under the cursor. Same byte→cell recolor as the syntax pass,
             # driven by explicit ranges rather than byte-equality. Painted
             # after match-highlight so both can coexist (they usually
             # agree); sits before the selection pass so the selection still
             # dominates visually.
-            for occ in range(len(self.occurrence_ranges)):
-                ref oc = self.occurrence_ranges[occ]
-                if buf_row < oc.start_line or buf_row > oc.end_line:
+            for occurrence_index in range(len(self.occurrence_ranges)):
+                ref occurrence = self.occurrence_ranges[occurrence_index]
+                if buf_row < occurrence.start_line or buf_row > occurrence.end_line:
                     continue
-                var line_nb2 = len(line.as_bytes())
-                var o_lo = oc.start_char if buf_row == oc.start_line else 0
-                var o_hi = oc.end_char if buf_row == oc.end_line else line_nb2
-                var o_cells = _span_cells(
-                    visible_cell_map, visible_cell_count, o_lo - start_byte, o_hi - start_byte,
+                var occurrence_line_length = len(line.as_bytes())
+                var occurrence_lo = occurrence.start_char if buf_row == occurrence.start_line else 0
+                var occurrence_hi = occurrence.end_char if buf_row == occurrence.end_line else occurrence_line_length
+                var occurrence_cells = _span_cells(
+                    visible_cell_map, visible_cell_count, occurrence_lo - start_byte, occurrence_hi - start_byte,
                 )
-                if o_cells[0] >= o_cells[1]:
+                if occurrence_cells[0] >= occurrence_cells[1]:
                     continue
                 _paint_attr_span(
-                    canvas, painter, seg_x0, content_right, sy_hl, o_cells,
+                    canvas, painter, seg_x0, content_right, segment_y, occurrence_cells,
                     match_attr,
                 )
             # End-of-line virtual annotations (inlay hints + code lens).
@@ -7792,39 +7792,39 @@ struct Editor(Copyable, Movable):
             # soft-wrapped line shows them once, at the true line end.
             if end_byte >= len(line.as_bytes()):
                 var note = String("")
-                for cl in range(len(self.codelens_notes)):
-                    if self.codelens_notes[cl].start_line == buf_row:
+                for lens_index in range(len(self.codelens_notes)):
+                    if self.codelens_notes[lens_index].start_line == buf_row:
                         if len(note.as_bytes()) > 0:
                             note = note + String("  ")
-                        note = note + self.codelens_notes[cl].new_text
-                for il in range(len(self.inlay_notes)):
-                    if self.inlay_notes[il].start_line == buf_row:
+                        note = note + self.codelens_notes[lens_index].new_text
+                for inlay_index in range(len(self.inlay_notes)):
+                    if self.inlay_notes[inlay_index].start_line == buf_row:
                         if len(note.as_bytes()) > 0:
                             note = note + String("  ")
-                        note = note + self.inlay_notes[il].new_text
-                for iv in range(len(self.inline_value_notes)):
-                    if self.inline_value_notes[iv].start_line == buf_row:
+                        note = note + self.inlay_notes[inlay_index].new_text
+                for value_index in range(len(self.inline_value_notes)):
+                    if self.inline_value_notes[value_index].start_line == buf_row:
                         if len(note.as_bytes()) > 0:
                             note = note + String("  ")
-                        note = note + self.inline_value_notes[iv].new_text
+                        note = note + self.inline_value_notes[value_index].new_text
                 # LSP foldingRange: a collapsed region's start line shows a
                 # dim ``⋯N`` (N = hidden line count) so the fold is visible.
-                for fr in range(len(self.folded_starts)):
-                    if self.folded_starts[fr] == buf_row:
-                        var fend = self._fold_end_for_start(buf_row)
-                        if fend > buf_row:
+                for fold_index in range(len(self.folded_starts)):
+                    if self.folded_starts[fold_index] == buf_row:
+                        var fold_end = self._fold_end_for_start(buf_row)
+                        if fold_end > buf_row:
                             if len(note.as_bytes()) > 0:
                                 note = note + String("  ")
-                            note = note + String("⋯") + String(fend - buf_row)
+                            note = note + String("⋯") + String(fold_end - buf_row)
                         break
                 if len(note.as_bytes()) > 0:
                     var note_attr = Attr(DARK_GRAY, EDITOR_BG)
-                    var nx = seg_x0 + visible_cell_count + 2
+                    var note_x = seg_x0 + visible_cell_count + 2
                     # One clipped ``put_text`` so wide glyphs advance two
                     # cells, as everywhere else.
                     _ = painter.sub(
-                        Rect(nx, sy_hl, content_right, sy_hl + 1)
-                    ).put_text(canvas, Point(nx, sy_hl), note, note_attr)
+                        Rect(note_x, segment_y, content_right, segment_y + 1)
+                    ).put_text(canvas, Point(note_x, segment_y), note, note_attr)
                 # LSP inline-completion ghost text: dim, right after the
                 # caret. Only on its anchor row, only while the caret is
                 # still at the anchor, and only when that anchor is at
@@ -7837,18 +7837,18 @@ struct Editor(Copyable, Movable):
                             == self.inline_completion_col \
                         and self.inline_completion_col >= len(line.as_bytes()):
                     var bytes = self.inline_completion_text.as_bytes()
-                    var gn = len(bytes)
-                    for gi in range(len(bytes)):
-                        if bytes[gi] == 0x0A:  # first line only
-                            gn = gi
+                    var ghost_length = len(bytes)
+                    for ghost_index in range(len(bytes)):
+                        if bytes[ghost_index] == 0x0A:  # first line only
+                            ghost_length = ghost_index
                             break
-                    var gx = seg_x0 + visible_cell_count
+                    var ghost_x = seg_x0 + visible_cell_count
                     var ghost_attr = Attr(DARK_GRAY, EDITOR_BG)
                     _ = painter.sub(
-                        Rect(gx, sy_hl, content_right, sy_hl + 1)
+                        Rect(ghost_x, segment_y, content_right, segment_y + 1)
                     ).put_text(
-                        canvas, Point(gx, sy_hl),
-                        byte_slice(self.inline_completion_text, 0, gn),
+                        canvas, Point(ghost_x, segment_y),
+                        byte_slice(self.inline_completion_text, 0, ghost_length),
                         ghost_attr,
                     )
         # Selection pass — one ``paint_selection_overlay`` call per
@@ -7954,11 +7954,11 @@ struct Editor(Copyable, Movable):
             var sticky = self._sticky_rows(top_row, budget)
             var n_sticky = len(sticky)
             if n_sticky > 0:
-                var ln_attr = Attr(DARK_GRAY, EDITOR_BG)
+                var number_attr = Attr(DARK_GRAY, EDITOR_BG)
                 var base_attr = Attr(SYN_IDENT, EDITOR_BG)
                 var blank_attr = Attr(EDITOR_FG, EDITOR_BG)
                 for si in range(n_sticky):
-                    var brow = sticky[si]
+                    var line_row = sticky[si]
                     var sy = view.a.y + si
                     # Clear the row (gutter + text columns) before repaint.
                     for gx in range(view.a.x, view.b.x):
@@ -7966,7 +7966,7 @@ struct Editor(Copyable, Movable):
                             canvas, gx, sy, Cell(String(" "), blank_attr, 1),
                         )
                     # Line number, right-aligned in the line-number gutter.
-                    var marked = self.buffer.is_marked(brow)
+                    var marked = self.buffer.is_marked(line_row)
                     if marked:
                         for gx in range(max(line_number_gutter - 1, 1)):
                             painter.set(
@@ -7974,19 +7974,19 @@ struct Editor(Copyable, Movable):
                                 Cell(String(" "), _bookmark_attr(), 1),
                             )
                     if self.line_numbers:
-                        var number_str = String(brow + 1)
+                        var number_str = String(line_row + 1)
                         var number_w = len(number_str.as_bytes())
-                        var nx = view.a.x + (line_number_gutter - 1) - number_w
-                        if nx < view.a.x:
-                            nx = view.a.x
+                        var note_x = view.a.x + (line_number_gutter - 1) - number_w
+                        if note_x < view.a.x:
+                            note_x = view.a.x
                         _ = painter.put_text(
-                            canvas, Point(nx, sy), number_str,
-                            _bookmark_attr() if marked else ln_attr,
+                            canvas, Point(note_x, sy), number_str,
+                            _bookmark_attr() if marked else number_attr,
                         )
                     # Line text from column 0 — sticky headers live at the
                     # left margin, so ignore horizontal scroll; clip to the
                     # text column so a long header can't reach the gutters.
-                    var line = self.buffer.line(brow)
+                    var line = self.buffer.line(line_row)
                     var text_p = painter.sub(
                         Rect(text_x0, sy, content_right, sy + 1),
                     )
@@ -7995,26 +7995,26 @@ struct Editor(Copyable, Movable):
                     )
                     # Re-apply this row's syntax highlights so the sticky
                     # header is colored exactly like the real line.
-                    var cmap = List[Int]()
-                    var ncells = utf8_cell_map(line, cmap)
-                    var hspan = self._hl_rows(brow)
-                    for hk in range(hspan[0], hspan[1]):
-                        var hl = self.highlights[self._hl_at(hk)]
-                        if hl.row != brow:
+                    var cell_map = List[Int]()
+                    var cell_count = utf8_cell_map(line, cell_map)
+                    var highlight_span = self._highlight_rows(line_row)
+                    for sticky_index in range(highlight_span[0], highlight_span[1]):
+                        var highlight = self.highlights[self._highlight_at(sticky_index)]
+                        if highlight.row != line_row:
                             continue
                         _paint_attr_span(
                             canvas, painter, text_x0, content_right, sy,
-                            _span_cells(cmap, ncells, hl.col_start, hl.col_end),
-                            hl.attr,
+                            _span_cells(cell_map, cell_count, highlight.col_start, highlight.col_end),
+                            highlight.attr,
                         )
                 # Divider under the band: underline every cell of the
                 # bottom sticky row (glyphs + syntax colors survive; both
                 # frontends render underline).
                 var div_y = view.a.y + (n_sticky - 1)
                 for gx in range(view.a.x, view.b.x):
-                    var dc = canvas.get(gx, div_y)
+                    var divider_cell = canvas.get(gx, div_y)
                     painter.set_attr(
-                        canvas, gx, div_y, dc.attr.add_style(STYLE_UNDERLINE),
+                        canvas, gx, div_y, divider_cell.attr.add_style(STYLE_UNDERLINE),
                     )
         # Review changeset shading: changed lines get a faint, theme-derived
         # green (added) / red (modified) wash so they stand out, while every
@@ -8027,61 +8027,61 @@ struct Editor(Copyable, Movable):
         if self.review_mode and self.git_changes_visible \
                 and len(self.git_change_lines) > 0:
             var have_pal = len(self.review_palette) > 0
-            var wash_r = view.b.x - right_gutter
-            for srow in range(len(layout)):
-                var brow = layout[srow].line_index
-                if brow < 0 or brow >= len(self.git_change_lines):
+            var wash_right = view.b.x - right_gutter
+            for wash_row in range(len(layout)):
+                var line_row = layout[wash_row].line_index
+                if line_row < 0 or line_row >= len(self.git_change_lines):
                     continue
-                var st2 = self.git_change_lines[brow]
-                var wy = view.a.y + srow
-                for wx in range(view.a.x, wash_r):
-                    var wc = canvas.get(wx, wy)
-                    if wc.attr.bg != EDITOR_BG \
-                            or (wc.attr.color_mode & BG_TRUECOLOR) != 0:
+                var change = self.git_change_lines[line_row]
+                var wash_y = view.a.y + wash_row
+                for wash_x in range(view.a.x, wash_right):
+                    var wash_cell = canvas.get(wash_x, wash_y)
+                    if wash_cell.attr.bg != EDITOR_BG \
+                            or (wash_cell.attr.color_mode & BG_TRUECOLOR) != 0:
                         continue
-                    if st2 == GIT_CHANGE_ADDED or st2 == GIT_CHANGE_MODIFIED:
+                    if change == GIT_CHANGE_ADDED or change == GIT_CHANGE_MODIFIED:
                         # Both are the *new* side of the change → green wash.
                         # The old text of a modified line is its own red
                         # phantom row.
-                        canvas.set_attr(wx, wy, wc.attr.with_bg(DIFF_ADD_BG))
+                        canvas.set_attr(wash_x, wash_y, wash_cell.attr.with_bg(DIFF_ADD_BG))
                     elif have_pal:
                         canvas.set_attr(
-                            wx, wy,
-                            _review_dim_attr(wc.attr, self.review_palette),
+                            wash_x, wash_y,
+                            _review_dim_attr(wash_cell.attr, self.review_palette),
                         )
                 # Intra-line emphasis: a stronger green over the characters
                 # that actually changed on this (modified) line.
-                if (st2 == GIT_CHANGE_ADDED or st2 == GIT_CHANGE_MODIFIED) \
-                        and brow < len(self.diff_emph_by_row) \
-                        and len(self.diff_emph_by_row[brow]) > 0:
-                    var line = self.buffer.line(brow)
-                    var lb2c = List[Int]()
-                    var lcells = utf8_cell_map(line, lb2c)
-                    for er in range(len(self.diff_emph_by_row[brow])):
-                        var rng = self.diff_emph_by_row[brow][er]
-                        var span = _span_cells(lb2c, lcells, rng[0], rng[1])
+                if (change == GIT_CHANGE_ADDED or change == GIT_CHANGE_MODIFIED) \
+                        and line_row < len(self.diff_emphasis_by_row) \
+                        and len(self.diff_emphasis_by_row[line_row]) > 0:
+                    var line = self.buffer.line(line_row)
+                    var emphasis_cell_map = List[Int]()
+                    var emphasis_cells = utf8_cell_map(line, emphasis_cell_map)
+                    for emphasis_index in range(len(self.diff_emphasis_by_row[line_row])):
+                        var emphasis_range = self.diff_emphasis_by_row[line_row][emphasis_index]
+                        var span = _span_cells(emphasis_cell_map, emphasis_cells, emphasis_range[0], emphasis_range[1])
                         for cc in range(span[0], span[1]):
                             var sx = text_x0 + cc
-                            if sx >= wash_r:
+                            if sx >= wash_right:
                                 break
-                            var current = canvas.attr_at(sx, wy)
-                            canvas.set_attr(sx, wy, current.with_bg(DIFF_ADD_EMPH))
+                            var current = canvas.attr_at(sx, wash_y)
+                            canvas.set_attr(sx, wash_y, current.with_bg(DIFF_ADD_EMPH))
         # Inline-diff removed (phantom) rows: red wash + before-file syntax,
         # no line number. Painted after the wash/dim so it owns those rows.
         if self.diff_active:
             # Primary-selection bounds drive the phantom-row selection wash
             # (the copy uses ``selections[0]`` too — keep them in lockstep).
-            var ph_selection_on = self.has_selection()
-            var ph_s = 0
-            var ph_e = 0
-            var ph_eol = False
-            if ph_selection_on:
-                var ph_norm = self.selection()
-                ph_s = ph_norm[0]
-                ph_e = ph_norm[2]
-                ph_eol = ph_norm[3] >= len(self.buffer.line(ph_e).as_bytes())
+            var phantom_selection_on = self.has_selection()
+            var phantom_start = 0
+            var phantom_end = 0
+            var phantom_eol = False
+            if phantom_selection_on:
+                var phantom_selection = self.selection()
+                phantom_start = phantom_selection[0]
+                phantom_end = phantom_selection[2]
+                phantom_eol = phantom_selection[3] >= len(self.buffer.line(phantom_end).as_bytes())
             self._paint_phantom_rows(
-                canvas, view, layout, ph_selection_on, ph_s, ph_e, ph_eol, selected_attr,
+                canvas, view, layout, phantom_selection_on, phantom_start, phantom_end, phantom_eol, selected_attr,
             )
         # Editor-body overlay popups (minimap tooltip / LSP hover /
         # completion). Skipped under ``_suppress_overlays`` — the host's
@@ -8155,20 +8155,20 @@ struct Editor(Copyable, Movable):
                 extend,
             )
         elif kind == 8:
-            self._vmove_streak = False
-            var nr = self.selections[0].row - page_height
-            if nr < 0:
-                nr = 0
-            var nc = utf8_byte_of_cell(self.buffer.line(nr), self.selections[0].desired_col)
-            self.move_to(nr, nc, extend, False)
+            self._vertical_move_streak = False
+            var target_row = self.selections[0].row - page_height
+            if target_row < 0:
+                target_row = 0
+            var next_col = utf8_byte_of_cell(self.buffer.line(target_row), self.selections[0].desired_col)
+            self.move_to(target_row, next_col, extend, False)
         elif kind == 9:
-            self._vmove_streak = False
-            var nr = self.selections[0].row + page_height
+            self._vertical_move_streak = False
+            var target_row = self.selections[0].row + page_height
             var max_row = self.buffer.line_count() - 1
-            if nr > max_row:
-                nr = max_row
-            var nc = utf8_byte_of_cell(self.buffer.line(nr), self.selections[0].desired_col)
-            self.move_to(nr, nc, extend, False)
+            if target_row > max_row:
+                target_row = max_row
+            var next_col = utf8_byte_of_cell(self.buffer.line(target_row), self.selections[0].desired_col)
+            self.move_to(target_row, next_col, extend, False)
         elif kind == 10:
             # Smart-home (Cmd+Left): first non-whitespace column; a
             # second press from there falls all the way to col 0.
@@ -8190,13 +8190,13 @@ struct Editor(Copyable, Movable):
             return
         var carets = self._all_carets_asc()
         var new_carets = List[Caret]()
-        # ``_vmove_streak`` (soft-wrap visual up/down) is editor-wide, but the
+        # ``_vertical_move_streak`` (soft-wrap visual up/down) is editor-wide, but the
         # first caret's move flips it — restore the pre-move value before each
         # caret so every one decides "reuse carried column vs re-derive" from
         # the same starting state instead of inheriting the prior caret's.
-        var streak_before = self._vmove_streak
+        var streak_before = self._vertical_move_streak
         for ref caret in carets:
-            self._vmove_streak = streak_before
+            self._vertical_move_streak = streak_before
             self._apply_caret(caret)
             self._dispatch_move_one(kind, extend, page_height, content_w)
             new_carets.append(self.primary_caret())
@@ -8239,17 +8239,17 @@ struct Editor(Copyable, Movable):
             ref text = texts[caret_index] if len(texts) > 1 else texts[0]
             var n_text = len(text.as_bytes())
             var actual_current = c.col + column_shift
-            var actual_anc = c.anchor_col + column_shift
+            var actual_anchor = c.anchor_col + column_shift
             var has_selection = c.col != c.anchor_col
-            var actual_sc: Int
-            var actual_ec: Int
+            var actual_start_col: Int
+            var actual_end_col: Int
             if has_selection:
-                if actual_current < actual_anc:
-                    actual_sc = actual_current
-                    actual_ec = actual_anc
+                if actual_current < actual_anchor:
+                    actual_start_col = actual_current
+                    actual_end_col = actual_anchor
                 else:
-                    actual_sc = actual_anc
-                    actual_ec = actual_current
+                    actual_start_col = actual_anchor
+                    actual_end_col = actual_current
             else:
                 var line_ro = self.buffer.line(c.row)
                 if (op == _RUN_BACKSPACE and actual_current <= 0) \
@@ -8260,25 +8260,25 @@ struct Editor(Copyable, Movable):
                     )
                     continue
                 if op == _RUN_BACKSPACE:
-                    actual_sc = previous_codepoint_start(line_ro, actual_current)
-                    actual_ec = actual_current
+                    actual_start_col = previous_codepoint_start(line_ro, actual_current)
+                    actual_end_col = actual_current
                 elif op == _RUN_DELETE:
-                    actual_sc = actual_current
-                    actual_ec = utf8_step_forward(line_ro, actual_current)
+                    actual_start_col = actual_current
+                    actual_end_col = utf8_step_forward(line_ro, actual_current)
                 else:
-                    actual_sc = actual_current
-                    actual_ec = actual_current
+                    actual_start_col = actual_current
+                    actual_end_col = actual_current
             _ = self.buffer.replace_range(
-                c.row, actual_sc, c.row, actual_ec, text,
+                c.row, actual_start_col, c.row, actual_end_col, text,
             )
-            var new_col = actual_sc + n_text
+            var new_col = actual_start_col + n_text
             var new_desired = utf8_cell_of_byte(
                 self.buffer.line(c.row), new_col,
             )
             new_carets.append(
                 Caret(c.row, new_col, new_desired, c.row, new_col),
             )
-            column_shift += n_text - (actual_ec - actual_sc)
+            column_shift += n_text - (actual_end_col - actual_start_col)
         self._install_carets(new_carets^)
 
     def _multi_join_backward(mut self):
@@ -8421,14 +8421,14 @@ struct Editor(Copyable, Movable):
             var row: Int
             var col: Int
             if line_above:
-                var pl = self._insert_text_at(start_row, 0, piece)
-                row = pl[0]
+                var inserted = self._insert_text_at(start_row, 0, piece)
+                row = inserted[0]
                 col = start_col
                 var line_n = self.buffer.line_length(row)
                 if col > line_n:
                     col = line_n
-                to_row = pl[0]
-                to_col = pl[1] + start_col
+                to_row = inserted[0]
+                to_col = inserted[1] + start_col
             else:
                 var pi = self._insert_text_at(start_row, start_col, piece)
                 row = pi[0]
@@ -8525,11 +8525,11 @@ struct Editor(Copyable, Movable):
         var start_col = selection[1]
         var end_row = selection[2]
         var end_col = selection[3]
-        var nxt = self._smart_compute_expansion(start_row, start_col, end_row, end_col)
-        if nxt[0] == start_row and nxt[1] == start_col and nxt[2] == end_row and nxt[3] == end_col:
+        var expansion = self._smart_compute_expansion(start_row, start_col, end_row, end_col)
+        if expansion[0] == start_row and expansion[1] == start_col and expansion[2] == end_row and expansion[3] == end_col:
             return
         self._smart_select_stack.append(before)
-        self._smart_select_set(nxt[0], nxt[1], nxt[2], nxt[3])
+        self._smart_select_set(expansion[0], expansion[1], expansion[2], expansion[3])
 
     def _smart_select_shrink(mut self):
         """Pop the most-recently captured snapshot and restore it.
@@ -8558,10 +8558,10 @@ struct Editor(Copyable, Movable):
         if len(self.lsp_select_ranges) > 0:
             var best = -1
             for range_index in range(len(self.lsp_select_ranges)):
-                var rr = self.lsp_select_ranges[range_index]
+                var candidate = self.lsp_select_ranges[range_index]
                 if _smart_strictly_inside(
                     start_row, start_col, end_row, end_col,
-                    rr.start_line, rr.start_char, rr.end_line, rr.end_char,
+                    candidate.start_line, candidate.start_char, candidate.end_line, candidate.end_char,
                 ):
                     if best < 0:
                         best = range_index
@@ -8569,8 +8569,8 @@ struct Editor(Copyable, Movable):
                         # Prefer the smaller (tighter) containing range.
                         var b = self.lsp_select_ranges[best]
                         if _smart_strictly_inside(
-                            rr.start_line, rr.start_char,
-                            rr.end_line, rr.end_char,
+                            candidate.start_line, candidate.start_char,
+                            candidate.end_line, candidate.end_char,
                             b.start_line, b.start_char,
                             b.end_line, b.end_char,
                         ):
@@ -8586,9 +8586,9 @@ struct Editor(Copyable, Movable):
                 return (start_row, w[0], start_row, w[1])
             # No word at or before cursor: try line content; failing
             # that, fall through to the whole-line / file ladder below.
-            var lc = _smart_line_content_range(line)
-            if lc[0] != lc[1]:
-                return (start_row, lc[0], start_row, lc[1])
+            var content = _smart_line_content_range(line)
+            if content[0] != content[1]:
+                return (start_row, content[0], start_row, content[1])
         # 2) Dotted symbol — only meaningful when the selection sits on
         #    a single line and is contained within one identifier run.
         if start_row == end_row:
@@ -8621,11 +8621,11 @@ struct Editor(Copyable, Movable):
         # 5) Line content (single-line selection only).
         if start_row == end_row:
             var line = self.buffer.line(start_row)
-            var lc = _smart_line_content_range(line)
+            var content = _smart_line_content_range(line)
             if _smart_strictly_inside(
-                start_row, start_col, end_row, end_col, start_row, lc[0], start_row, lc[1],
+                start_row, start_col, end_row, end_col, start_row, content[0], start_row, content[1],
             ):
-                return (start_row, lc[0], start_row, lc[1])
+                return (start_row, content[0], start_row, content[1])
         # 6) Whole line(s).
         var line_end = self.buffer.line_length(end_row)
         if _smart_strictly_inside(
@@ -8633,9 +8633,9 @@ struct Editor(Copyable, Movable):
         ):
             return (start_row, 0, end_row, line_end)
         # 7) Indent block.
-        var ib = self._smart_indent_block(start_row, end_row)
-        if ib:
-            var p = ib.value()
+        var indent_block = self._smart_indent_block(start_row, end_row)
+        if indent_block:
+            var p = indent_block.value()
             var block_start_row = p[0]
             var block_end_row = p[1]
             var block_end_col = self.buffer.line_length(block_end_row)
@@ -8739,15 +8739,15 @@ struct Editor(Copyable, Movable):
         )
         if not closer:
             return Optional[Tuple[Int, Int, Int, Int]]()
-        var fr = closer.value()[0]
-        var fc = closer.value()[1]
+        var opener_row = closer.value()[0]
+        var opener_col = closer.value()[1]
         # The found pair must strictly enclose the cursor's *end* —
         # otherwise the user's caret sits outside this pair (e.g. starts
         # in the middle of a closer scan after a partial selection past
         # the bracket) and we should report nothing.
-        if (fr > end_row) or (fr == end_row and fc >= end_col):
+        if (opener_row > end_row) or (opener_row == end_row and opener_col >= end_col):
             return Optional[Tuple[Int, Int, Int, Int]](
-                (opener_r, opener_c, fr, fc),
+                (opener_r, opener_c, opener_row, opener_col),
             )
         return Optional[Tuple[Int, Int, Int, Int]]()
 
@@ -8808,15 +8808,15 @@ struct Editor(Copyable, Movable):
         # to top-level.
         if min_indent <= 0:
             return Optional[Tuple[Int, Int]]()
-        var intro_r = start_row - 1
-        while intro_r >= 0 and _is_blank_line(self.buffer.line(intro_r)):
-            intro_r -= 1
-        if intro_r < 0:
+        var intro_row = start_row - 1
+        while intro_row >= 0 and _is_blank_line(self.buffer.line(intro_row)):
+            intro_row -= 1
+        if intro_row < 0:
             return Optional[Tuple[Int, Int]]()
-        var intro_indent = leading_indent_bytes(self.buffer.line(intro_r))
+        var intro_indent = leading_indent_bytes(self.buffer.line(intro_row))
         if intro_indent >= min_indent:
             return Optional[Tuple[Int, Int]]()
-        return Optional[Tuple[Int, Int]]((intro_r, end_row))
+        return Optional[Tuple[Int, Int]]((intro_row, end_row))
 
     # --- event handling ----------------------------------------------------
 
@@ -8956,24 +8956,24 @@ struct Editor(Copyable, Movable):
         # whether to re-stamp a request (keeping the popup alive) or
         # close it.
         if self.completion_popup_visible:
-            var ck = event.key
+            var popup_key = event.key
             var no_mods = event.mods == MOD_NONE
-            if no_mods and ck == KEY_ESC:
+            if no_mods and popup_key == KEY_ESC:
                 self.close_completion_popup()
                 return True
-            if no_mods and ck == KEY_UP:
+            if no_mods and popup_key == KEY_UP:
                 self._completion_step(-1)
                 return True
-            if no_mods and ck == KEY_DOWN:
+            if no_mods and popup_key == KEY_DOWN:
                 self._completion_step(1)
                 return True
-            if no_mods and ck == KEY_PAGEUP:
+            if no_mods and popup_key == KEY_PAGEUP:
                 self._completion_step(-_COMPLETION_POPUP_ROWS)
                 return True
-            if no_mods and ck == KEY_PAGEDOWN:
+            if no_mods and popup_key == KEY_PAGEDOWN:
                 self._completion_step(_COMPLETION_POPUP_ROWS)
                 return True
-            if no_mods and (ck == KEY_ENTER or ck == KEY_TAB):
+            if no_mods and (popup_key == KEY_ENTER or popup_key == KEY_TAB):
                 if self.accept_completion():
                     self._scroll_to_cursor(view)
                     return True
@@ -9258,9 +9258,9 @@ struct Editor(Copyable, Movable):
                 # same code path as right-clicking the squiggle. The caret
                 # point accounts for gutters, wrap and multibyte text; the
                 # menu's ``_rect`` clamps to screen.
-                var dn = self.diagnostic_at_cursor()
-                if dn:
-                    var diagnostic = dn.value()
+                var found_diagnostic = self.diagnostic_at_cursor()
+                if found_diagnostic:
+                    var diagnostic = found_diagnostic.value()
                     var ax = view.a.x
                     var ay = view.a.y
                     var caret = self._cursor_screen_point(view)
@@ -9322,13 +9322,13 @@ struct Editor(Copyable, Movable):
                 self._collapse_extras_with_undo()
                 # Shift+Tab dedents the cursor's line, or every line in
                 # the selection when one is active.
-                var rng = self._line_op_range()
-                self._dedent_rows(rng[0], rng[1], pre_dirty_row)
+                var row_range = self._line_op_range()
+                self._dedent_rows(row_range[0], row_range[1], pre_dirty_row)
             elif self.has_selection():
                 self._collapse_extras_with_undo()
                 # Tab on a selection indents every line in the selection.
-                var rng = self._line_op_range()
-                self._indent_rows(rng[0], rng[1], pre_dirty_row)
+                var row_range = self._line_op_range()
+                self._indent_rows(row_range[0], row_range[1], pre_dirty_row)
             else:
                 # No primary selection: Tab is an inline insert of the
                 # indent string. The multi-caret path also runs through
@@ -9467,7 +9467,7 @@ struct Editor(Copyable, Movable):
         # Re-tokenize only when this keystroke actually mutated the
         # buffer. Mutating branches report the rows they changed to
         # ``_buffer_edited``, which sets ``dirty`` and calls
-        # ``_mark_hl_dirty``; the actual tokenization is deferred to the
+        # ``_mark_highlight_dirty``; the actual tokenization is deferred to the
         # render path's ``Editor.flush_highlights`` call so we don't
         # need a ``GrammarRegistry`` parameter on every edit method.
         return True
@@ -9729,10 +9729,10 @@ struct Editor(Copyable, Movable):
         var carets = List[Caret]()
         for removed_index in range(len(rows)):
             # ``removed_index`` removed rows sat above this one.
-            var nr = rows[removed_index] - removed_index
-            if nr > max_row:
-                nr = max_row
-            carets.append(Caret(nr, 0, 0, nr, 0))
+            var target_row = rows[removed_index] - removed_index
+            if target_row > max_row:
+                target_row = max_row
+            carets.append(Caret(target_row, 0, 0, target_row, 0))
         self._install_carets(carets^)
         self._buffer_edited(rows[0])
 
@@ -9774,13 +9774,13 @@ struct Editor(Copyable, Movable):
             return
         var pre_dirty_row = self.selections[0].row
         self._push_undo()
-        var orig_col = self.selections[0].col
+        var original_col = self.selections[0].col
         self.move_to(self.selections[0].row, 0, False)
         self._insert_text(text)
         # ``_insert_text`` parks the cursor at column 0 of the line that
         # *was* the original current line. Restore the column (clamped).
         var line_n = self.buffer.line_length(self.selections[0].row)
-        var col = orig_col
+        var col = original_col
         if col > line_n:
             col = line_n
         self.move_to(self.selections[0].row, col, False)
@@ -9965,11 +9965,11 @@ struct Editor(Copyable, Movable):
                 var first_col = start_col if (pass_index == 0 and r == start_row) else 0
                 var m = searcher.search(line, first_col)
                 if m:
-                    var mv = m.value()
-                    if mv.end <= mv.start:
+                    var found = m.value()
+                    if found.end <= found.start:
                         continue
-                    self.move_to(r, mv.start, False)
-                    self.move_to(r, mv.end, True)
+                    self.move_to(r, found.start, False)
+                    self.move_to(r, found.end, True)
                     return True
         return False
 
@@ -10019,10 +10019,10 @@ struct Editor(Copyable, Movable):
                     limit = len(line.as_bytes())
                 var m = searcher.rsearch(line, limit)
                 if m:
-                    var mv = m.value()
-                    if mv.end > mv.start:
-                        self.move_to(r, mv.start, False)
-                        self.move_to(r, mv.end, True)
+                    var found = m.value()
+                    if found.end > found.start:
+                        self.move_to(r, found.start, False)
+                        self.move_to(r, found.end, True)
                         return True
                 r -= 1
         return False
@@ -10057,7 +10057,7 @@ struct Editor(Copyable, Movable):
         var rows = self._line_op_range()
         var start_row = rows[0]
         var end_row = rows[1]
-        var pn = len(effective_prefix.as_bytes())
+        var prefix_length = len(effective_prefix.as_bytes())
         var effective_prefix_bytes = effective_prefix.as_bytes()
 
         # Common leading-whitespace bytes across all non-blank lines in
@@ -10071,18 +10071,18 @@ struct Editor(Copyable, Movable):
         for row in range(start_row, end_row + 1):
             var line = self.buffer.line(row)
             var line_bytes = line.as_bytes()
-            var lws = leading_indent_bytes(line)
-            if lws == len(line_bytes):
+            var leading = leading_indent_bytes(line)
+            if leading == len(line_bytes):
                 continue  # blank / whitespace-only
             if not saw_nonblank:
-                for offset in range(lws):
+                for offset in range(leading):
                     common_bytes.append(line_bytes[offset])
-                common_len = lws
+                common_len = leading
                 saw_nonblank = True
             else:
-                var maxk = common_len if common_len < lws else lws
+                var shared_max = common_len if common_len < leading else leading
                 var offset = 0
-                while offset < maxk and common_bytes[offset] == line_bytes[offset]:
+                while offset < shared_max and common_bytes[offset] == line_bytes[offset]:
                     offset += 1
                 common_len = offset
 
@@ -10096,26 +10096,26 @@ struct Editor(Copyable, Movable):
             var line_bytes = line.as_bytes()
             if leading_indent_bytes(line) == len(line_bytes):
                 continue  # blank: doesn't participate in the vote
-            if len(line_bytes) < common_len + pn:
+            if len(line_bytes) < common_len + prefix_length:
                 all_commented = False
                 break
-            for offset in range(pn):
+            for offset in range(prefix_length):
                 if line_bytes[common_len + offset] != effective_prefix_bytes[offset]:
                     all_commented = False
                     break
 
         for row in range(start_row, end_row + 1):
             var line = self.buffer.line(row)
-            var lb_len = len(line.as_bytes())
-            if leading_indent_bytes(line) == lb_len:
+            var line_length = len(line.as_bytes())
+            if leading_indent_bytes(line) == line_length:
                 continue  # leave blank lines alone
             if all_commented:
                 var before = byte_slice(line, 0, common_len)
-                var after = byte_slice(line, common_len + pn, lb_len)
+                var after = byte_slice(line, common_len + prefix_length, line_length)
                 self.buffer.lines[row] = before + after
             else:
                 var before = byte_slice(line, 0, common_len)
-                var after = byte_slice(line, common_len, lb_len)
+                var after = byte_slice(line, common_len, line_length)
                 self.buffer.lines[row] = before + effective_prefix + after
         # Toggle-comment edits every row in ``start_row..er`` in place (the
         # line count doesn't change), so the incremental tokenizer
@@ -10353,8 +10353,8 @@ struct Editor(Copyable, Movable):
             # (``_clicks`` remembers it, so the next press can still
             # promote to a double- or triple-click).
             if not event.motion:
-                self._dc_active = False
-                self._tc_active = False
+                self._double_click_active = False
+                self._triple_click_active = False
                 self._box_drag_active = False
             return False
         # The gutter (debugger + line numbers + change bar + blame)
@@ -10403,20 +10403,20 @@ struct Editor(Copyable, Movable):
             # buffer line, so snap to the nearest real row below (then above)
             # and don't treat it as a gutter-actionable row.
             var snapped = -1
-            var start_sr = screen_row
-            if start_sr >= len(layout):
-                start_sr = len(layout) - 1
-            for sr in range(start_sr, len(layout)):
-                if layout[sr].line_index >= 0:
-                    snapped = layout[sr].line_index
+            var start_screen_row = screen_row
+            if start_screen_row >= len(layout):
+                start_screen_row = len(layout) - 1
+            for screen_index in range(start_screen_row, len(layout)):
+                if layout[screen_index].line_index >= 0:
+                    snapped = layout[screen_index].line_index
                     break
             if snapped < 0:
-                var sr2 = start_sr - 1
-                while sr2 >= 0:
-                    if layout[sr2].line_index >= 0:
-                        snapped = layout[sr2].line_index
+                var screen_index = start_screen_row - 1
+                while screen_index >= 0:
+                    if layout[screen_index].line_index >= 0:
+                        snapped = layout[screen_index].line_index
                         break
-                    sr2 -= 1
+                    screen_index -= 1
             if snapped < 0:
                 snapped = 0
             row = snapped
@@ -10434,7 +10434,7 @@ struct Editor(Copyable, Movable):
                 # That's an "open the revert popup" gesture; everything
                 # else in the gutter remains a breakpoint toggle.
                 var g = self._gutters()
-                var on_gc = g.git > 0 and rel_x >= g.git_x() \
+                var on_git_column = g.git > 0 and rel_x >= g.git_x() \
                     and rel_x < g.git_x() + g.git
                 var has_change = (
                     row >= 0 and row < len(self.git_change_lines)
@@ -10474,7 +10474,7 @@ struct Editor(Copyable, Movable):
                             event.pos.x, event.pos.y,
                         )
                     )
-                elif on_gc and has_change:
+                elif on_git_column and has_change:
                     # Move the caret into the clicked chunk so a follow-up
                     # Ctrl+Shift+Up/Down keeps navigating from here, then
                     # stamp the full inline-diff payload (old code + screen
@@ -10494,7 +10494,7 @@ struct Editor(Copyable, Movable):
                                 False,
                             )
                         )
-                elif on_gc and has_deletion:
+                elif on_git_column and has_deletion:
                     # Click on a ``_`` deletion marker: open the revert popup
                     # previewing the removed lines, with a restore action.
                     self.move_to(row, 0, False)
@@ -10569,8 +10569,8 @@ struct Editor(Copyable, Movable):
         # selection.
         if (event.mods & MOD_SHIFT) != 0 and not event.motion:
             self.clear_extra_carets()
-            self._dc_active = False
-            self._tc_active = False
+            self._double_click_active = False
+            self._triple_click_active = False
             self.move_to(row, col, True)
             self._scroll_to_cursor(view)
             return True
@@ -10587,9 +10587,9 @@ struct Editor(Copyable, Movable):
             # gesture is in progress, snap the moving end to whole-word
             # (double-click) or whole-line (triple-click) boundaries
             # anchored on the originally clicked region.
-            if self._tc_active:
+            if self._triple_click_active:
                 self._extend_line_drag(row)
-            elif self._dc_active:
+            elif self._double_click_active:
                 self._extend_word_drag(row, col)
             else:
                 self.move_to(row, col, True)
@@ -10604,24 +10604,24 @@ struct Editor(Copyable, Movable):
         # resetting; the count drives word vs. line selection.
         var clicks = self._clicks.press(row, col, monotonic_ms())
         if clicks == 2:
-            var wrng = word_range_at(line, col)
-            self._dc_active = True
-            self._tc_active = False
-            self._dc_anchor_row = row
-            self._dc_anchor_start = wrng[0]
-            self._dc_anchor_end = wrng[1]
-            self.move_to(row, wrng[0], False)
-            self.move_to(row, wrng[1], True)
+            var word_range = word_range_at(line, col)
+            self._double_click_active = True
+            self._triple_click_active = False
+            self._double_click_anchor_row = row
+            self._double_click_anchor_start = word_range[0]
+            self._double_click_anchor_end = word_range[1]
+            self.move_to(row, word_range[0], False)
+            self.move_to(row, word_range[1], True)
         elif clicks == 3:
-            self._tc_active = True
-            self._dc_active = False
-            self._tc_anchor_row = row
-            var lrng = self._line_select_range(row)
-            self.move_to(lrng[0], lrng[1], False)
-            self.move_to(lrng[2], lrng[3], True)
+            self._triple_click_active = True
+            self._double_click_active = False
+            self._triple_click_anchor_row = row
+            var line_range = self._line_select_range(row)
+            self.move_to(line_range[0], line_range[1], False)
+            self.move_to(line_range[2], line_range[3], True)
         else:
-            self._dc_active = False
-            self._tc_active = False
+            self._double_click_active = False
+            self._triple_click_active = False
             self.move_to(row, col, False)
         self._scroll_to_cursor(view)
         return True
@@ -10631,10 +10631,10 @@ struct Editor(Copyable, Movable):
         double-click-dragging. The originally double-clicked word stays
         anchored; the moving end snaps to the start or end of whichever
         word the pointer is currently over."""
-        var rng = word_range_at(self.buffer.line(row), col)
+        var word_range = word_range_at(self.buffer.line(row), col)
         var span = word_drag_span(
-            self._dc_anchor_row, self._dc_anchor_start, self._dc_anchor_end,
-            row, rng[0], rng[1],
+            self._double_click_anchor_row, self._double_click_anchor_start, self._double_click_anchor_end,
+            row, word_range[0], word_range[1],
         )
         self.move_to(span[0], span[1], False)
         self.move_to(span[2], span[3], True)
@@ -10645,8 +10645,8 @@ struct Editor(Copyable, Movable):
         newline by extending to col 0 of the next line; on the last line
         we extend to end-of-line instead since there's no newline to
         grab."""
-        var lc = self.buffer.line_count()
-        if row + 1 < lc:
+        var line_count = self.buffer.line_count()
+        if row + 1 < line_count:
             return (row, 0, row + 1, 0)
         return (row, 0, row, self.buffer.line_length(row))
 
@@ -10655,7 +10655,7 @@ struct Editor(Copyable, Movable):
         triple-click-dragging. The originally triple-clicked row stays
         anchored; the selection grows to cover whole lines from the
         anchor row to the row under the pointer."""
-        var ar = self._tc_anchor_row
+        var ar = self._triple_click_anchor_row
         var lc = self.buffer.line_count()
         if row >= ar:
             self.move_to(ar, 0, False)
@@ -10690,12 +10690,12 @@ struct Editor(Copyable, Movable):
         var r = r0
         while True:
             var line = self.buffer.line(r)
-            var anc_byte = utf8_byte_of_cell(line, self._box_anchor_cell)
+            var anchor_byte = utf8_byte_of_cell(line, self._box_anchor_cell)
             var current_byte = utf8_byte_of_cell(line, target_cell)
             carets.append(
                 Caret(
                     r, current_byte, utf8_cell_of_byte(line, current_byte),
-                    r, anc_byte,
+                    r, anchor_byte,
                 )
             )
             if r == row:
@@ -10723,8 +10723,8 @@ struct Editor(Copyable, Movable):
     def _move_left(mut self, extend: Bool):
         if self.selections[0].col > 0:
             var line = self.buffer.line(self.selections[0].row)
-            var nc = previous_codepoint_start(line, self.selections[0].col)
-            self.move_to(self.selections[0].row, nc, extend)
+            var next_col = previous_codepoint_start(line, self.selections[0].col)
+            self.move_to(self.selections[0].row, next_col, extend)
         elif self.selections[0].row > 0:
             var previous = self.buffer.line_length(self.selections[0].row - 1)
             self.move_to(self.selections[0].row - 1, previous, extend)
@@ -10733,8 +10733,8 @@ struct Editor(Copyable, Movable):
         var n = self.buffer.line_length(self.selections[0].row)
         if self.selections[0].col < n:
             var line = self.buffer.line(self.selections[0].row)
-            var nc = utf8_step_forward(line, self.selections[0].col)
-            self.move_to(self.selections[0].row, nc, extend)
+            var next_col = utf8_step_forward(line, self.selections[0].col)
+            self.move_to(self.selections[0].row, next_col, extend)
         elif self.selections[0].row + 1 < self.buffer.line_count():
             self.move_to(self.selections[0].row + 1, 0, extend)
 
@@ -10799,7 +10799,7 @@ struct Editor(Copyable, Movable):
 
         The desired screen column (hanging indent included) is carried in
         ``desired_col`` for the duration of a vertical streak
-        (``_vmove_streak``); a fresh streak re-derives it from the caret's
+        (``_vertical_move_streak``); a fresh streak re-derives it from the caret's
         actual position. Landing on a shorter row clamps to that row's end
         but keeps the wanted column, so passing through a short row and
         continuing restores the original column."""
@@ -10812,62 +10812,62 @@ struct Editor(Copyable, Movable):
         var ci = self._seg_index_for_col(segs, col)
         # Wanted screen column: reuse the streak's carried column, else
         # derive it from where the caret actually sits right now.
-        var vcol: Int
-        if self._vmove_streak:
-            vcol = self.selections[0].desired_col
+        var visual_col: Int
+        if self._vertical_move_streak:
+            visual_col = self.selections[0].desired_col
         else:
-            vcol = segs[ci].indent_cells + seg_cell_offset(
+            visual_col = segs[ci].indent_cells + seg_cell_offset(
                 line, segs[ci].byte_start, segs[ci].byte_end, col,
             )
         # Resolve the target visual row: the adjacent segment of this line
         # when there is one, otherwise the first/last segment of the
         # neighboring logical line.
         var trow = row
-        var tsegs = segs^
-        var tci: Int
+        var target_segments = segs^
+        var target_segment_index: Int
         if down:
-            if ci + 1 < len(tsegs):
-                tci = ci + 1
+            if ci + 1 < len(target_segments):
+                target_segment_index = ci + 1
             elif row + 1 < self.buffer.line_count():
                 trow = row + 1
-                tsegs = self._wrap_one_logical_line(trow, content_w)
-                tci = 0
+                target_segments = self._wrap_one_logical_line(trow, content_w)
+                target_segment_index = 0
             else:
                 # Last visual row of the last line — nowhere to go; keep
                 # the carried column so a later up/down still tracks it.
-                self.selections[0].desired_col = vcol
-                self._vmove_streak = True
+                self.selections[0].desired_col = visual_col
+                self._vertical_move_streak = True
                 return
         else:
             if ci > 0:
-                tci = ci - 1
+                target_segment_index = ci - 1
             elif row > 0:
                 trow = row - 1
-                tsegs = self._wrap_one_logical_line(trow, content_w)
-                tci = len(tsegs) - 1
+                target_segments = self._wrap_one_logical_line(trow, content_w)
+                target_segment_index = len(target_segments) - 1
             else:
-                self.selections[0].desired_col = vcol
-                self._vmove_streak = True
+                self.selections[0].desired_col = visual_col
+                self._vertical_move_streak = True
                 return
-        var tline = line if trow == row else self.buffer.line(trow)
-        var tseg = tsegs[tci]
-        var want = vcol - tseg.indent_cells
+        var target_line = line if trow == row else self.buffer.line(trow)
+        var target_segment = target_segments[target_segment_index]
+        var want = visual_col - target_segment.indent_cells
         if want < 0:
             want = 0
-        var tbyte = byte_of_cell_in(
-            tline, tseg.byte_start, tseg.byte_end, want,
+        var target_byte = byte_of_cell_in(
+            target_line, target_segment.byte_start, target_segment.byte_end, want,
         )
         # On a non-final segment, ``byte_end`` is the wrap boundary, which
         # renders at the *start* of the next visual row. Stepping back one
         # codepoint keeps an over-long column parked on this row instead
         # of silently dropping down a line.
-        var is_last_seg = (tci + 1 >= len(tsegs))
-        if tbyte >= tseg.byte_end and not is_last_seg \
-                and tseg.byte_end > tseg.byte_start:
-            tbyte = previous_codepoint_start(tline, tseg.byte_end)
-        self.move_to(trow, tbyte, extend, set_desired_col=False)
-        self.selections[0].desired_col = vcol
-        self._vmove_streak = True
+        var is_last_seg = (target_segment_index + 1 >= len(target_segments))
+        if target_byte >= target_segment.byte_end and not is_last_seg \
+                and target_segment.byte_end > target_segment.byte_start:
+            target_byte = previous_codepoint_start(target_line, target_segment.byte_end)
+        self.move_to(trow, target_byte, extend, set_desired_col=False)
+        self.selections[0].desired_col = visual_col
+        self._vertical_move_streak = True
 
     def _move_up(mut self, extend: Bool, content_w: Int):
         self._move_vertical(False, extend, content_w)
@@ -10881,15 +10881,15 @@ struct Editor(Copyable, Movable):
         if self.wrap_mode != WRAP_NONE:
             self._visual_vmove(down, extend, content_w)
             return
-        self._vmove_streak = False
-        var nr = self.selections[0].row + (1 if down else -1)
-        if nr < 0 or nr >= self.buffer.line_count():
+        self._vertical_move_streak = False
+        var target_row = self.selections[0].row + (1 if down else -1)
+        if target_row < 0 or target_row >= self.buffer.line_count():
             return
-        nr = self._next_visible_row(nr, down)
-        var nc = utf8_byte_of_cell(
-            self.buffer.line(nr), self.selections[0].desired_col,
+        target_row = self._next_visible_row(target_row, down)
+        var next_col = utf8_byte_of_cell(
+            self.buffer.line(target_row), self.selections[0].desired_col,
         )
-        self.move_to(nr, nc, extend, False)
+        self.move_to(target_row, next_col, extend, False)
 
     def _move_word_right(mut self, extend: Bool):
         var p = self._next_word_pos(self.selections[0].row, self.selections[0].col)
@@ -11051,20 +11051,20 @@ struct Editor(Copyable, Movable):
         if not self._is_wrapping():
             return
         var w = content_w if content_w > 0 else 1
-        if (not self._vis_dirty) and w == self._vis_w \
-                and self.wrap_mode == self._vis_mode \
-                and len(self._vis_prefix) == self.buffer.line_count() + 1:
+        if (not self._visual_dirty) and w == self._visual_width \
+                and self.wrap_mode == self._visual_mode \
+                and len(self._visual_prefix) == self.buffer.line_count() + 1:
             return
         var line_count = self.buffer.line_count()
-        self._vis_prefix = List[Int32](capacity=line_count + 1)
-        self._vis_prefix.append(0)
+        self._visual_prefix = List[Int32](capacity=line_count + 1)
+        self._visual_prefix.append(0)
         var total = 0
         for row in range(line_count):
             total += self._line_visual_rows(row, w)
-            self._vis_prefix.append(Int32(total))
-        self._vis_w = w
-        self._vis_mode = self.wrap_mode
-        self._vis_dirty = False
+            self._visual_prefix.append(Int32(total))
+        self._visual_width = w
+        self._visual_mode = self.wrap_mode
+        self._visual_dirty = False
 
     def smooth_begin(mut self, view: Rect) -> Tuple[Float64, Float64]:
         """For the native smooth-scroll host: the current vertical position
@@ -11078,25 +11078,25 @@ struct Editor(Copyable, Movable):
             content_h = 1
         if not self._is_wrapping():
             var line_count = self.buffer.line_count()
-            var mx = Float64(line_count - content_h)
-            if mx < 0.0:
-                mx = 0.0
-            return (Float64(self.scroll_y) + self.scroll_frac, mx)
+            var max_scroll = Float64(line_count - content_h)
+            if max_scroll < 0.0:
+                max_scroll = 0.0
+            return (Float64(self.scroll_y) + self.scroll_frac, max_scroll)
         self._ensure_vis_metrics(self._content_width(view))
-        var total = Int(self._vis_prefix[len(self._vis_prefix) - 1])
-        var mx = Float64(total - content_h)
-        if mx < 0.0:
-            mx = 0.0
-        var sy = self.scroll_y
-        if sy < 0:
-            sy = 0
-        if sy > len(self._vis_prefix) - 2:
-            sy = len(self._vis_prefix) - 2
-        if sy < 0:
-            sy = 0
-        var current = Float64(Int(self._vis_prefix[sy]) + self.scroll_sub) \
+        var total = Int(self._visual_prefix[len(self._visual_prefix) - 1])
+        var max_scroll = Float64(total - content_h)
+        if max_scroll < 0.0:
+            max_scroll = 0.0
+        var scroll_y = self.scroll_y
+        if scroll_y < 0:
+            scroll_y = 0
+        if scroll_y > len(self._visual_prefix) - 2:
+            scroll_y = len(self._visual_prefix) - 2
+        if scroll_y < 0:
+            scroll_y = 0
+        var current = Float64(Int(self._visual_prefix[scroll_y]) + self.scroll_sub) \
             + self.scroll_frac
-        return (current, mx)
+        return (current, max_scroll)
 
     def smooth_set(mut self, view: Rect, vis: Float64):
         """Set the smooth-scroll anchor from a global visual-row coordinate
@@ -11108,31 +11108,31 @@ struct Editor(Copyable, Movable):
         if content_h < 1:
             content_h = 1
         if not self._is_wrapping():
-            var maxv = self.buffer.line_count() - content_h
-            if maxv < 0:
-                maxv = 0
+            var max_scroll = self.buffer.line_count() - content_h
+            if max_scroll < 0:
+                max_scroll = 0
             var base = Int(vis)
             if base < 0:
                 base = 0
-            if base > maxv:
-                base = maxv
+            if base > max_scroll:
+                base = max_scroll
             self.scroll_y = base
             self.scroll_sub = 0
             self.scroll_frac = vis - Float64(base)
             return
         self._ensure_vis_metrics(self._content_width(view))
-        var total = Int(self._vis_prefix[len(self._vis_prefix) - 1])
-        var maxv = total - content_h
-        if maxv < 0:
-            maxv = 0
+        var total = Int(self._visual_prefix[len(self._visual_prefix) - 1])
+        var max_scroll = total - content_h
+        if max_scroll < 0:
+            max_scroll = 0
         var base = Int(vis)
         if base < 0:
             base = 0
-        if base > maxv:
-            base = maxv
+        if base > max_scroll:
+            base = max_scroll
         # Largest buffer line L with prefix[L] <= base (binary search).
         var lo = 0
-        var hi = len(self._vis_prefix) - 2
+        var hi = len(self._visual_prefix) - 2
         if hi < 0:
             self.scroll_y = 0
             self.scroll_sub = 0
@@ -11140,12 +11140,12 @@ struct Editor(Copyable, Movable):
             return
         while lo < hi:
             var mid = (lo + hi + 1) // 2
-            if Int(self._vis_prefix[mid]) <= base:
+            if Int(self._visual_prefix[mid]) <= base:
                 lo = mid
             else:
                 hi = mid - 1
         self.scroll_y = lo
-        self.scroll_sub = base - Int(self._vis_prefix[lo])
+        self.scroll_sub = base - Int(self._visual_prefix[lo])
         self.scroll_frac = vis - Float64(base)
 
     def minimap_to(mut self, view: Rect, frac: Float64):
@@ -11360,14 +11360,14 @@ def _caret_anchor_span(caret: Caret) -> Int:
 def _caret_range_start(caret: Caret) -> Tuple[Int, Int]:
     """Lower end of the caret's selection range (the caret itself when
     empty)."""
-    var sp = caret.span()
-    return (sp[0], sp[1])
+    var span = caret.span()
+    return (span[0], span[1])
 
 
 def _caret_range_end(caret: Caret) -> Tuple[Int, Int]:
     """Upper end of the caret's selection range."""
-    var sp = caret.span()
-    return (sp[2], sp[3])
+    var span = caret.span()
+    return (span[2], span[3])
 
 
 def _caret_range_less(a: Caret, b: Caret) -> Bool:
@@ -11423,27 +11423,27 @@ def _try_merge_carets(
     if pos_less(u_end_r, u_end_c, b_end[0], b_end[1]):
         u_end_r = b_end[0]
         u_end_c = b_end[1]
-    var a_fwd = pos_less(a.anchor_row, a.anchor_col, a.row, a.col)
-    var b_fwd = pos_less(b.anchor_row, b.anchor_col, b.row, b.col)
+    var a_forward = pos_less(a.anchor_row, a.anchor_col, a.row, a.col)
+    var b_forward = pos_less(b.anchor_row, b.anchor_col, b.row, b.col)
     var a_empty = a.row == a.anchor_row and a.col == a.anchor_col
     var b_empty = b.row == b.anchor_row and b.col == b.anchor_col
-    var fwd = a_fwd or b_fwd or (a_empty and b_empty)
-    var current_r: Int
-    var current_c: Int
-    var anc_r: Int
-    var anc_c: Int
-    if fwd:
-        current_r = u_end_r; current_c = u_end_c
-        anc_r = u_start_r; anc_c = u_start_c
+    var forward = a_forward or b_forward or (a_empty and b_empty)
+    var current_row: Int
+    var current_col: Int
+    var anchor_row: Int
+    var anchor_col: Int
+    if forward:
+        current_row = u_end_r; current_col = u_end_c
+        anchor_row = u_start_r; anchor_col = u_start_c
     else:
-        current_r = u_start_r; current_c = u_start_c
-        anc_r = u_end_r; anc_c = u_end_c
-    var desired = utf8_cell_of_byte(buffer.line(current_r), current_c)
-    return Optional[Caret](Caret(current_r, current_c, desired, anc_r, anc_c))
+        current_row = u_start_r; current_col = u_start_c
+        anchor_row = u_end_r; anchor_col = u_end_c
+    var desired = utf8_cell_of_byte(buffer.line(current_row), current_col)
+    return Optional[Caret](Caret(current_row, current_col, desired, anchor_row, anchor_col))
 
 
 def _smart_indent_for_enter(
-    line: String, split_col: Int, ec: EditorConfig,
+    line: String, split_col: Int, config: EditorConfig,
 ) -> String:
     """Indent the new line produced by Enter inside ``line`` at byte
     ``split_col``: copy the source line's leading whitespace, and add
@@ -11461,7 +11461,7 @@ def _smart_indent_for_enter(
     if p > 0:
         var last = bytes[p - 1]
         if last == 0x7B or last == 0x28 or last == 0x5B or last == 0x3A:
-            return base + ec.indent_string()
+            return base + config.indent_string()
     return base
 
 
@@ -11574,10 +11574,10 @@ def _smart_string_around(
     var offset = start_col - 1
     while offset >= 0:
         if _is_string_quote(Int(bytes[offset])):
-            var qb = Int(bytes[offset])
+            var byte = Int(bytes[offset])
             var byte_offset = end_col
             while byte_offset < length:
-                if Int(bytes[byte_offset]) == qb:
+                if Int(bytes[byte_offset]) == byte:
                     return Optional[Tuple[Int, Int]]((offset, byte_offset))
                 byte_offset += 1
             return Optional[Tuple[Int, Int]]()
@@ -11600,15 +11600,15 @@ def _smart_line_content_range(line: String) -> Tuple[Int, Int]:
 
 
 def _smart_strictly_inside(
-    sr1: Int, sc1: Int, er1: Int, ec1: Int,
-    sr2: Int, sc2: Int, er2: Int, ec2: Int,
+    start_row1: Int, start_col1: Int, end_row1: Int, end_col1: Int,
+    start_row2: Int, start_col2: Int, end_row2: Int, end_col2: Int,
 ) -> Bool:
     """``True`` if range 2 is a *strictly* larger range than range 1 —
     i.e. range 2 contains range 1 and they aren't equal. Used to decide
     whether a candidate expansion actually grows the current selection."""
-    if pos_less(sr1, sc1, sr2, sc2) or pos_less(er2, ec2, er1, ec1):
+    if pos_less(start_row1, start_col1, start_row2, start_col2) or pos_less(end_row2, end_col2, end_row1, end_col1):
         return False    # range 2 doesn't contain range 1
-    return pos_less(sr2, sc2, sr1, sc1) or pos_less(er1, ec1, er2, ec2)
+    return pos_less(start_row2, start_col2, start_row1, start_col1) or pos_less(end_row1, end_col1, end_row2, end_col2)
 
 
 def _matching_closer(opener: Int) -> Int:

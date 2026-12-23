@@ -204,15 +204,15 @@ def poll_readable(fd: Int32, timeout_ms: Int32) -> Bool:
 
     We poll exactly one fd asking for POLLIN, so ``n > 0`` from poll already
     means "POLLIN is set on our fd" — we don't need to re-read revents (which
-    would risk a use-after-free if Mojo drops ``pfd`` between the syscall and
+    would risk a use-after-free if Mojo drops ``poll_buffer`` between the syscall and
     the read).
     """
-    var pfd = alloc_zero_buffer(POLLFD_SIZE)
+    var poll_buffer = alloc_zero_buffer(POLLFD_SIZE)
     # Layout: int fd (4B), short events (2B), short revents (2B).
-    pfd.unsafe_ptr().unsafe_bitcast[Int32]()[unsafe_offset=0] = fd
-    pfd.unsafe_ptr().unsafe_bitcast[Int16]()[unsafe_offset=2] = POLLIN
-    pfd.unsafe_ptr().unsafe_bitcast[Int16]()[unsafe_offset=3] = Int16(0)
-    var n = external_call["poll", Int32](pfd.unsafe_ptr(), UInt(1), timeout_ms)
+    poll_buffer.unsafe_ptr().unsafe_bitcast[Int32]()[unsafe_offset=0] = fd
+    poll_buffer.unsafe_ptr().unsafe_bitcast[Int16]()[unsafe_offset=2] = POLLIN
+    poll_buffer.unsafe_ptr().unsafe_bitcast[Int16]()[unsafe_offset=3] = Int16(0)
+    var n = external_call["poll", Int32](poll_buffer.unsafe_ptr(), UInt(1), timeout_ms)
     return Int(n) > 0
 
 
@@ -440,11 +440,11 @@ def write_string(fd: Int32, text: String):
 
 def pipe_pair() raises -> Tuple[Int32, Int32]:
     """``pipe(int[2])`` → ``(read_fd, write_fd)``. Raises on failure."""
-    var fds = alloc_zero_buffer(8)   # int[2] = 8 bytes
-    var rc = external_call["pipe", Int32](fds.unsafe_ptr())
+    var descriptors = alloc_zero_buffer(8)   # int[2] = 8 bytes
+    var rc = external_call["pipe", Int32](descriptors.unsafe_ptr())
     if Int(rc) != 0:
         raise Error("pipe() failed")
-    var p = fds.unsafe_ptr().unsafe_bitcast[Int32]()
+    var p = descriptors.unsafe_ptr().unsafe_bitcast[Int32]()
     var r = p[unsafe_offset=0]
     var w = p[unsafe_offset=1]
     # Neither end may leak into children other than the one ``dup2`` hands
@@ -603,19 +603,19 @@ def tcp_connect(host: String, port: Int) -> Int32:
     var sa = alloc_zero_buffer(16)
     # Port in network byte order (big-endian) regardless of host.
     var port_be = ((Int(port) & 0xFF) << 8) | ((Int(port) >> 8) & 0xFF)
-    var ip = sa.unsafe_ptr()
+    var address = sa.unsafe_ptr()
     comptime if CompilationTarget.is_macos():
         # sin_len, sin_family, sin_port (BE), sin_addr (BE), sin_zero[8]
-        ip[unsafe_offset=0] = UInt8(16)
-        ip[unsafe_offset=1] = UInt8(_AF_INET)
-        ip.unsafe_bitcast[UInt16]()[unsafe_offset=1] = UInt16(port_be)
-        ip.unsafe_bitcast[UInt32]()[unsafe_offset=1] = addr_pair[0]
+        address[unsafe_offset=0] = UInt8(16)
+        address[unsafe_offset=1] = UInt8(_AF_INET)
+        address.unsafe_bitcast[UInt16]()[unsafe_offset=1] = UInt16(port_be)
+        address.unsafe_bitcast[UInt32]()[unsafe_offset=1] = addr_pair[0]
     else:
         # sin_family (16-bit), sin_port (BE), sin_addr (BE), sin_zero[8]
-        ip.unsafe_bitcast[UInt16]()[unsafe_offset=0] = UInt16(_AF_INET)
-        ip.unsafe_bitcast[UInt16]()[unsafe_offset=1] = UInt16(port_be)
-        ip.unsafe_bitcast[UInt32]()[unsafe_offset=1] = addr_pair[0]
-    var rc = external_call["connect", Int32](fd, ip, UInt32(16))
+        address.unsafe_bitcast[UInt16]()[unsafe_offset=0] = UInt16(_AF_INET)
+        address.unsafe_bitcast[UInt16]()[unsafe_offset=1] = UInt16(port_be)
+        address.unsafe_bitcast[UInt32]()[unsafe_offset=1] = addr_pair[0]
+    var rc = external_call["connect", Int32](fd, address, UInt32(16))
     if Int(rc) != 0:
         _ = close_fd(fd)
         return Int32(-1)
@@ -754,13 +754,13 @@ def posix_spawn_setsid_flag() -> Int16:
 
 def posix_spawnp_call(
     mut argv_buf: List[UInt8],
-    mut envp_buf: List[UInt8],
+    mut environment_pointers: List[UInt8],
     mut file_actions: List[UInt8],
     program: String,
 ) raises -> Int32:
     """Wraps ``posix_spawnp(&pid, file, file_actions, &attr, argv, envp)``.
 
-    ``argv_buf`` / ``envp_buf`` already hold the contiguous NULL-terminated
+    ``argv_buf`` / ``environment_pointers`` already hold the contiguous NULL-terminated
     pointer arrays. We always pass a properly-initialized (default) attr
     buffer rather than NULL — Mojo's external_call doesn't have a clean
     way to pass NULL for the 4th argument, and a default-init attr has
@@ -785,7 +785,7 @@ def posix_spawnp_call(
         file_actions.unsafe_ptr(),
         attr.unsafe_ptr(),
         argv_buf.unsafe_ptr(),
-        envp_buf.unsafe_ptr(),
+        environment_pointers.unsafe_ptr(),
     )
     _ = posix_spawnattr_destroy(attr)
     if Int(rc) != 0:

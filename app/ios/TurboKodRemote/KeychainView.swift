@@ -339,8 +339,8 @@ enum MacPasswords {
         var q = query(host)
         q[kSecUseAuthenticationContext as String] = context
         q[kSecReturnAttributes as String] = true
-        let rc = SecItemCopyMatching(q as CFDictionary, nil)
-        return rc == errSecSuccess || rc == errSecInteractionNotAllowed
+        let status = SecItemCopyMatching(q as CFDictionary, nil)
+        return status == errSecSuccess || status == errSecInteractionNotAllowed
     }
 
     /// The password kept for `host`, after Face ID; nil when there's none,

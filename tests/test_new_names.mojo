@@ -139,7 +139,7 @@ def test_c_like_declarations() raises:
 
 
 def test_review_mode_new_names_finds_names_across_files() raises:
-    var rv = ReviewMode()
+    var review = ReviewMode()
     var paths = List[String]()
     paths.append(String("a.py"))
     paths.append(String("b.py"))
@@ -149,8 +149,8 @@ def test_review_mode_new_names_finds_names_across_files() raises:
     var afters = List[String]()
     afters.append(String("x = 1\ndef alpha():\n    pass\n"))
     afters.append(String("beta = 2\n"))
-    rv.build_from_pairs(paths, befores, afters)
-    var names = rv.new_names()
+    review.build_from_pairs(paths, befores, afters)
+    var names = review.new_names()
     assert_equal(len(names), 2)
     assert_equal(names[0].what, String("function"))
     assert_equal(names[1].name, String("beta"))

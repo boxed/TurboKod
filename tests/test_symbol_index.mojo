@@ -893,7 +893,7 @@ def test_container_members_matching_reads_the_class_body() raises:
     """``Class.member`` queries list the class's own members — fields
     included, which the index's definition test can't see because an
     indented ``name = …`` is usually a local."""
-    var py = String(
+    var python_source = String(
         "class Other:\n"                                    # 0
         "    status = 1\n"                                  # 1
         "\n"                                                # 2
@@ -912,7 +912,7 @@ def test_container_members_matching_reads_the_class_body() raises:
         "    pass\n"                                        # 15
     )
     var got = container_members_matching(
-        py, 3, String("ActionChain"), String("status"),
+        python_source, 3, String("ActionChain"), String("status"),
     )
     assert_equal(len(got), 3)
     assert_equal(got[0][0], String("status"))
@@ -923,13 +923,13 @@ def test_container_members_matching_reads_the_class_body() raises:
     assert_equal(got[2][1], 11)
     # Case-insensitive on the member, and nested classes are members.
     var meta = container_members_matching(
-        py, 3, String("ActionChain"), String("META"),
+        python_source, 3, String("ActionChain"), String("META"),
     )
     assert_equal(len(meta), 1)
     assert_equal(meta[0][0], String("Meta"))
     # The line must open the named container.
     assert_equal(len(container_members_matching(
-        py, 0, String("ActionChain"), String("status"),
+        python_source, 0, String("ActionChain"), String("status"),
     )), 0)
     # Brace languages, including a brace on its own line.
     var rs = String(

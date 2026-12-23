@@ -330,13 +330,13 @@ struct ProjectSpellScan(Movable):
         for ref key in keys:
             gone[key] = True
         var kept = List[SpellScanWord]()
-        var kept_occ = List[List[SpellOccurrence]]()
+        var kept_occurrences = List[List[SpellOccurrence]]()
         for word_index in range(len(self.words)):
             if self.words[word_index].key not in gone:
                 kept.append(self.words[word_index])
-                kept_occ.append(self.occurrences[word_index].copy())
+                kept_occurrences.append(self.occurrences[word_index].copy())
         self.words = kept^
-        self.occurrences = kept_occ^
+        self.occurrences = kept_occurrences^
         for bucket_index in range(len(self._buckets)):
             self._buckets[bucket_index] = List[Int]()
         for word_index in range(len(self.words)):
@@ -352,17 +352,17 @@ struct ProjectSpellScan(Movable):
             if self.words[index].key == key:
                 self.words[index].count += 1
                 self.version += 1
-                ref occ = self.occurrences[index]
-                if len(occ) < SPELL_SCAN_KEPT_OCCURRENCES:
-                    var last = occ[len(occ) - 1]
+                ref found = self.occurrences[index]
+                if len(found) < SPELL_SCAN_KEPT_OCCURRENCES:
+                    var last = found[len(found) - 1]
                     if last.path != path or last.row != row:
-                        occ.append(SpellOccurrence(path, row, col))
+                        found.append(SpellOccurrence(path, row, col))
                 return
         self._buckets[b].append(len(self.words))
         self.words.append(SpellScanWord(shown, key, 1, path, row + 1))
-        var occ = List[SpellOccurrence]()
-        occ.append(SpellOccurrence(path, row, col))
-        self.occurrences.append(occ^)
+        var found = List[SpellOccurrence]()
+        found.append(SpellOccurrence(path, row, col))
+        self.occurrences.append(found^)
         self.version += 1
 
 

@@ -515,13 +515,13 @@ def test_parse_input_keys() raises:
     # ``(0x0D, MOD_ALT)``, which downstream code checking
     # ``k == KEY_ENTER`` would miss — surface it as
     # ``KEY_ENTER + MOD_ALT`` instead.
-    var alt_cr = parse_input(String("\x1b\r"))
-    assert_true(alt_cr[0].is_key(KEY_ENTER))
-    assert_equal(alt_cr[0].mods, MOD_ALT)
-    assert_equal(alt_cr[1], 2)
-    var alt_lf = parse_input(String("\x1b\n"))
-    assert_true(alt_lf[0].is_key(KEY_ENTER))
-    assert_equal(alt_lf[0].mods, MOD_ALT)
+    var alt_return = parse_input(String("\x1b\r"))
+    assert_true(alt_return[0].is_key(KEY_ENTER))
+    assert_equal(alt_return[0].mods, MOD_ALT)
+    assert_equal(alt_return[1], 2)
+    var alt_newline = parse_input(String("\x1b\n"))
+    assert_true(alt_newline[0].is_key(KEY_ENTER))
+    assert_equal(alt_newline[0].mods, MOD_ALT)
 
 
 def test_parse_window_size_report() raises:
@@ -536,10 +536,10 @@ def test_parse_window_size_report() raises:
     assert_equal(event[0].pos.y, 25)  # rows = height
 
     # Larger size, just to make sure we're not constant-folding.
-    var ev2 = parse_input(String("\x1b[8;50;200t"))
-    assert_true(ev2[0].kind == EVENT_RESIZE)
-    assert_equal(ev2[0].pos.x, 200)
-    assert_equal(ev2[0].pos.y, 50)
+    var second_event = parse_input(String("\x1b[8;50;200t"))
+    assert_true(second_event[0].kind == EVENT_RESIZE)
+    assert_equal(second_event[0].pos.x, 200)
+    assert_equal(second_event[0].pos.y, 50)
 
 
 def test_parse_input_focus_events() raises:
@@ -551,9 +551,9 @@ def test_parse_input_focus_events() raises:
     assert_equal(fin[1], 3)
     assert_true(fin[0].kind == EVENT_FOCUS_IN)
 
-    var fout = parse_input(String("\x1b[O"))
-    assert_equal(fout[1], 3)
-    assert_true(fout[0].kind == EVENT_FOCUS_OUT)
+    var focus_out = parse_input(String("\x1b[O"))
+    assert_equal(focus_out[1], 3)
+    assert_true(focus_out[0].kind == EVENT_FOCUS_OUT)
 
 
 def test_parse_input_sgr_mouse() raises:
@@ -837,14 +837,14 @@ def test_file_tree_modified_rows_tinted_like_tab_bar() raises:
     var canvas = Canvas(screen.width(), screen.height())
     tree.paint(canvas, screen)
     var row_y = area.a.y + file_index       # scroll is 0, no title row
-    var cx = area.a.x + 1                 # first content column (right dock)
-    assert_equal(canvas.get(cx, row_y).attr.bg, LIGHT_GREEN)
-    assert_equal(canvas.get(cx, row_y).attr.fg, BLACK)
+    var content_x = area.a.x + 1                 # first content column (right dock)
+    assert_equal(canvas.get(content_x, row_y).attr.bg, LIGHT_GREEN)
+    assert_equal(canvas.get(content_x, row_y).attr.fg, BLACK)
     # Selecting the row flips it to the active-tab dirty colors.
     tree.selected = file_index
     tree.paint(canvas, screen)
-    assert_equal(canvas.get(cx, row_y).attr.bg, GREEN)
-    assert_equal(canvas.get(cx, row_y).attr.fg, WHITE)
+    assert_equal(canvas.get(content_x, row_y).attr.bg, GREEN)
+    assert_equal(canvas.get(content_x, row_y).attr.fg, WHITE)
 
 
 def test_file_tree_version_tracks_listing_and_modified_set() raises:
@@ -910,8 +910,8 @@ def test_file_tree_fixed_listing() raises:
     var area = tree.rect(screen)
     var canvas = Canvas(screen.width(), screen.height())
     tree.paint(canvas, screen)
-    var cx = area.a.x + 1 + 4             # inside the depth-1 label
-    assert_equal(canvas.get(cx, area.a.y + 2).attr.fg, GREEN)   # src/a.txt
+    var content_x = area.a.x + 1 + 4             # inside the depth-1 label
+    assert_equal(canvas.get(content_x, area.a.y + 2).attr.fg, GREEN)   # src/a.txt
     assert_equal(canvas.get(area.a.x + 3, area.a.y + 3).attr.fg, RED)  # top.txt
     tree.close()
     assert_false(tree._fixed)
@@ -931,9 +931,9 @@ def test_write_file_round_trip() raises:
     assert_true(write_file(path, String("")))
     assert_equal(read_file(path), String(""))
     # Multibyte content round-trips byte-for-byte (atomic rename preserves bytes).
-    var mb = String("smörgåsbord — café 🚀\n")
-    assert_true(write_file(path, mb))
-    assert_equal(read_file(path), mb)
+    var multibyte = String("smörgåsbord — café 🚀\n")
+    assert_true(write_file(path, multibyte))
+    assert_equal(read_file(path), multibyte)
     # A payload larger than a typical single write exercises the short-write loop.
     var big = String("")
     for _ in range(5000):
@@ -1000,12 +1000,12 @@ def test_canvas_substitutes_control_glyphs() raises:
     # Cell 0 → 'a' (1 byte ASCII)
     assert_equal(canvas.get(0, 0).glyph, String("a"))
     # Cell 1 → '␍' (U+240D, 3 bytes UTF-8: E2 90 8D), NOT raw '\r'
-    var cr_glyph = canvas.get(1, 0).glyph
-    assert_equal(len(cr_glyph.as_bytes()), 3)
-    var crb = cr_glyph.as_bytes()
-    assert_equal(Int(crb[0]), 0xE2)
-    assert_equal(Int(crb[1]), 0x90)
-    assert_equal(Int(crb[2]), 0x8D)
+    var return_glyph = canvas.get(1, 0).glyph
+    assert_equal(len(return_glyph.as_bytes()), 3)
+    var return_bytes = return_glyph.as_bytes()
+    assert_equal(Int(return_bytes[0]), 0xE2)
+    assert_equal(Int(return_bytes[1]), 0x90)
+    assert_equal(Int(return_bytes[2]), 0x8D)
     # Cell 2 → 'b'
     assert_equal(canvas.get(2, 0).glyph, String("b"))
 
@@ -1215,9 +1215,9 @@ def test_file_indexer_ignored_mode_skips_directory_entries() raises:
     init.append(root)
     var cap = capture_command(init)
     assert_equal(Int(cap.status), 0)
-    var nm = join_path(root, String("node_modules"))
+    var node_modules = join_path(root, String("node_modules"))
     _ = external_call["mkdir", Int32](
-        (nm + String("\0")).unsafe_ptr(), Int32(0o755),
+        (node_modules + String("\0")).unsafe_ptr(), Int32(0o755),
     )
     assert_true(write_file(
         join_path(root, String(".gitignore")),
@@ -1225,7 +1225,7 @@ def test_file_indexer_ignored_mode_skips_directory_entries() raises:
     ))
     assert_true(write_file(join_path(root, String(".env")), String("X=1\n")))
     assert_true(write_file(
-        join_path(nm, String("dep.js")), String("// noise\n"),
+        join_path(node_modules, String("dep.js")), String("// noise\n"),
     ))
 
     var index_opt = FileIndexer.start(root, ignored_only=True)
@@ -1250,11 +1250,11 @@ def test_file_indexer_ignored_mode_skips_directory_entries() raises:
     assert_true(saw_env)
     assert_false(saw_dir_entry)
 
-    var rm = List[String]()
-    rm.append(String("rm"))
-    rm.append(String("-rf"))
-    rm.append(root)
-    _ = capture_command(rm)
+    var remove_args = List[String]()
+    remove_args.append(String("rm"))
+    remove_args.append(String("-rf"))
+    remove_args.append(root)
+    _ = capture_command(remove_args)
 
 
 def test_file_indexer_drains_full_stream_to_eof() raises:
@@ -1288,15 +1288,15 @@ def test_file_indexer_drains_full_stream_to_eof() raises:
     # exceeds a 64 KiB pipe buffer (avg path ~55 bytes ⇒ ~88 KiB). One
     # `sh` invocation keeps repo creation cheap.
     var sub = String("a_directory_with_a_deliberately_long_name_for_padding")
-    var mk = List[String]()
-    mk.append(String("sh"))
-    mk.append(String("-c"))
-    mk.append(
+    var mkdir_args = List[String]()
+    mkdir_args.append(String("sh"))
+    mkdir_args.append(String("-c"))
+    mkdir_args.append(
         String("cd ") + root + String(" && mkdir -p ") + sub
         + String(" && for i in $(seq 1 1600); do : > ")
         + sub + String("/source_file_number_$i.txt; done")
     )
-    assert_equal(Int(capture_command(mk).status), 0)
+    assert_equal(Int(capture_command(mkdir_args).status), 0)
     var expected = 1600
 
     for _ in range(6):
@@ -1316,11 +1316,11 @@ def test_file_indexer_drains_full_stream_to_eof() raises:
         # EOF, so the full set is always returned.
         assert_equal(count, expected)
 
-    var rm = List[String]()
-    rm.append(String("rm"))
-    rm.append(String("-rf"))
-    rm.append(root)
-    _ = capture_command(rm)
+    var remove_args = List[String]()
+    remove_args.append(String("rm"))
+    remove_args.append(String("-rf"))
+    remove_args.append(root)
+    _ = capture_command(remove_args)
 
 
 def test_file_indexer_returns_its_pipes_on_every_path() raises:
@@ -1364,11 +1364,11 @@ def test_file_indexer_returns_its_pipes_on_every_path() raises:
         index._terminate()
     assert_equal(len(list_directory(String("/dev/fd"))), base)
 
-    var rm = List[String]()
-    rm.append(String("rm"))
-    rm.append(String("-rf"))
-    rm.append(root)
-    _ = capture_command(rm)
+    var remove_args = List[String]()
+    remove_args.append(String("rm"))
+    remove_args.append(String("-rf"))
+    remove_args.append(root)
+    _ = capture_command(remove_args)
 
 
 def _drain_indexer(root: String) raises -> Int:
@@ -1420,14 +1420,14 @@ def test_load_project_grammar_overrides_parses_extensions_map() raises:
     var overrides = load_project_grammar_overrides(dir)
     assert_equal(len(overrides), 2)
     var html_language = String("")
-    var txt_language = String("")
+    var text_language = String("")
     for ref override in overrides:
         if override.ext == String("html"):
             html_language = override.language_id
         elif override.ext == String("txt"):
-            txt_language = override.language_id
+            text_language = override.language_id
     assert_equal(html_language, String("django-html"))
-    assert_equal(txt_language, String("plain-text"))
+    assert_equal(text_language, String("plain-text"))
 
 
 def test_load_project_grammar_overrides_malformed_is_empty() raises:
@@ -1476,14 +1476,14 @@ def test_write_grammar_overrides_round_trips_through_loader() raises:
     var loaded = load_project_grammar_overrides(dir)
     assert_equal(len(loaded), 2)
     var html_language = String("")
-    var txt_language = String("")
+    var text_language = String("")
     for ref loaded_item in loaded:
         if loaded_item.ext == String("html"):
             html_language = loaded_item.language_id
         elif loaded_item.ext == String("txt"):
-            txt_language = loaded_item.language_id
+            text_language = loaded_item.language_id
     assert_equal(html_language, String("django-html"))
-    assert_equal(txt_language, String("plain-text"))
+    assert_equal(text_language, String("plain-text"))
 
 
 def test_write_grammar_overrides_drops_blank_and_duplicate_rows() raises:
@@ -1547,11 +1547,11 @@ def test_apply_language_overrides_replaces_candidates() raises:
     argv.append(String("my-pyright"))
     argv.append(String("--stdio"))
     argvs.append(argv^)
-    var ov = LanguageServerOverride(
+    var override = LanguageServerOverride(
         String("python"), List[String](), argvs^,
     )
     var overrides = List[LanguageServerOverride]()
-    overrides.append(ov^)
+    overrides.append(override^)
     var merged = apply_language_overrides(specs.copy(), overrides)
     var index = catalog_by_language(merged, String("python"))
     assert_true(index >= 0)
@@ -1569,13 +1569,13 @@ def test_apply_language_overrides_adds_new_language() raises:
     var argv = List[String]()
     argv.append(String("custom-lsp"))
     argvs.append(argv^)
-    var fts = List[String]()
-    fts.append(String("xyz"))
-    var ov = LanguageServerOverride(
-        String("xyzlang"), fts^, argvs^,
+    var file_types = List[String]()
+    file_types.append(String("xyz"))
+    var override = LanguageServerOverride(
+        String("xyzlang"), file_types^, argvs^,
     )
     var overrides = List[LanguageServerOverride]()
-    overrides.append(ov^)
+    overrides.append(override^)
     var merged = apply_language_overrides(
         List[LanguageSpec](), overrides,
     )
@@ -1851,8 +1851,8 @@ def test_default_theme_matches_classic_look() raises:
     assert_equal(d.palette[Int(CARET_BG)], UInt32(0xCDCD00))
     # Focused border: classic white by default; light themes set a dark one.
     assert_equal(d.palette[Int(BORDER_FOCUS)], UInt32(0xFFFFFF))
-    var sl = theme_by_name(String("Solarized Light"))
-    assert_equal(sl.palette[Int(BORDER_FOCUS)], UInt32(0x002B36))
+    var solarized_light = theme_by_name(String("Solarized Light"))
+    assert_equal(solarized_light.palette[Int(BORDER_FOCUS)], UInt32(0x002B36))
     # ANSI slots match the original Swift base16.
     assert_equal(d.palette[4], UInt32(0x0021AA))                # BLUE
     assert_equal(d.palette[7], UInt32(0xE5E5E5))                # LIGHT_GRAY
@@ -1949,22 +1949,22 @@ def test_json_round_trip_lsp_envelope() raises:
 def test_json_string_escapes() raises:
     # Includes a literal 0x01 byte to exercise the \uXXXX path.
     var raw = String("a\"b\\c\nd\te") + chr(1) + String("f")
-    var enc = encode_json(json_str(raw))
-    assert_equal(enc, String("\"a\\\"b\\\\c\\nd\\te\\u0001f\""))
-    var dec = parse_json(enc)
-    assert_true(dec.is_string())
-    assert_equal(dec.as_str(), raw)
+    var encoded = encode_json(json_str(raw))
+    assert_equal(encoded, String("\"a\\\"b\\\\c\\nd\\te\\u0001f\""))
+    var decoded = parse_json(encoded)
+    assert_true(decoded.is_string())
+    assert_equal(decoded.as_str(), raw)
 
 
 def test_json_surrogate_pair_decodes_to_astral_utf8() raises:
     """A UTF-16 surrogate pair (``\\uD83D\\uDE00``) must combine into one
     codepoint and emit the 4-byte UTF-8 for U+1F600 (😀), not two 3-byte
     WTF-8 sequences. An unpaired surrogate degrades to U+FFFD."""
-    var dec = parse_json(String("\"\\uD83D\\uDE00\""))
-    assert_true(dec.is_string())
-    assert_equal(dec.as_str(), String("😀"))
+    var decoded = parse_json(String("\"\\uD83D\\uDE00\""))
+    assert_true(decoded.is_string())
+    assert_equal(decoded.as_str(), String("😀"))
     # Round-trips back through the parser unchanged.
-    var again = parse_json(encode_json(dec))
+    var again = parse_json(encode_json(decoded))
     assert_equal(again.as_str(), String("😀"))
     # Unpaired high surrogate → replacement character, no crash.
     var lone = parse_json(String("\"\\uD83Dx\""))
@@ -2021,10 +2021,10 @@ def test_detect_project_language_python_markers() raises:
     # Empty project: no markers, no guess.
     assert_equal(detect_project_language(root), String(""))
     # Drop pyproject.toml — ``python`` wins immediately.
-    var pyproj = join_path(root, String("pyproject.toml"))
-    assert_true(write_file(pyproj, String("[project]\nname=\"x\"\n")))
+    var pyproject = join_path(root, String("pyproject.toml"))
+    assert_true(write_file(pyproject, String("[project]\nname=\"x\"\n")))
     assert_equal(detect_project_language(root), String("python"))
-    _ = external_call["unlink", Int32]((pyproj + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((pyproject + String("\0")).unsafe_ptr())
     # setup.py also flips the result.
     var setup = join_path(root, String("setup.py"))
     assert_true(write_file(setup, String("from setuptools import setup\n")))
@@ -2053,10 +2053,10 @@ def test_detect_project_language_no_match() raises:
     _ = external_call["mkdir", Int32](
         (root + String("\0")).unsafe_ptr(), Int32(0o755),
     )
-    var rb = join_path(root, String("hello.rb"))
-    assert_true(write_file(rb, String("puts 'hi'\n")))
+    var ruby_file = join_path(root, String("hello.rb"))
+    assert_true(write_file(ruby_file, String("puts 'hi'\n")))
     assert_equal(detect_project_language(root), String(""))
-    _ = external_call["unlink", Int32]((rb + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((ruby_file + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((root + String("\0")).unsafe_ptr())
 
 

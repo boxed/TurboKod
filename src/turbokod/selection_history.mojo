@@ -150,14 +150,14 @@ struct SelectionHistory(Movable):
         var x0 = screen.a.x
         var x1 = screen.b.x
         var total_w = x1 - x0
-        var lw = (total_w * 4) // 10
-        if lw > 48:
-            lw = 48
-        if lw < 16:
-            lw = 16
-        if lw > total_w - 6:
-            lw = total_w // 2
-        var divider_x = x0 + lw
+        var list_width = (total_w * 4) // 10
+        if list_width > 48:
+            list_width = 48
+        if list_width < 16:
+            list_width = 16
+        if list_width > total_w - 6:
+            list_width = total_w // 2
+        var divider_x = x0 + list_width
         var body_y0 = top_y + 1
         var hint_y = screen.b.y - 1
         var body_y1 = hint_y
@@ -206,14 +206,14 @@ struct SelectionHistory(Movable):
                 "No history for this selection (file untracked or unchanged)."
             )
             var mid_y = (lay.title_y + 1 + lay.hint_y) // 2
-            var mx = x0 + ((x1 - x0) - display_columns(msg)) // 2
-            if mx < x0:
-                mx = x0
+            var message_x = x0 + ((x1 - x0) - display_columns(msg)) // 2
+            if message_x < x0:
+                message_x = x0
             var body_painter = Painter(
                 Rect(x0, lay.title_y + 1, x1, lay.hint_y)
             )
             _ = body_painter.put_text(
-                canvas, Point(mx, mid_y), msg, Attr(DARK_GRAY, EDITOR_BG),
+                canvas, Point(message_x, mid_y), msg, Attr(DARK_GRAY, EDITOR_BG),
             )
             self._paint_hint(canvas, lay, bar_attr, x0, x1)
             return

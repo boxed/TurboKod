@@ -322,11 +322,11 @@ struct InstallRunner(Movable):
         var spin = self._spinner_glyph()
         var title = String(" ") + self.title_prefix + self.label \
             + self.title_suffix + String(" ")
-        var tx = rect.a.x + 1
-        paint_window_title_at(canvas, Point(tx, rect.a.y), title, bg, bg)
-        var sx = rect.b.x - 3
-        if sx > tx + display_columns(title):
-            _ = painter.put_text(canvas, Point(sx, rect.a.y), spin, spin_attr)
+        var text_x = rect.a.x + 1
+        paint_window_title_at(canvas, Point(text_x, rect.a.y), title, bg, bg)
+        var spinner_x = rect.b.x - 3
+        if spinner_x > text_x + display_columns(title):
+            _ = painter.put_text(canvas, Point(spinner_x, rect.a.y), spin, spin_attr)
         # Last N lines of output, top-down — as many as the box has room
         # for, so the full-screen mode actually shows a log rather than
         # five lines in a big frame. Truncated to the popup width by the

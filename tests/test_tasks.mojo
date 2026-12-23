@@ -267,8 +267,8 @@ def test_new_task_script_makes_worktree_and_runs_setup_hook() raises:
     assert_equal(l2.unpushed, 1)
     assert_equal(l2.describe(), String("1 uncommitted change and 1 unpushed commit"))
     # Removing it leaves the branch.
-    var rm = capture_command(remove_task_argv(main, path))
-    assert_equal(Int(rm.status), 0)
+    var removal = capture_command(remove_task_argv(main, path))
+    assert_equal(Int(removal.status), 0)
     assert_false(stat_file(path).ok)
     assert_equal(len(list_worktrees(main)), 1)
     assert_equal(_run_git(main, string_list(
@@ -441,9 +441,9 @@ def test_project_tabs_row_shows_and_switches_through_the_registry() raises:
     _ensure_dir(base)
     base = realpath_or_self(base)
     var pa = join_path(base, String("alpha"))
-    var pb = join_path(base, String("beta"))
+    var beta_path = join_path(base, String("beta"))
     _ensure_dir(pa)
-    _ensure_dir(pb)
+    _ensure_dir(beta_path)
     var screen = Rect(0, 0, 80, 24)
     var lone = Desktop()
     lone.host_owns_menu = True
@@ -462,7 +462,7 @@ def test_project_tabs_row_shows_and_switches_through_the_registry() raises:
     a.host_owns_menu = True
     b.host_owns_menu = True
     a.open_project(pa)
-    b.open_project(pb)
+    b.open_project(beta_path)
     a.tasks_tick(screen)
     b.tasks_tick(screen)
     assert_false(a.project_tabs_on())
@@ -496,7 +496,7 @@ def test_project_tabs_row_shows_and_switches_through_the_registry() raises:
     var request = registry_at(reg)[].take_request()
     assert_true(Bool(request))
     assert_true(request.value().op == TaskOp.show)
-    assert_equal(request.value().path, pb)
+    assert_equal(request.value().path, beta_path)
     # A window with no project is a tab of its own, named by its owner.
     b.close_project()
     b.tasks_tick(screen)

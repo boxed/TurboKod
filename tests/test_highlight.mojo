@@ -109,12 +109,12 @@ def test_grammar_registry_override_routes_to_alternate_grammar() raises:
     lines.append(String("    return name"))
 
     # Baseline: tokenize as Python directly.
-    var py_registry = GrammarRegistry()
-    var py_cache = HighlightCache()
-    var py_hls = highlight_incremental(
-        String("py"), lines, 0, py_registry, py_cache,
+    var python_registry = GrammarRegistry()
+    var python_cache = HighlightCache()
+    var python_highlights = highlight_incremental(
+        String("py"), lines, 0, python_registry, python_cache,
     )
-    assert_true(len(py_hls) > 0)
+    assert_true(len(python_highlights) > 0)
 
     # Same buffer, opened as ``.html`` but with the override pointing
     # ``html`` at the python grammar.
@@ -123,30 +123,30 @@ def test_grammar_registry_override_routes_to_alternate_grammar() raises:
     var html_registry = GrammarRegistry()
     html_registry.set_overrides(overrides^)
     var html_cache = HighlightCache()
-    var html_hls = highlight_incremental(
+    var html_highlights = highlight_incremental(
         String("html"), lines, 0, html_registry, html_cache,
     )
-    assert_equal(len(html_hls), len(py_hls))
-    for highlight_index in range(len(html_hls)):
-        assert_equal(html_hls[highlight_index].row, py_hls[highlight_index].row)
-        assert_equal(html_hls[highlight_index].col_start, py_hls[highlight_index].col_start)
-        assert_equal(html_hls[highlight_index].col_end, py_hls[highlight_index].col_end)
+    assert_equal(len(html_highlights), len(python_highlights))
+    for highlight_index in range(len(html_highlights)):
+        assert_equal(html_highlights[highlight_index].row, python_highlights[highlight_index].row)
+        assert_equal(html_highlights[highlight_index].col_start, python_highlights[highlight_index].col_start)
+        assert_equal(html_highlights[highlight_index].col_end, python_highlights[highlight_index].col_end)
 
     # Sanity check: without the override, ``.html`` should *not* match
     # the python highlights (the html grammar produces a very different
     # token shape, or none at all, for this input).
     var plain_html_registry = GrammarRegistry()
     var plain_html_cache = HighlightCache()
-    var plain_html_hls = highlight_incremental(
+    var plain_html_highlights = highlight_incremental(
         String("html"), lines, 0, plain_html_registry, plain_html_cache,
     )
     var matches_python = False
-    if len(plain_html_hls) == len(py_hls):
+    if len(plain_html_highlights) == len(python_highlights):
         matches_python = True
-        for highlight_index in range(len(plain_html_hls)):
-            if (plain_html_hls[highlight_index].row != py_hls[highlight_index].row
-                    or plain_html_hls[highlight_index].col_start != py_hls[highlight_index].col_start
-                    or plain_html_hls[highlight_index].col_end != py_hls[highlight_index].col_end):
+        for highlight_index in range(len(plain_html_highlights)):
+            if (plain_html_highlights[highlight_index].row != python_highlights[highlight_index].row
+                    or plain_html_highlights[highlight_index].col_start != python_highlights[highlight_index].col_start
+                    or plain_html_highlights[highlight_index].col_end != python_highlights[highlight_index].col_end):
                 matches_python = False
                 break
     assert_false(matches_python)
@@ -175,13 +175,13 @@ def test_highlight_for_extension_does_not_strand_its_grammar() raises:
     assert_equal(onig_tracked_count(), live)
 
     # The injection path compiles a *second* grammar; it must go back too.
-    var inj = List[String]()
-    inj.append(String("# language=html"))
-    inj.append(String('page = "<div class=\'x\'>hi</div>"'))
-    _ = highlight_for_extension(String("py"), inj)
+    var injected = List[String]()
+    injected.append(String("# language=html"))
+    injected.append(String('page = "<div class=\'x\'>hi</div>"'))
+    _ = highlight_for_extension(String("py"), injected)
     var live2 = onig_tracked_count()
     for _ in range(3):
-        _ = highlight_for_extension(String("py"), inj)
+        _ = highlight_for_extension(String("py"), injected)
     assert_equal(onig_tracked_count(), live2)
 
 
@@ -245,17 +245,17 @@ def test_released_regex_reports_no_match() raises:
     that nothing uses a handle after release, and this is what happens
     when something does anyway."""
     onig_global_init()
-    var rx = OnigRegex(String("wor"))
+    var regex = OnigRegex(String("wor"))
     var hay = String("hello world")
-    var m = rx.search(hay)
+    var m = regex.search(hay)
     assert_true(Bool(m))
     assert_equal(m.value().start, 6)
-    rx.release()
-    assert_false(Bool(rx.search(hay)))
+    regex.release()
+    assert_false(Bool(regex.search(hay)))
     # Idempotent, including through a copy that aliases the same handles.
-    var aliased = rx
+    var aliased = regex
     aliased.release()
-    rx.release()
+    regex.release()
     assert_false(Bool(aliased.search(hay)))
     # And the engine still works afterwards.
     var fresh = OnigRegex(String("hell"))
@@ -315,20 +315,20 @@ def test_grammar_registry_override_change_reresolves_without_eviction() raises:
     overrides.append(GrammarOverride(String("html"), String("python")))
     registry.set_overrides(overrides^)
     var after_cache = HighlightCache()
-    var after_hls = highlight_incremental(
+    var after_highlights = highlight_incremental(
         String("html"), lines, 0, registry, after_cache,
     )
-    var py_registry = GrammarRegistry()
-    var py_cache = HighlightCache()
-    var py_hls = highlight_incremental(
-        String("py"), lines, 0, py_registry, py_cache,
+    var python_registry = GrammarRegistry()
+    var python_cache = HighlightCache()
+    var python_highlights = highlight_incremental(
+        String("py"), lines, 0, python_registry, python_cache,
     )
-    assert_true(len(py_hls) > 0)
-    assert_equal(len(after_hls), len(py_hls))
-    for highlight_index in range(len(after_hls)):
-        assert_equal(after_hls[highlight_index].row, py_hls[highlight_index].row)
-        assert_equal(after_hls[highlight_index].col_start, py_hls[highlight_index].col_start)
-        assert_equal(after_hls[highlight_index].col_end, py_hls[highlight_index].col_end)
+    assert_true(len(python_highlights) > 0)
+    assert_equal(len(after_highlights), len(python_highlights))
+    for highlight_index in range(len(after_highlights)):
+        assert_equal(after_highlights[highlight_index].row, python_highlights[highlight_index].row)
+        assert_equal(after_highlights[highlight_index].col_start, python_highlights[highlight_index].col_start)
+        assert_equal(after_highlights[highlight_index].col_end, python_highlights[highlight_index].col_end)
     # The html grammar it had already compiled is still cached.
     assert_true(registry.count() > before)
 
@@ -411,17 +411,17 @@ def test_language_editor_move_candidate_reorders() raises:
 def test_template_include_at_extracts_quoted_path() raises:
     """Cmd+click on the filename inside a Django/Jinja template tag returns
     the quoted path; a click outside any tag-string returns empty."""
-    var inc = String('{% include "core/offer/side_block.html" %}')
+    var include_line = String('{% include "core/offer/side_block.html" %}')
     # Column 12 is on the 'c' of the quoted path; anywhere inside works.
     assert_equal(
-        template_include_at(inc, 12), String("core/offer/side_block.html")
+        template_include_at(include_line, 12), String("core/offer/side_block.html")
     )
     assert_equal(
-        template_include_at(inc, 25), String("core/offer/side_block.html")
+        template_include_at(include_line, 25), String("core/offer/side_block.html")
     )
     # On the opening brace / bare tag body (not the string) → empty.
-    assert_equal(template_include_at(inc, 0), String(""))
-    assert_equal(template_include_at(inc, 2), String(""))
+    assert_equal(template_include_at(include_line, 0), String(""))
+    assert_equal(template_include_at(include_line, 2), String(""))
     # Single quotes and other tags work too.
     assert_equal(
         template_include_at(String("{% extends 'base.html' %}"), 13),
@@ -531,9 +531,9 @@ def test_highlight_triple_quoted_string_spans_lines() raises:
 
     # Inline triple-quoted string: not at statement position, stays a string.
     var inline = string_list(String("s = \"\"\"hi\"\"\""))
-    var ihls = highlight_for_extension(String("py"), inline)
+    var inline_highlights = highlight_for_extension(String("py"), inline)
     var saw_inline_string = False
-    for ref highlight in ihls:
+    for ref highlight in inline_highlights:
         if highlight.attr == highlight_string_attr():
             saw_inline_string = True
     assert_true(saw_inline_string)
@@ -650,8 +650,8 @@ def test_onig_basic_search() raises:
     on top of — if it breaks we want a clear test failure, not a
     cryptic crash inside the grammar runtime."""
     onig_global_init()
-    var rx = OnigRegex(String("hel+o"))
-    var m = rx.search(String("say hellllo world"))
+    var regex = OnigRegex(String("hel+o"))
+    var m = regex.search(String("say hellllo world"))
     var got = False
     if m:
         got = True
@@ -665,8 +665,8 @@ def test_onig_no_match_returns_none() raises:
     sentinel match with ``start < 0``), matching the rest of the
     codebase's error idioms."""
     onig_global_init()
-    var rx = OnigRegex(String("xyz+"))
-    var m = rx.search(String("abc def"))
+    var regex = OnigRegex(String("xyz+"))
+    var m = regex.search(String("abc def"))
     var got = False
     if m:
         got = True
@@ -678,15 +678,15 @@ def test_onig_search_at_offset() raises:
     ``start`` — this is what the grammar runtime needs for ``\\G``
     continuation in ``begin``/``while`` rules."""
     onig_global_init()
-    var rx = OnigRegex(String("ab"))
+    var regex = OnigRegex(String("ab"))
     var hay = String("abXYZab")
-    var first = rx.search(hay)
+    var first = regex.search(hay)
     var first_ok = False
     if first:
         first_ok = True
         assert_equal(first.value().start, 0)
     assert_true(first_ok)
-    var second = rx.search_at(hay, 1)
+    var second = regex.search_at(hay, 1)
     var second_ok = False
     if second:
         second_ok = True
@@ -821,17 +821,17 @@ def test_highlight_list_stores_a_span_past_64k_as_pieces() raises:
     """A stored highlight keeps its width in 16 bits. One token wider than
     that (a string in a minified line) goes in as consecutive pieces that
     cover the same bytes in the same color; an empty span stays one."""
-    var kw = highlight_keyword_attr()
+    var keyword_attr = highlight_keyword_attr()
     var highlights = HighlightList()
-    highlights.append(Highlight(2, 1, 70000, kw))
-    highlights.append(Highlight(3, 5, 5, kw))
+    highlights.append(Highlight(2, 1, 70000, keyword_attr))
+    highlights.append(Highlight(3, 5, 5, keyword_attr))
     assert_equal(len(highlights), 3)
     assert_equal(highlights[0].col_start, 1)
     assert_equal(highlights[0].col_end, 65536)
     assert_equal(highlights[1].col_start, 65536)
     assert_equal(highlights[1].col_end, 70000)
     assert_true(highlights[0].row == 2 and highlights[1].row == 2)
-    assert_true(highlights[0].attr == kw and highlights[1].attr == kw)
+    assert_true(highlights[0].attr == keyword_attr and highlights[1].attr == keyword_attr)
     assert_equal(highlights[2].col_start, 5)
     assert_equal(highlights[2].col_end, 5)
     assert_true(highlights.copy().same_as(highlights))
@@ -841,20 +841,20 @@ def test_highlight_list_round_trips_and_splices() raises:
     """The compact store gives back exactly the highlights put in, keeps
     each distinct attribute once, and ``extend`` takes a row range from a
     list with a different attribute table."""
-    var kw = highlight_keyword_attr()
+    var keyword_attr = highlight_keyword_attr()
     var st = highlight_string_attr()
-    var cm = highlight_comment_attr()
+    var comment_attr = highlight_comment_attr()
     var a = HighlightList()
-    a.append(Highlight(0, 0, 3, kw))
+    a.append(Highlight(0, 0, 3, keyword_attr))
     a.append(Highlight(0, 4, 9, st))
-    a.append(Highlight(2, 1, 700, kw))
+    a.append(Highlight(2, 1, 700, keyword_attr))
     a.append(Highlight(5, 0, 2, st))
     assert_equal(len(a), 4)
     assert_equal(len(a.attrs), 2)
     assert_equal(a[2].row, 2)
     assert_equal(a[2].col_start, 1)
     assert_equal(a[2].col_end, 700)
-    assert_true(a[2].attr == kw)
+    assert_true(a[2].attr == keyword_attr)
     assert_true(a[1].attr == st)
     assert_equal(a.row(3), 5)
     var plain = a.to_list()
@@ -863,25 +863,25 @@ def test_highlight_list_round_trips_and_splices() raises:
     assert_true(a.copy().same_as(a))
     # ``b`` numbers its attributes differently: comment first, then keyword.
     var b = HighlightList()
-    b.append(Highlight(1, 0, 1, cm))
-    b.append(Highlight(3, 0, 1, kw))
+    b.append(Highlight(1, 0, 1, comment_attr))
+    b.append(Highlight(3, 0, 1, keyword_attr))
     var out = HighlightList()
     out.extend(a, 0, 2)
     out.extend(b)
     out.extend(a, 5)
     assert_equal(len(out), 5)
-    assert_true(out[0].attr == kw and out[0].row == 0)
+    assert_true(out[0].attr == keyword_attr and out[0].row == 0)
     assert_true(out[1].attr == st and out[1].row == 0)
-    assert_true(out[2].attr == cm and out[2].row == 1)
-    assert_true(out[3].attr == kw and out[3].row == 3)
+    assert_true(out[2].attr == comment_attr and out[2].row == 1)
+    assert_true(out[3].attr == keyword_attr and out[3].row == 3)
     assert_true(out[4].attr == st and out[4].row == 5)
     assert_false(out.same_as(a))
     # Same positions, another attribute: not the same.
     var c = a.copy()
     c.clear()
-    c.append(Highlight(0, 0, 3, cm))
+    c.append(Highlight(0, 0, 3, comment_attr))
     var d = HighlightList()
-    d.append(Highlight(0, 0, 3, kw))
+    d.append(Highlight(0, 0, 3, keyword_attr))
     assert_false(c.same_as(d))
     assert_equal(len(c.attrs), 1)
 
@@ -1012,20 +1012,20 @@ def test_textmate_incremental_matches_full_retokenize() raises:
 
     # Token-level edit on row 1: append a line comment.
     lines[1] = lines[1] + String(" // note")
-    var incr_a = highlight_incremental(
+    var incremental_a = highlight_incremental(
         String("rs"), lines, 1, registry, cache,
     )
     var full_a = highlight_for_extension(String("rs"), lines)
-    _assert_same_highlights(incr_a, full_a)
+    _assert_same_highlights(incremental_a, full_a)
 
     # Scope-changing edit on row 2: open a block comment that the
     # rest of the buffer is now inside.
     lines[2] = String("    /* let n = 42;")
-    var incr_b = highlight_incremental(
+    var incremental_b = highlight_incremental(
         String("rs"), lines, 2, registry, cache,
     )
     var full_b = highlight_for_extension(String("rs"), lines)
-    _assert_same_highlights(incr_b, full_b)
+    _assert_same_highlights(incremental_b, full_b)
 
 
 def test_textmate_incremental_in_place_multirow_edit() raises:
@@ -1036,7 +1036,7 @@ def test_textmate_incremental_in_place_multirow_edit() raises:
     stack right after the first commented row, so the post-stack
     early-exit used to fire there and splice the cached (uncommented)
     highlights over the rows below. ``dirty_max_row`` (fed from
-    ``Editor._mark_hl_dirty(sr, er)``) is the high-water mark that keeps
+    ``Editor._mark_highlight_dirty(sr, er)``) is the high-water mark that keeps
     the early-exit suppressed until all edited rows are re-colored.
 
     Both the dirty-row hint *and* the high-water mark match what
@@ -1068,10 +1068,10 @@ def test_textmate_incremental_in_place_multirow_edit() raises:
     lines[4] = String("    // let c = 3;")
 
     # With the high-water mark (er == 4): every commented row re-colored.
-    var incr = highlight_incremental(
+    var incremental = highlight_incremental(
         String("rs"), lines, 2, registry, cache, 4,
     )
-    _assert_same_highlights(incr, highlight_for_extension(String("rs"), lines))
+    _assert_same_highlights(incremental, highlight_for_extension(String("rs"), lines))
 
 
 def test_textmate_html_embeds_css_inside_style_block() raises:
@@ -1090,8 +1090,8 @@ def test_textmate_html_embeds_css_inside_style_block() raises:
     # Standalone CSS sanity check.
     var css_lines = List[String]()
     css_lines.append(String(".cls { color: red; }"))
-    var css_hls = highlight_for_extension(String("css"), css_lines)
-    assert_true(len(css_hls) > 0)
+    var css_highlights = highlight_for_extension(String("css"), css_lines)
+    assert_true(len(css_highlights) > 0)
 
     # HTML with an embedded CSS body. The body row should pick up
     # CSS-grammar highlights via the embed.
@@ -1099,9 +1099,9 @@ def test_textmate_html_embeds_css_inside_style_block() raises:
     html_lines.append(String("<style>"))
     html_lines.append(String("  .cls { color: red; }"))
     html_lines.append(String("</style>"))
-    var html_hls = highlight_for_extension(String("html"), html_lines)
+    var html_highlights = highlight_for_extension(String("html"), html_lines)
     var row1_count = 0
-    for ref highlight in html_hls:
+    for ref highlight in html_highlights:
         if highlight.row == 1:
             row1_count += 1
     # The body line gets multiple highlights from the CSS grammar
@@ -1161,10 +1161,10 @@ def test_django_template_overlay_fills_embedded_tags() raises:
     # alone — the overlay appends nothing, preserving the grammar's tint.
     var html_lines = List[String]()
     html_lines.append(String("<a>{{ x }}</a>"))      # ``{{`` at byte 3
-    var html_hls = HighlightList()
-    html_hls.append(Highlight(0, 3, 10, highlight_keyword_attr()))
-    _apply_django_template_overlay(String("django-html"), html_lines, html_hls)
-    assert_equal(len(html_hls), 1)
+    var html_highlights = HighlightList()
+    html_highlights.append(Highlight(0, 3, 10, highlight_keyword_attr()))
+    _apply_django_template_overlay(String("django-html"), html_lines, html_highlights)
+    assert_equal(len(html_highlights), 1)
 
     # Non-django languages are a no-op (plain CSS keeps its ``{{`` plain).
     var other = HighlightList()
@@ -1359,9 +1359,9 @@ def test_textmate_end_backreferences_begin_capture() raises:
     var lines2 = List[String]()
     lines2.append(String("<div>WORD</span>"))
     lines2.append(String("WORD"))
-    var hls2 = tokenize_with_grammar(grammar, lines2).to_list()
+    var second_highlights = tokenize_with_grammar(grammar, lines2).to_list()
     var saw_kw2_row1 = False
-    for ref h in hls2:
+    for ref h in second_highlights:
         if h.row == 1 and h.attr == highlight_keyword_attr():
             saw_kw2_row1 = True
     assert_true(not saw_kw2_row1)
@@ -1453,9 +1453,9 @@ def test_textmate_eol_closes_frame_with_newline_end_pattern() raises:
     lines2.append(String("import Foo"))
     lines2.append(String("    Bar"))
     lines2.append(String("let x"))
-    var hls2 = tokenize_with_grammar(grammar, lines2).to_list()
+    var second_highlights = tokenize_with_grammar(grammar, lines2).to_list()
     var saw_let_kw_row2 = False
-    for ref h in hls2:
+    for ref h in second_highlights:
         if h.row == 2 and h.col_start == 0 and h.col_end == 3 \
                 and h.attr == highlight_keyword_attr():
             saw_let_kw_row2 = True
@@ -1623,12 +1623,12 @@ def test_embedded_language_extensions_collects_unique_languages() raises:
         String("# language=elm"),
         String("d = \"main = 1\""),
     )
-    var exts = embedded_language_extensions(lines)
+    var extensions = embedded_language_extensions(lines)
     var saw_html = False
     var saw_css = False
     var saw_elm = False
     var html_count = 0
-    for ref ext in exts:
+    for ref ext in extensions:
         if ext == String("html"):
             saw_html = True
             html_count += 1
@@ -1651,8 +1651,8 @@ def test_embedded_language_extensions_skips_unknown_languages() raises:
         String("# language=brainfuck"),
         String("prog = \"+++[->+<]\""),
     )
-    var exts = embedded_language_extensions(lines)
-    assert_equal(len(exts), 0)
+    var extensions = embedded_language_extensions(lines)
+    assert_equal(len(extensions), 0)
 
 
 def test_textmate_rust_block_comment_spans_lines() raises:
@@ -1772,10 +1772,10 @@ def test_python_debugger_spec_for_venv_prepends_venv_python() raises:
     var py_index = catalog_by_language(specs, String("python"))
     assert_true(py_index >= 0)
     var py_spec = specs[py_index].copy()
-    var orig_count = len(py_spec.candidates)
+    var original_count = len(py_spec.candidates)
     # Empty venv → identity.
     var same = python_debugger_spec_for_venv(py_spec, String(""))
-    assert_equal(len(same.candidates), orig_count)
+    assert_equal(len(same.candidates), original_count)
     # Non-Python → identity even with a real-looking venv path.
     var go_index = catalog_by_language(specs, String("go"))
     assert_true(go_index >= 0)
@@ -1796,7 +1796,7 @@ def test_python_debugger_spec_for_venv_prepends_venv_python() raises:
     var py = join_path(bin_dir, String("python"))
     assert_true(write_file(py, String("#!/bin/sh\nexec /usr/bin/false\n")))
     var adapted = python_debugger_spec_for_venv(py_spec, root)
-    assert_true(len(adapted.candidates) > orig_count)
+    assert_true(len(adapted.candidates) > original_count)
     # First candidate's argv[0] is the venv's python.
     assert_equal(adapted.candidates[0].argv[0], py)
     # Original candidates still tail the list as a fallback.
@@ -1899,12 +1899,12 @@ def test_html_to_text_basics() raises:
     # Paragraphs separated by a blank line (``\n\n``) — that's the bit
     # the old non-markdown renderer was missing.
     var blank_marker = String("**!\n\nSecond")
-    var blb = blank_marker.as_bytes()
+    var blank_bytes = blank_marker.as_bytes()
     var blank_found = False
-    for offset in range(len(rendered_bytes) - len(blb) + 1):
+    for offset in range(len(rendered_bytes) - len(blank_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(blb)):
-            if rendered_bytes[offset + byte_offset] != blb[byte_offset]:
+        for byte_offset in range(len(blank_bytes)):
+            if rendered_bytes[offset + byte_offset] != blank_bytes[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1949,12 +1949,12 @@ def test_html_to_text_lists_and_inline() raises:
     var bytes = rendered.as_bytes()
     # Inline link.
     var link_m = String("[this](x.html)")
-    var lmb = link_m.as_bytes()
+    var link_bytes = link_m.as_bytes()
     var link_found = False
-    for offset in range(len(bytes) - len(lmb) + 1):
+    for offset in range(len(bytes) - len(link_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(lmb)):
-            if bytes[offset + byte_offset] != lmb[byte_offset]:
+        for byte_offset in range(len(link_bytes)):
+            if bytes[offset + byte_offset] != link_bytes[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1963,12 +1963,12 @@ def test_html_to_text_lists_and_inline() raises:
     assert_true(link_found)
     # Inline code.
     var code_m = String("`foo`")
-    var cmb = code_m.as_bytes()
+    var code_bytes = code_m.as_bytes()
     var code_found = False
-    for offset in range(len(bytes) - len(cmb) + 1):
+    for offset in range(len(bytes) - len(code_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(cmb)):
-            if bytes[offset + byte_offset] != cmb[byte_offset]:
+        for byte_offset in range(len(code_bytes)):
+            if bytes[offset + byte_offset] != code_bytes[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1976,33 +1976,33 @@ def test_html_to_text_lists_and_inline() raises:
             break
     assert_true(code_found)
     # ``<ul>`` items.
-    var ul_m = String("- one\n- two")
-    var umb = ul_m.as_bytes()
-    var ul_found = False
-    for offset in range(len(bytes) - len(umb) + 1):
+    var unordered = String("- one\n- two")
+    var unordered_bytes = unordered.as_bytes()
+    var unordered_found = False
+    for offset in range(len(bytes) - len(unordered_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(umb)):
-            if bytes[offset + byte_offset] != umb[byte_offset]:
+        for byte_offset in range(len(unordered_bytes)):
+            if bytes[offset + byte_offset] != unordered_bytes[byte_offset]:
                 ok = False
                 break
         if ok:
-            ul_found = True
+            unordered_found = True
             break
-    assert_true(ul_found)
+    assert_true(unordered_found)
     # ``<ol>`` items numbered.
-    var ol_m = String("1. first\n2. second")
-    var omb = ol_m.as_bytes()
-    var ol_found = False
-    for offset in range(len(bytes) - len(omb) + 1):
+    var ordered = String("1. first\n2. second")
+    var ordered_bytes = ordered.as_bytes()
+    var ordered_found = False
+    for offset in range(len(bytes) - len(ordered_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(omb)):
-            if bytes[offset + byte_offset] != omb[byte_offset]:
+        for byte_offset in range(len(ordered_bytes)):
+            if bytes[offset + byte_offset] != ordered_bytes[byte_offset]:
                 ok = False
                 break
         if ok:
-            ol_found = True
+            ordered_found = True
             break
-    assert_true(ol_found)
+    assert_true(ordered_found)
 
 
 def test_html_to_text_pre_uses_fence() raises:
@@ -2256,16 +2256,16 @@ def test_grammar_compiles_its_regexes_on_first_use() raises:
     assert_equal(onig_tracked_count(), before + 3)
     # Opening the scope compiles its nested pattern.
     lines.append(String("<< 34 >>"))
-    var hls2 = tokenize_with_grammar(grammar, lines)
-    assert_true(len(hls2) > 1)
+    var second_highlights = tokenize_with_grammar(grammar, lines)
+    assert_true(len(second_highlights) > 1)
     assert_equal(onig_tracked_count(), before + 4)
     # ``@@`` would match, but its ``end`` is rejected: the pair is dead,
     # so the rest of the line still tokenizes as usual.
     lines.append(String("@@ kw"))
-    var hls3 = tokenize_with_grammar(grammar, lines).to_list()
+    var third_highlights = tokenize_with_grammar(grammar, lines).to_list()
     assert_equal(onig_tracked_count(), before + 4)
     var saw_kw = False
-    for ref highlight in hls3:
+    for ref highlight in third_highlights:
         if highlight.row == 2:
             assert_true(highlight.attr == highlight_keyword_attr())
             assert_equal(highlight.col_start, 3)

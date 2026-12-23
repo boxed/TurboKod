@@ -75,7 +75,7 @@ struct NamesReview(Movable, UIDialog):
     # The code view's file, split and highlighted once per file.
     var _code_file: Int
     var _code_lines: List[String]
-    var _code_hl: List[Highlight]
+    var _code_highlights: List[Highlight]
 
     def __init__(out self):
         self.active = False
@@ -94,7 +94,7 @@ struct NamesReview(Movable, UIDialog):
         self.code_window = ListWindow()
         self._code_file = -1
         self._code_lines = List[String]()
-        self._code_hl = List[Highlight]()
+        self._code_highlights = List[Highlight]()
 
     def open(mut self, var root: String):
         """List ``root``'s changesets and show the one reviewed last (when
@@ -135,7 +135,7 @@ struct NamesReview(Movable, UIDialog):
         self.names = List[NewName]()
         self._code_file = -1
         self._code_lines = List[String]()
-        self._code_hl = List[Highlight]()
+        self._code_highlights = List[Highlight]()
 
     def _select_change(mut self, c: Int):
         """Show changeset row ``c``'s names (loaded once per dialog)."""
@@ -262,7 +262,7 @@ struct NamesReview(Movable, UIDialog):
             return
         self._code_file = f
         self._code_lines = List[String]()
-        self._code_hl = List[Highlight]()
+        self._code_highlights = List[Highlight]()
         self.code_window.reset()
         if f < 0:
             return
@@ -273,7 +273,7 @@ struct NamesReview(Movable, UIDialog):
             if len(code_line.as_bytes()) > _HIGHLIGHT_MAX_LINE_BYTES:
                 return
         var cache = HighlightCache()
-        self._code_hl = highlight_for_extension_cached(
+        self._code_highlights = highlight_for_extension_cached(
             extension_of(self.paths[f]), self._code_lines, registry, cache,
         )
 
@@ -291,7 +291,7 @@ struct NamesReview(Movable, UIDialog):
         for code_line_index in range(span[0], span[1]):
             rows.append([self._code_lines[code_line_index]])
         var spans = List[UISpan]()
-        for ref h in self._code_hl:
+        for ref h in self._code_highlights:
             if h.row < span[0] or h.row >= span[1]:
                 continue
             var fg = Int(h.attr.fg)
@@ -299,9 +299,9 @@ struct NamesReview(Movable, UIDialog):
                 fg = UI_RGB | Int(h.attr.fg_rgb)
             spans.append(UISpan(h.row, 0, h.col_start, h.col_end, fg, -1))
         if n and span[0] <= mark and mark < span[1]:
-            var nm = n.value()
+            var name = n.value()
             spans.append(UISpan(
-                mark, 0, nm.col, nm.col + len(nm.name.as_bytes()),
+                mark, 0, name.col, name.col + len(name.name.as_bytes()),
                 Int(BLACK), Int(YELLOW),
             ))
         return ui_list(

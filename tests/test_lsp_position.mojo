@@ -22,10 +22,10 @@ def test_the_first_character_past_the_bmp_is_two_utf16_units() raises:
 
 def test_columns_out_of_range_are_clamped() raises:
     var line = String("aé")  # 3 bytes
-    for enc in [POS_UTF8, POS_UTF16, POS_UTF32]:
-        assert_equal(byte_to_units(line, -1, enc), 0)
-        assert_equal(units_to_byte(line, -1, enc), 0)
-        assert_equal(units_to_byte(line, 99, enc), 3)
+    for encoding in [POS_UTF8, POS_UTF16, POS_UTF32]:
+        assert_equal(byte_to_units(line, -1, encoding), 0)
+        assert_equal(units_to_byte(line, -1, encoding), 0)
+        assert_equal(units_to_byte(line, 99, encoding), 3)
     assert_equal(byte_to_units(line, 99, POS_UTF8), 3)
     assert_equal(byte_to_units(line, 99, POS_UTF16), 2)
     # exactly the end, after a multi-byte character

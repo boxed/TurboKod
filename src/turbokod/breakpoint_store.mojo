@@ -107,21 +107,21 @@ def encode_breakpoints(
     var root = json_object()
     var array = json_array()
     for ref breakpoint in breakpoints:
-        var bp = json_object()
+        var entry = json_object()
         var rel = project_relative(project_root, breakpoint.path)
-        bp.put(String("path"), json_str(rel))
-        bp.put(String("line"), json_int(breakpoint.line))
-        bp.put(String("condition"), json_str(breakpoint.condition))
-        bp.put(String("enabled"), json_bool(breakpoint.enabled))
+        entry.put(String("path"), json_str(rel))
+        entry.put(String("line"), json_int(breakpoint.line))
+        entry.put(String("condition"), json_str(breakpoint.condition))
+        entry.put(String("enabled"), json_bool(breakpoint.enabled))
         # Only emit ``wait_for`` when set, so a file written from a
         # session that never used the feature stays as compact as
         # before — and a hand-edited JSON without the field still
         # round-trips byte-identically through the next save.
         if len(breakpoint.wait_for.as_bytes()) > 0:
-            bp.put(
+            entry.put(
                 String("wait_for"), json_str(breakpoint.wait_for),
             )
-        array.append(bp)
+        array.append(entry)
     root.put(String("breakpoints"), array)
     return encode_json(root) + String("\n")
 

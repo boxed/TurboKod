@@ -377,7 +377,7 @@ def html_to_text(html: String) -> String:
     var list_counters = List[Int]()
     # Stack of hrefs for currently-open ``<a>`` tags. An empty href is
     # stored as ``""`` and signals "render as plain text" (no brackets).
-    var link_hrefs = List[String]()
+    var link_targets = List[String]()
 
     while offset < length:
         var c = bytes[offset]
@@ -447,11 +447,11 @@ def html_to_text(html: String) -> String:
                 _ensure_blank_line(out)
                 pending_space = False
                 continue
-            var hl = _heading_level(name)
-            if hl > 0:
+            var heading = _heading_level(name)
+            if heading > 0:
                 _ensure_blank_line(out)
                 if not is_close:
-                    for _ in range(hl):
+                    for _ in range(heading):
                         out.append(0x23)    # '#'
                     out.append(0x20)
                 pending_space = False
@@ -518,10 +518,10 @@ def html_to_text(html: String) -> String:
                             out.append(0x20)
                             pending_space = False
                         out.append(0x5B)    # '['
-                    link_hrefs.append(href^)
+                    link_targets.append(href^)
                 else:
-                    if len(link_hrefs) > 0:
-                        var href = link_hrefs.pop()
+                    if len(link_targets) > 0:
+                        var href = link_targets.pop()
                         if len(href.as_bytes()) > 0:
                             _extend(out, String("]("))
                             _extend(out, href)
@@ -560,8 +560,8 @@ def html_to_text(html: String) -> String:
                 out.append(0x26)    # '&'
                 offset += 1
                 continue
-            var ent = String(StringSpan(unsafe_from_utf8=bytes[offset + 1:end]))
-            var decoded = _decode_entity(ent)
+            var entity = String(StringSpan(unsafe_from_utf8=bytes[offset + 1:end]))
+            var decoded = _decode_entity(entity)
             if pending_space and pre_depth == 0:
                 out.append(0x20)
                 pending_space = False
@@ -612,14 +612,14 @@ def _ensure_blank_line(mut out: List[UInt8]):
         _ = out.pop()
     if len(out) == 0:
         return
-    var nl = 0
+    var newlines = 0
     var offset = len(out) - 1
     while offset >= 0 and out[offset] == 0x0A:
-        nl += 1
+        newlines += 1
         offset -= 1
-    while nl < 2:
+    while newlines < 2:
         out.append(0x0A)
-        nl += 1
+        newlines += 1
 
 
 def _ensure_newline(mut out: List[UInt8]):
@@ -688,15 +688,15 @@ def _get_attr(tag: String, attr: String) -> String:
                     if p < length and (tag_bytes[p] == 0x22 or tag_bytes[p] == 0x27):
                         var quote = tag_bytes[p]
                         p += 1
-                        var vstart = p
+                        var value_start = p
                         while p < length and tag_bytes[p] != quote:
                             p += 1
-                        return String(StringSpan(unsafe_from_utf8=tag_bytes[vstart:p]))
-                    var vstart = p
+                        return String(StringSpan(unsafe_from_utf8=tag_bytes[value_start:p]))
+                    var value_start = p
                     while p < length and tag_bytes[p] != 0x20 and tag_bytes[p] != 0x09 \
                             and tag_bytes[p] != 0x2F and tag_bytes[p] != 0x3E:
                         p += 1
-                    return String(StringSpan(unsafe_from_utf8=tag_bytes[vstart:p]))
+                    return String(StringSpan(unsafe_from_utf8=tag_bytes[value_start:p]))
         offset += 1
     return String("")
 
@@ -958,24 +958,24 @@ def _render_table(mut out: List[UInt8], inner: String):
         rows.append(row^)
     if len(rows) == 0:
         return
-    var ncols = 0
-    for ri in range(len(rows)):
-        if len(rows[ri]) > ncols:
-            ncols = len(rows[ri])
-    for ri in range(len(rows)):
-        while len(rows[ri]) < ncols:
-            rows[ri].append(String(""))
+    var column_count = 0
+    for row_index in range(len(rows)):
+        if len(rows[row_index]) > column_count:
+            column_count = len(rows[row_index])
+    for row_index in range(len(rows)):
+        while len(rows[row_index]) < column_count:
+            rows[row_index].append(String(""))
     var widths = List[Int]()
-    for _ in range(ncols):
+    for _ in range(column_count):
         widths.append(3)    # ``---`` is the minimum legal separator cell
-    for ri in range(len(rows)):
-        for ci in range(ncols):
-            var width = display_columns(rows[ri][ci])
+    for row_index in range(len(rows)):
+        for ci in range(column_count):
+            var width = display_columns(rows[row_index][ci])
             if width > widths[ci]:
                 widths[ci] = width
-    for ri in range(len(rows)):
-        _emit_table_row(out, rows[ri], widths)
-        if ri == 0:
+    for row_index in range(len(rows)):
+        _emit_table_row(out, rows[row_index], widths)
+        if row_index == 0:
             _emit_table_separator(out, widths)
 
 

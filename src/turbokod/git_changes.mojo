@@ -150,17 +150,17 @@ def summarize_file_diff(diff_text: String) -> FileDiffSummary:
     var length = len(bytes)
     var s = FileDiffSummary(0, 0, 0, False, False, False, False)
     var in_hunks = False
-    var ls = 0
-    while ls < length:
-        var le = ls
-        while le < length and bytes[le] != 0x0A:
-            le += 1
+    var start = 0
+    while start < length:
+        var end = start
+        while end < length and bytes[end] != 0x0A:
+            end += 1
         s.lines += 1
-        var line = StringSpan(unsafe_from_utf8=bytes[ls:le])
+        var line = StringSpan(unsafe_from_utf8=bytes[start:end])
         if in_hunks:
-            if le > ls and bytes[ls] == 0x2B:
+            if end > start and bytes[start] == 0x2B:
                 s.added += 1
-            elif le > ls and bytes[ls] == 0x2D:
+            elif end > start and bytes[start] == 0x2D:
                 s.removed += 1
         elif line.startswith("@@"):
             in_hunks = True
@@ -173,7 +173,7 @@ def summarize_file_diff(diff_text: String) -> FileDiffSummary:
             s.new_file = True
         elif line.startswith("rename to "):
             s.renamed = True
-        ls = le + 1
+        start = end + 1
     return s
 
 
@@ -319,27 +319,27 @@ def parse_unified_diff_files(diff: String) -> List[ChangedFile]:
         # Find the ``+++ `` line for the path; fall back to ``--- ``.
         var path = String("")
         var chunk_bytes = chunk.as_bytes()
-        var ls = 0
-        while ls < len(chunk_bytes):
-            var le = ls
-            while le < len(chunk_bytes) and chunk_bytes[le] != 0x0A:
-                le += 1
-            if _line_starts_with(chunk, ls, le, String("+++ ")):
-                if not _line_is(chunk, ls, le, String("+++ /dev/null")):
+        var start = 0
+        while start < len(chunk_bytes):
+            var end = start
+            while end < len(chunk_bytes) and chunk_bytes[end] != 0x0A:
+                end += 1
+            if _line_starts_with(chunk, start, end, String("+++ ")):
+                if not _line_is(chunk, start, end, String("+++ /dev/null")):
                     path = _diff_header_path(
-                        String(StringSpan(unsafe_from_utf8=chunk_bytes[ls:le])),
+                        String(StringSpan(unsafe_from_utf8=chunk_bytes[start:end])),
                     )
                     break
                 # ``+++ /dev/null`` → pure delete; remember the source
                 # but keep scanning in case a later ``+++`` overrides
                 # (shouldn't happen inside one chunk, but cheap).
-            elif _line_starts_with(chunk, ls, le, String("--- ")) \
+            elif _line_starts_with(chunk, start, end, String("--- ")) \
                     and len(path.as_bytes()) == 0 \
-                    and not _line_is(chunk, ls, le, String("--- /dev/null")):
+                    and not _line_is(chunk, start, end, String("--- /dev/null")):
                 path = _diff_header_path(
-                    String(StringSpan(unsafe_from_utf8=chunk_bytes[ls:le])),
+                    String(StringSpan(unsafe_from_utf8=chunk_bytes[start:end])),
                 )
-            ls = le + 1
+            start = end + 1
         if len(path.as_bytes()) == 0:
             # Last-resort: pull the path out of ``diff --git a/X b/X``.
             # Scan *forward* for the leading `` a/`` token, then the first
@@ -384,16 +384,16 @@ def _line_pair_score(a: String, b: String) -> Int:
     unrelated lines score only their shared indentation."""
     var a_bytes = a.as_bytes()
     var b_bytes = b.as_bytes()
-    var la = len(a_bytes)
-    var lb = len(b_bytes)
-    var maxn = la if la < lb else lb
+    var a_length = len(a_bytes)
+    var b_length = len(b_bytes)
+    var longest_shared = a_length if a_length < b_length else b_length
     var pre = 0
-    while pre < maxn and a_bytes[pre] == b_bytes[pre]:
+    while pre < longest_shared and a_bytes[pre] == b_bytes[pre]:
         pre += 1
-    var suf = 0
-    while suf < (maxn - pre) and a_bytes[la - 1 - suf] == b_bytes[lb - 1 - suf]:
-        suf += 1
-    return pre + suf
+    var suffix_length = 0
+    while suffix_length < (longest_shared - pre) and a_bytes[a_length - 1 - suffix_length] == b_bytes[b_length - 1 - suffix_length]:
+        suffix_length += 1
+    return pre + suffix_length
 
 
 @fieldwise_init
@@ -451,44 +451,44 @@ def diff_buffer_marks(
     cost 11 ms per keystroke on a 150k-line file."""
     var out = List[Int]()
     var deleted_below = List[Bool]()
-    var nb = len(buffer_lines)
-    if nb == 0:
+    var buffer_count = len(buffer_lines)
+    if buffer_count == 0:
         return BufferDiffMarks(out^, deleted_below^)
-    out = List[Int](length=nb, fill=GIT_CHANGE_NONE)
-    deleted_below = List[Bool](length=nb, fill=False)
+    out = List[Int](length=buffer_count, fill=GIT_CHANGE_NONE)
+    deleted_below = List[Bool](length=buffer_count, fill=False)
     var na = len(head_lines)
     var lo = 0
     # ``same_text``: HEAD's lines share their bytes with the buffer's
     # wherever the two agree, so nearly every compare is a pointer's.
-    while lo < na and lo < nb and same_text(head_lines[lo], buffer_lines[lo]):
+    while lo < na and lo < buffer_count and same_text(head_lines[lo], buffer_lines[lo]):
         lo += 1
     var tail = 0
-    while tail < na - lo and tail < nb - lo and same_text(
-        head_lines[na - 1 - tail], buffer_lines[nb - 1 - tail],
+    while tail < na - lo and tail < buffer_count - lo and same_text(
+        head_lines[na - 1 - tail], buffer_lines[buffer_count - 1 - tail],
     ):
         tail += 1
-    if lo == na and lo == nb:
+    if lo == na and lo == buffer_count:
         return BufferDiffMarks(out^, deleted_below^)
     # Whole-file line numbers: the diffed middle starts at ``lo`` on both
     # sides.
     var runs = change_runs(
-        diff_lines(head_lines[lo:na - tail], buffer_lines[lo:nb - tail]),
+        diff_lines(head_lines[lo:na - tail], buffer_lines[lo:buffer_count - tail]),
         lo, lo,
     )
     for ref run in runs:
         # A whole run is classified at once — Myers can emit inserts and
         # deletes in either order within it, so an insert can't be told
         # ADDED from MODIFIED until we know how many deletes share it.
-        var ins_bi = List[Int]()      # buffer rows inserted in this run
+        var inserted_rows = List[Int]()      # buffer rows inserted in this run
         for r in range(run.b_lo, run.b_hi):
-            ins_bi.append(r)
+            inserted_rows.append(r)
         var del_ai = List[Int]()      # head rows deleted in this run
         for r in range(run.a_lo, run.a_hi):
             del_ai.append(r)
         # Pure-deletion run (deletes, no inserts): flag the row above.
         var run_anchor = run.b_lo - 1
-        if len(ins_bi) == 0 and len(del_ai) > 0 \
-                and run_anchor >= 0 and run_anchor < nb:
+        if len(inserted_rows) == 0 and len(del_ai) > 0 \
+                and run_anchor >= 0 and run_anchor < buffer_count:
             deleted_below[run_anchor] = True
         # ``min(#dels, #ins)`` inserts pair up with deletes → MODIFIED;
         # the surplus are pure ADDED. *Which* inserts pair matters: a
@@ -499,11 +499,11 @@ def diff_buffer_marks(
         # modified line gets the MODIFIED mark and the inserted block stays
         # ADDED — matching what git's diff anchors to. Deletes-only runs
         # (no inserts) leave no buffer row to mark, like VS Code.
-        var pair_count = len(del_ai) if len(del_ai) < len(ins_bi) else len(ins_bi)
-        for ref inserted_row in ins_bi:
+        var pair_count = len(del_ai) if len(del_ai) < len(inserted_rows) else len(inserted_rows)
+        for ref inserted_row in inserted_rows:
             out[inserted_row] = GIT_CHANGE_ADDED
         if pair_count > 0:
-            var ni = len(ins_bi)
+            var ni = len(inserted_rows)
             var nd = len(del_ai)
             # This runs on every edit: in a big run (a reformatted file, a
             # pasted-over block) each insert is only compared with the
@@ -523,7 +523,7 @@ def diff_buffer_marks(
                 for d in range(lo, hi):
                     var ai = del_ai[d]
                     if 0 <= ai and ai < len(head_lines):
-                        var s = _line_pair_score(head_lines[ai], buffer_lines[ins_bi[inserted_index]])
+                        var s = _line_pair_score(head_lines[ai], buffer_lines[inserted_rows[inserted_index]])
                         if s > best:
                             best = s
                 scores.append(best)
@@ -534,7 +534,7 @@ def diff_buffer_marks(
                 ni, lambda (a, b) {scores}: scores[a] > scores[b]
             )
             for r in range(pair_count):
-                out[ins_bi[order[r]]] = GIT_CHANGE_MODIFIED
+                out[inserted_rows[order[r]]] = GIT_CHANGE_MODIFIED
     return BufferDiffMarks(out^, deleted_below^)
 
 
@@ -763,11 +763,11 @@ def git_state_mtimes(project_root: String) -> GitStateMtimes:
     # amend / checkout, which is what actually changes ``git show HEAD:`` (the
     # symref ``HEAD`` file above does not move on a commit).
     var reflog = stat_file(join_path(git_dir, String("logs/HEAD")))
-    var head_mt = head.mtime_sec if head.ok else Int64(0)
-    var index_mt = index.mtime_sec if index.ok else Int64(0)
-    var reflog_mt = reflog.mtime_sec if reflog.ok else Int64(0)
-    var reflog_sz = reflog.size if reflog.ok else Int64(0)
-    return GitStateMtimes(head_mt, index_mt, reflog_mt, reflog_sz)
+    var head_mtime = head.mtime_sec if head.ok else Int64(0)
+    var index_mtime = index.mtime_sec if index.ok else Int64(0)
+    var reflog_mtime = reflog.mtime_sec if reflog.ok else Int64(0)
+    var reflog_size = reflog.size if reflog.ok else Int64(0)
+    return GitStateMtimes(head_mtime, index_mtime, reflog_mtime, reflog_size)
 
 
 # LSP ``FileChangeType`` values, as carried by ``WatchedFileChange``.
@@ -862,7 +862,7 @@ def changed_paths_between(
 
 
 def _append_diff_paths(
-    mut args: List[String], rel_path: String, orig_path: String,
+    mut args: List[String], rel_path: String, original_path: String,
 ):
     """Limit a ``git diff`` to one file. A rename's source path goes in
     too, so git still pairs the two sides instead of reporting the
@@ -871,13 +871,13 @@ def _append_diff_paths(
         return
     args.append(String("--"))
     args.append(rel_path)
-    if len(orig_path.as_bytes()) > 0:
-        args.append(orig_path)
+    if len(original_path.as_bytes()) > 0:
+        args.append(original_path)
 
 
 def compute_staged_diff(
     project_root: String, rel_path: String = String(""),
-    orig_path: String = String(""),
+    original_path: String = String(""),
 ) -> String:
     """``git diff --cached --no-color`` — the index versus HEAD, for the
     whole tree or just ``rel_path``. Empty string on failure (no commits,
@@ -885,7 +885,7 @@ def compute_staged_diff(
     if len(project_root.as_bytes()) == 0:
         return String("")
     var args = string_list(String("diff"), String("--cached"), String("--no-color"))
-    _append_diff_paths(args, rel_path, orig_path)
+    _append_diff_paths(args, rel_path, original_path)
     return _git_stdout(project_root, args^)
 
 
@@ -921,14 +921,14 @@ def checkout_branch(project_root: String, branch: String) -> Bool:
 
 def compute_unstaged_diff(
     project_root: String, rel_path: String = String(""),
-    orig_path: String = String(""),
+    original_path: String = String(""),
 ) -> String:
     """``git diff --no-color`` — worktree versus index, for the whole
     tree or just ``rel_path``. Empty on failure."""
     if len(project_root.as_bytes()) == 0:
         return String("")
     var args = string_list(String("diff"), String("--no-color"))
-    _append_diff_paths(args, rel_path, orig_path)
+    _append_diff_paths(args, rel_path, original_path)
     return _git_stdout(project_root, args^)
 
 
@@ -1045,15 +1045,15 @@ def parse_git_status(stdout: String) -> List[GitFileStatus]:
         var path = String(StringSpan(unsafe_from_utf8=bytes[s:offset]))
         if offset < len(bytes):
             offset += 1   # consume the path's trailing NUL
-        var orig = String("")
+        var original_path = String("")
         if Int(x) == 0x52 or Int(x) == 0x43:    # 'R' (rename) or 'C' (copy)
             var os = offset
             while offset < len(bytes) and bytes[offset] != 0x00:
                 offset += 1
-            orig = String(StringSpan(unsafe_from_utf8=bytes[os:offset]))
+            original_path = String(StringSpan(unsafe_from_utf8=bytes[os:offset]))
             if offset < len(bytes):
                 offset += 1
-        out.append(GitFileStatus(path^, x, y, orig^))
+        out.append(GitFileStatus(path^, x, y, original_path^))
     return out^
 
 
@@ -1523,41 +1523,41 @@ def github_repo_web_url(remote_url: String) -> String:
     if cut <= base or cut + 1 >= length:
         return String("")
     var host = String(StringSpan(unsafe_from_utf8=bytes[base:cut]))
-    var pstart = cut + 1
+    var path_start = cut + 1
     # ``:443/owner/repo`` — a port, not the scp form's path. Told apart by
     # the digits-then-slash shape; an scp path starts with the owner name,
     # and a GitHub owner can't be all digits.
     if bytes[cut] == 0x3A:
-        var byte_offset = pstart
+        var byte_offset = path_start
         while byte_offset < length and Int(bytes[byte_offset]) >= 0x30 and Int(bytes[byte_offset]) <= 0x39:
             byte_offset += 1
-        if byte_offset > pstart and byte_offset < length and bytes[byte_offset] == 0x2F:
-            pstart = byte_offset + 1
+        if byte_offset > path_start and byte_offset < length and bytes[byte_offset] == 0x2F:
+            path_start = byte_offset + 1
     if host != String("github.com") and host != String("www.github.com") \
             and host != String("ssh.github.com"):
         return String("")
     # Trailing slashes, then the ``.git`` suffix.
     var end = length
-    while end > pstart and bytes[end - 1] == 0x2F:
+    while end > path_start and bytes[end - 1] == 0x2F:
         end -= 1
-    if end - pstart >= 4 and bytes[end - 4] == 0x2E and bytes[end - 3] == 0x67 \
+    if end - path_start >= 4 and bytes[end - 4] == 0x2E and bytes[end - 3] == 0x67 \
             and bytes[end - 2] == 0x69 and bytes[end - 1] == 0x74:
         end -= 4
-    if end <= pstart:
+    if end <= path_start:
         return String("")
     # ``owner/repo`` exactly — one separator, both halves non-empty. A
     # deeper path (``/tree/main``) isn't a repo root and would produce a
     # bogus compare URL.
     var slashes = 0
     var slash_at = -1
-    for byte_offset in range(pstart, end):
+    for byte_offset in range(path_start, end):
         if bytes[byte_offset] == 0x2F:
             slashes += 1
             slash_at = byte_offset
-    if slashes != 1 or slash_at == pstart or slash_at == end - 1:
+    if slashes != 1 or slash_at == path_start or slash_at == end - 1:
         return String("")
     return String("https://github.com/") \
-        + String(StringSpan(unsafe_from_utf8=bytes[pstart:end]))
+        + String(StringSpan(unsafe_from_utf8=bytes[path_start:end]))
 
 
 def github_compare_url(
@@ -1744,8 +1744,8 @@ def branch_is_merged(project_root: String, branch: String) -> Bool:
     var main = main_line_branch(project_root)
     if len(main.as_bytes()) == 0 or main == branch:
         return False
-    var anc = string_list(String("merge-base"), String("--is-ancestor"), branch, main)
-    if _git_ok(project_root, anc^):
+    var ancestor_args = string_list(String("merge-base"), String("--is-ancestor"), branch, main)
+    if _git_ok(project_root, ancestor_args^):
         return True
     if _every_commit_landed(project_root, main, branch):
         return True
@@ -2074,23 +2074,23 @@ def parse_line_history(stdout: String) -> List[LineHistoryEntry]:
     # The first split element is the empty text before the leading RS, so
     # blank blocks are skipped.
     var blocks = _split_on_byte(stdout, 0x1E)
-    for bi in range(len(blocks)):
-        var bytes = blocks[bi].as_bytes()
+    for block_index in range(len(blocks)):
+        var bytes = blocks[block_index].as_bytes()
         if len(bytes) == 0:
             continue
-        var nl = -1
+        var newline = -1
         for offset in range(len(bytes)):
             if bytes[offset] == 0x0A:
-                nl = offset
+                newline = offset
                 break
         var header: String
         var patch: String
-        if nl < 0:
+        if newline < 0:
             header = String(StringSpan(unsafe_from_utf8=bytes[0:len(bytes)]))
             patch = String("")
         else:
-            header = String(StringSpan(unsafe_from_utf8=bytes[0:nl]))
-            patch = String(StringSpan(unsafe_from_utf8=bytes[nl + 1:len(bytes)]))
+            header = String(StringSpan(unsafe_from_utf8=bytes[0:newline]))
+            patch = String(StringSpan(unsafe_from_utf8=bytes[newline + 1:len(bytes)]))
         var fields = _split_on_byte(header, 0x1F)
         while len(fields) < 4:
             fields.append(String(""))
@@ -2130,8 +2130,8 @@ def split_show_output(show_text: String) -> Tuple[String, String]:
     while at < len(bytes):
         if find_exact(bytes, marker, at) == at:
             return (byte_slice(show_text, 0, at), byte_slice(show_text, at, len(bytes)))
-        var nl = find_exact(bytes, String("\n").as_bytes(), at)
-        if nl < 0:
+        var newline = find_exact(bytes, String("\n").as_bytes(), at)
+        if newline < 0:
             break
-        at = nl + 1
+        at = newline + 1
     return (show_text, String(""))

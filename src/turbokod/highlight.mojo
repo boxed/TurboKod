@@ -694,12 +694,12 @@ def sync_highlights(
         else:
             cache.invalidate()
             first = 0
-    var fb = _grammar_pass(
+    var fallback = _grammar_pass(
         ext, lines, first, registry, cache, dirty_max_row, need_row, budget_ms,
         view_top,
     )
-    if fb:
-        highlights = fb.take()
+    if fallback:
+        highlights = fallback.take()
         cache.marker_lines = -1
         return
     _track_marker_rows(cache, lines, first, dirty_max_row)
@@ -784,25 +784,25 @@ def diff_row_highlights(
     var out = List[List[Highlight]]()
     var ext = extension_of(file_path)
     var after_cache = HighlightCache()
-    var after_hl = highlight_for_extension_cached(
+    var after_highlights = highlight_for_extension_cached(
         ext, after_lines, registry, after_cache,
     )
     var before_cache = HighlightCache()
-    var before_hl = highlight_for_extension_cached(
+    var before_highlights = highlight_for_extension_cached(
         ext, before_lines, registry, before_cache,
     )
-    var after_buckets = _hl_buckets(after_hl, len(after_lines))
-    var before_buckets = _hl_buckets(before_hl, len(before_lines))
+    var after_buckets = _hl_buckets(after_highlights, len(after_lines))
+    var before_buckets = _hl_buckets(before_highlights, len(before_lines))
     for ref row in rows:
-        var sr = row.src_row
+        var source_row = row.src_row
         if row.kind == DIFF_ROW_REMOVED:
-            if 0 <= sr and sr < len(before_buckets):
-                out.append(before_buckets[sr].copy())
+            if 0 <= source_row and source_row < len(before_buckets):
+                out.append(before_buckets[source_row].copy())
             else:
                 out.append(List[Highlight]())
         else:
-            if 0 <= sr and sr < len(after_buckets):
-                out.append(after_buckets[sr].copy())
+            if 0 <= source_row and source_row < len(after_buckets):
+                out.append(after_buckets[source_row].copy())
             else:
                 out.append(List[Highlight]())
     return out^
@@ -843,9 +843,9 @@ def highlight_incremental(
     ``dirty_max_row``, or ``dirty_row`` is 0. Falls through to the
     generic tokenizer when there's no bundled grammar for the extension.
     """
-    var fb = _grammar_pass(ext, lines, dirty_row, registry, cache, dirty_max_row)
-    if fb:
-        return fb.take().to_list()
+    var fallback = _grammar_pass(ext, lines, dirty_row, registry, cache, dirty_max_row)
+    if fallback:
+        return fallback.take().to_list()
     if not _overlays_may_apply(ext, cache.grammar_key, lines):
         return cache.highlights.to_list()
     var out = cache.highlights.copy()
@@ -882,9 +882,9 @@ def _fallback_with_overlays(
     ext: String, cache_key: String, lines: List[String],
     mut registry: GrammarRegistry,
 ) -> HighlightList:
-    var fb = _fallback_for_extension(ext, lines)
-    _apply_overlays(ext, cache_key, lines, fb, registry)
-    return fb^
+    var fallback = _fallback_for_extension(ext, lines)
+    _apply_overlays(ext, cache_key, lines, fallback, registry)
+    return fallback^
 
 
 def _grammar_pass(
@@ -1012,22 +1012,22 @@ def _grammar_pass(
         var hint = 0
         if start == 0 and len(cache.highlights) == 0:
             hint = _size_hint(lines) + 64
-        var new_hls = tokenize_lines_from(
+        var new_highlights = tokenize_lines_from(
             grammar_store_at(registry._store)[].grammars[grammar_index], lines,
             start, start_stack, cache.post_stack_ids, cache.stacks, new_post,
             stable_row, rejoined, need, deadline_ms, hint,
         )
         if len(cache.highlights) == 0:
-            cache.highlights = new_hls^
+            cache.highlights = new_highlights^
         else:
             # Splice: cached rows above the pass, what it produced, cached
             # rows from where it stopped (right ones after a rejoin; stale
             # ones, shown until their turn, after an early stop).
             var out = HighlightList(
-                capacity=len(cache.highlights) + len(new_hls),
+                capacity=len(cache.highlights) + len(new_highlights),
             )
             out.extend(cache.highlights, 0, start)
-            out.extend(new_hls)
+            out.extend(new_highlights)
             if stable_row < n_lines:
                 out.extend(cache.highlights, stable_row)
             cache.highlights = out^
@@ -1753,11 +1753,11 @@ def _md_fence_run(line: String, start: Int) -> _MdRun:
     return _MdRun(c, offset - start)
 
 
-def _md_only_ws_after(line: String, frm: Int) -> Bool:
-    """Is everything from ``frm`` to end-of-line whitespace? Used to
+def _md_only_ws_after(line: String, start: Int) -> Bool:
+    """Is everything from ``start`` to end-of-line whitespace? Used to
     validate a closing fence (no info string allowed after it)."""
     var bytes = line.as_bytes()
-    var offset = frm
+    var offset = start
     while offset < len(bytes):
         if bytes[offset] != 0x20 and bytes[offset] != 0x09:
             return False
@@ -1807,18 +1807,18 @@ def _md_list_marker_len(line: String, indent: Int) -> Int:
         while offset < length and is_ascii_digit(bytes[offset]):
             offset += 1
         if offset < length and (bytes[offset] == 0x2E or bytes[offset] == 0x29):  # . or )
-            var mk = offset + 1
-            if mk < length and (bytes[mk] == 0x20 or bytes[mk] == 0x09):
-                return mk - indent
+            var marker_end = offset + 1
+            if marker_end < length and (bytes[marker_end] == 0x20 or bytes[marker_end] == 0x09):
+                return marker_end - indent
     return 0
 
 
-def _md_find_tick_close(line: String, frm: Int, ticks: Int) -> Int:
+def _md_find_tick_close(line: String, start: Int, ticks: Int) -> Int:
     """Index of the next run of exactly ``ticks`` backticks at/after
-    ``frm`` (the inline-code closer), or -1."""
+    ``start`` (the inline-code closer), or -1."""
     var bytes = line.as_bytes()
     var length = len(bytes)
-    var offset = frm
+    var offset = start
     while offset < length:
         if bytes[offset] == 0x60:
             var run = 0
@@ -1859,13 +1859,13 @@ def _md_try_emphasis(
             byte_offset += 2
             continue
         if bytes[byte_offset] == c:
-            var crun = 0
+            var closing_run = 0
             var m = byte_offset
             while m < length and bytes[m] == c:
-                crun += 1
+                closing_run += 1
                 m += 1
             # A closer can't be preceded by whitespace.
-            if crun >= marker and bytes[byte_offset - 1] != 0x20 and bytes[byte_offset - 1] != 0x09:
+            if closing_run >= marker and bytes[byte_offset - 1] != 0x20 and bytes[byte_offset - 1] != 0x09:
                 var attr = _md_bold_attr() if marker == 2 else _md_italic_attr()
                 out.append(Highlight(row, index, byte_offset + marker, attr))
                 return (byte_offset + marker) - index
@@ -1976,14 +1976,14 @@ def _highlight_markdown(lines: List[String]) -> HighlightList:
         while indent < length and (bytes[indent] == 0x20 or bytes[indent] == 0x09):
             indent += 1
 
-        var fc = _md_fence_run(line, indent)
+        var fence = _md_fence_run(line, indent)
 
         # Inside a fenced code block: every line is code until the
         # matching closing fence (same char, length >= opener, only
         # whitespace after).
         if in_fence:
-            if (fc.char == fence_char and fc.length >= fence_len
-                    and _md_only_ws_after(line, indent + fc.length)):
+            if (fence.char == fence_char and fence.length >= fence_len
+                    and _md_only_ws_after(line, indent + fence.length)):
                 in_fence = False
                 fence_char = 0
                 fence_len = 0
@@ -1994,10 +1994,10 @@ def _highlight_markdown(lines: List[String]) -> HighlightList:
             continue
 
         # Opening fence (``` or ~~~, optionally with an info string).
-        if fc.length >= 3:
+        if fence.length >= 3:
             in_fence = True
-            fence_char = fc.char
-            fence_len = fc.length
+            fence_char = fence.char
+            fence_len = fence.length
             if length > 0:
                 out.append(Highlight(row, 0, length, _md_fence_attr()))
             continue
@@ -2025,10 +2025,10 @@ def _highlight_markdown(lines: List[String]) -> HighlightList:
 
         # List marker, then inline scan over the rest.
         var content_start = indent
-        var ml = _md_list_marker_len(line, indent)
-        if ml > 0:
-            out.append(Highlight(row, indent, indent + ml, _md_marker_attr()))
-            content_start = indent + ml
+        var marker_length = _md_list_marker_len(line, indent)
+        if marker_length > 0:
+            out.append(Highlight(row, indent, indent + marker_length, _md_marker_attr()))
+            content_start = indent + marker_length
 
         _md_inline(line, row, content_start, out)
     return out^
@@ -2258,29 +2258,29 @@ def _apply_django_template_overlay(
     forms.append(_DjangoTag(0x7B, 0x7D, False))  # {{ ... }}
     forms.append(_DjangoTag(0x25, 0x25, False))  # {% ... %}  (second byte)
     forms.append(_DjangoTag(0x23, 0x23, True))   # {# ... #}
-    var kw = highlight_keyword_attr()
-    var cm = highlight_comment_attr()
+    var keyword_attr = highlight_keyword_attr()
+    var comment_attr = highlight_comment_attr()
     var length = len(lines)
     var buckets = _hl_buckets(highlights.to_list(), length)
     for row in range(length):
         var bytes = lines[row].as_bytes()
         var L = len(bytes)
-        ref row_hls = buckets[row]
+        ref row_highlights = buckets[row]
         var col = 0
         while col + 1 < L:
             if bytes[col] != 0x7B:  # '{'
                 col += 1
                 continue
-            var nb = bytes[col + 1]
+            var next_byte = bytes[col + 1]
             var matched = -1
             for fi in range(len(forms)):
                 # First form opens on ``{{``; the other two on ``{%`` /
                 # ``{#`` where ``open2`` is the *second* byte.
                 if fi == 0:
-                    if nb == 0x7B:
+                    if next_byte == 0x7B:
                         matched = 0
                         break
-                elif nb == forms[fi].open2:
+                elif next_byte == forms[fi].open2:
                     matched = fi
                     break
             if matched < 0:
@@ -2304,10 +2304,10 @@ def _apply_django_template_overlay(
             # Skip if the grammar already colored this tag (its opener
             # cell carries the same django attr) — preserves the markup
             # surface's finer per-token coloring.
-            var want = cm if form.comment else kw
+            var want = comment_attr if form.comment else keyword_attr
             var already = False
-            for hi in range(len(row_hls)):
-                var h = row_hls[hi]
+            for hi in range(len(row_highlights)):
+                var h = row_highlights[hi]
                 if h.col_start <= col and col < h.col_end and h.attr == want:
                     already = True
                     break
@@ -2440,16 +2440,16 @@ def _apply_markdown_fence_injections(
     while row < length:
         var indent = 0
         var line_bytes = lines[row].as_bytes()
-        var ln = len(line_bytes)
-        while indent < ln and (line_bytes[indent] == 0x20 or line_bytes[indent] == 0x09):
+        var line_length = len(line_bytes)
+        while indent < line_length and (line_bytes[indent] == 0x20 or line_bytes[indent] == 0x09):
             indent += 1
-        var fc = _md_fence_run(lines[row], indent)
-        if fc.length < 3:
+        var fence = _md_fence_run(lines[row], indent)
+        if fence.length < 3:
             row += 1
             continue
 
         # Opening fence — its info string names the embedded language.
-        var info = _md_fence_info(lines[row], indent + fc.length)
+        var info = _md_fence_info(lines[row], indent + fence.length)
 
         # Find the matching close (same char, length >= opener, only
         # whitespace after). Unterminated fences run to end-of-buffer.
@@ -2457,12 +2457,12 @@ def _apply_markdown_fence_injections(
         var r = row + 1
         while r < length:
             var line_bytes = lines[r].as_bytes()
-            var ind2 = 0
-            while ind2 < len(line_bytes) and (line_bytes[ind2] == 0x20 or line_bytes[ind2] == 0x09):
-                ind2 += 1
-            var fc2 = _md_fence_run(lines[r], ind2)
-            if (fc2.char == fc.char and fc2.length >= fc.length
-                    and _md_only_ws_after(lines[r], ind2 + fc2.length)):
+            var closing_indent = 0
+            while closing_indent < len(line_bytes) and (line_bytes[closing_indent] == 0x20 or line_bytes[closing_indent] == 0x09):
+                closing_indent += 1
+            var closing_fence = _md_fence_run(lines[r], closing_indent)
+            if (closing_fence.char == fence.char and closing_fence.length >= fence.length
+                    and _md_only_ws_after(lines[r], closing_indent + closing_fence.length)):
                 close = r
                 break
             r += 1
@@ -2487,17 +2487,17 @@ def _find_language_marker(line: String) -> Optional[_LangMarker]:
     syntax would tie this helper to the host file's extension."""
     var bytes = line.as_bytes()
     var length = len(bytes)
-    var nlen = 9  # len("language=")
+    var marker_length = 9  # len("language=")
     # The stdlib substring search, not a byte-at-a-time compare loop:
     # every edit scans every line of the buffer for a marker
     # (``_overlays_may_apply``), and almost none has one.
     var offset = line.find("language=").or_else(-1)
     while offset >= 0:
-        var byte_offset = offset + nlen
+        var byte_offset = offset + marker_length
         while byte_offset < length and _is_language_char(bytes[byte_offset]):
             byte_offset += 1
-        if byte_offset > offset + nlen:
-            var raw = String(StringSpan(unsafe_from_utf8=bytes[offset + nlen:byte_offset]))
+        if byte_offset > offset + marker_length:
+            var raw = String(StringSpan(unsafe_from_utf8=bytes[offset + marker_length:byte_offset]))
             return Optional[_LangMarker](_LangMarker(
                 fold_ascii(raw), byte_offset,
             ))
@@ -2718,7 +2718,7 @@ def _inject_grammar(
         return
 
     var sub_lines = _slice_body_lines(lines, body)
-    var sub_hls = tokenize_with_grammar(
+    var embedded_highlights = tokenize_with_grammar(
         grammar_store_at(registry._store)[].grammars[grammar_index], sub_lines,
     )
 
@@ -2730,14 +2730,14 @@ def _inject_grammar(
     # the host (we kept those lines verbatim) but their host row is
     # ``body.start_row + sh.row``.
     var first_row_offset = body.start_col
-    for highlight_index in range(len(sub_hls)):
-        var sh = sub_hls[highlight_index]
-        var orig_row = body.start_row + sh.row
+    for highlight_index in range(len(embedded_highlights)):
+        var sh = embedded_highlights[highlight_index]
+        var source_row = body.start_row + sh.row
         var col_off = 0
         if sh.row == 0:
             col_off = first_row_offset
         highlights.append(Highlight(
-            orig_row, sh.col_start + col_off, sh.col_end + col_off,
+            source_row, sh.col_start + col_off, sh.col_end + col_off,
             sh.attr,
         ))
 
@@ -2794,24 +2794,24 @@ def _drop_highlights_in_body(
     composite over a uniform string-red underneath."""
     var kept = HighlightList(capacity=len(highlights))
     for highlight_index in range(len(highlights)):
-        var hl = highlights[highlight_index]
-        if hl.row < body.start_row or hl.row > body.end_row:
-            kept.append(hl)
+        var highlight = highlights[highlight_index]
+        if highlight.row < body.start_row or highlight.row > body.end_row:
+            kept.append(highlight)
             continue
         if body.start_row == body.end_row:
             # Single-row body: drop highlights that overlap
             # ``[start_col, end_col)``.
-            if hl.col_end <= body.start_col \
-                    or hl.col_start >= body.end_col:
-                kept.append(hl)
+            if highlight.col_end <= body.start_col \
+                    or highlight.col_start >= body.end_col:
+                kept.append(highlight)
             continue
-        if hl.row == body.start_row:
-            if hl.col_end <= body.start_col:
-                kept.append(hl)
+        if highlight.row == body.start_row:
+            if highlight.col_end <= body.start_col:
+                kept.append(highlight)
             continue
-        if hl.row == body.end_row:
-            if hl.col_start >= body.end_col:
-                kept.append(hl)
+        if highlight.row == body.end_row:
+            if highlight.col_start >= body.end_col:
+                kept.append(highlight)
             continue
         # Row strictly between the body's first and last — entire
         # row is inside the body, drop unconditionally.

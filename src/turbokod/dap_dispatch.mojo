@@ -315,11 +315,11 @@ def _bp_json(b: DapBreakpoint) -> JsonValue:
     """One ``SourceBreakpoint`` for ``setBreakpoints``. +1: lines are
     1-based on the wire regardless of ``linesStartAt1`` (see
     ``toggle_breakpoint``)."""
-    var bp = json_object()
-    bp.put(String("line"), json_int(b.line + 1))
+    var entry = json_object()
+    entry.put(String("line"), json_int(b.line + 1))
     if len(b.condition.as_bytes()) > 0:
-        bp.put(String("condition"), json_str(b.condition))
-    return bp^
+        entry.put(String("condition"), json_str(b.condition))
+    return entry^
 
 
 comptime _ANS_NONE = 0
@@ -392,29 +392,29 @@ struct _InspectRequests(Copyable, Movable):
         self.keys_vars = 0
         self.evals = List[_PendingEval]()
 
-    def claim(mut self, rseq: Int) -> _InspectAnswer:
-        """Which request ``rseq`` answers, no longer in flight once
+    def claim(mut self, request_seq: Int) -> _InspectAnswer:
+        """Which request ``request_seq`` answers, no longer in flight once
         claimed; kind ``_ANS_NONE`` when it's none of these."""
-        if rseq == self.stack_trace:
+        if request_seq == self.stack_trace:
             self.stack_trace = 0
             return _InspectAnswer(_ANS_STACK, String(""), String(""))
-        if rseq == self.scopes:
+        if request_seq == self.scopes:
             self.scopes = 0
             return _InspectAnswer(_ANS_SCOPES, String(""), String(""))
-        if rseq == self.variables:
+        if request_seq == self.variables:
             self.variables = 0
             return _InspectAnswer(_ANS_VARIABLES, String(""), String(""))
-        if rseq == self.completions:
+        if request_seq == self.completions:
             self.completions = 0
             return _InspectAnswer(_ANS_COMPLETIONS, String(""), String(""))
-        if rseq == self.keys_eval:
+        if request_seq == self.keys_eval:
             self.keys_eval = 0
             return _InspectAnswer(_ANS_KEYS_EVAL, String(""), String(""))
-        if rseq == self.keys_vars:
+        if request_seq == self.keys_vars:
             self.keys_vars = 0
             return _InspectAnswer(_ANS_KEYS_VARS, String(""), String(""))
         for eval_index in range(len(self.evals)):
-            if self.evals[eval_index].seq == rseq:
+            if self.evals[eval_index].seq == request_seq:
                 var e = self.evals.pop(eval_index)
                 return _InspectAnswer(
                     _ANS_TEST_EVALUATE if e.test else _ANS_EVALUATE,
@@ -575,8 +575,8 @@ struct DapManager(Copyable, Movable):
     # buffered" (a real BP condition expression is never empty — the
     # absence of a condition is encoded by an empty ``DapBreakpoint.condition``,
     # not by storing an empty condition here).
-    var _pending_cond_exc_condition: String
-    var _pending_cond_exc_error: String
+    var _pending_exception_condition: String
+    var _pending_exception_error: String
 
     # Surfaced events (consumed via ``take_*`` accessors).
     var _stopped: Optional[DapStopped]
@@ -697,8 +697,8 @@ struct DapManager(Copyable, Movable):
         self._keys_via_sub = False
         self._keys_frame_id = 0
         self._test_evals = List[DapTestEvaluation]()
-        self._pending_cond_exc_condition = String("")
-        self._pending_cond_exc_error = String("")
+        self._pending_exception_condition = String("")
+        self._pending_exception_error = String("")
         self._stopped = Optional[DapStopped]()
         self._is_stopped = False
         self._continued_pending = False
@@ -834,11 +834,11 @@ struct DapManager(Copyable, Movable):
         # truncates so the file is fresh per session. Errors yield -1,
         # which keeps tracing disabled — never load-bearing.
         var trace_path = debug_log_path(String("turbokod-dap.log")) + String("\0")
-        var tfd = external_call["creat", Int32](
+        var trace_fd = external_call["creat", Int32](
             trace_path.unsafe_ptr(), Int32(0o644),
         )
-        if Int(tfd) >= 0:
-            self.client.process.own_trace_fd(tfd)
+        if Int(trace_fd) >= 0:
+            self.client.process.own_trace_fd(trace_fd)
             var header = String("session start argv:")
             for ref argument in self.spawn_argv:
                 header = header + String(" ") + argument
@@ -1287,9 +1287,9 @@ struct DapManager(Copyable, Movable):
         if self._oneshot_bp_path == path \
                 and self._oneshot_bp_line >= 0 \
                 and not have_oneshot_match:
-            var bp = json_object()
-            bp.put(String("line"), json_int(self._oneshot_bp_line + 1))
-            bps.append(bp)
+            var entry = json_object()
+            entry.put(String("line"), json_int(self._oneshot_bp_line + 1))
+            bps.append(entry)
             # Oneshot has no local index — track with -1 so the
             # response demux skips it instead of misattributing.
             sent_lines.append(-1)
@@ -1579,9 +1579,9 @@ struct DapManager(Copyable, Movable):
         # config to expose stdlib / site-packages frames at all; with
         # ``justMyCode: true`` it drops them server-side regardless of
         # this flag. See ``_launch_args_debugpy`` (``debugger_config.mojo``).
-        var fmt = json_object()
-        fmt.put(String("includeAll"), json_bool(True))
-        args.put(String("format"), fmt)
+        var format = json_object()
+        format.put(String("includeAll"), json_bool(True))
+        args.put(String("format"), format)
         # Route to the subprocess when the latched stop came from there.
         # We can't read ``self._stopped.from_subprocess`` here because
         # ``take_stopped`` typically runs *just before* this — the host's
@@ -1874,8 +1874,8 @@ struct DapManager(Copyable, Movable):
                 return
             if rseq == self._subprocess.inflight_attach:
                 self._subprocess.inflight_attach = 0
-                var sub_att_ok = msg.ok()
-                if not sub_att_ok:
+                var attached = msg.ok()
+                if not attached:
                     self._fail_subprocess()
                 return
             if rseq == self._subprocess.inflight_config_done:
@@ -2031,14 +2031,14 @@ struct DapManager(Copyable, Movable):
         # Stamping the parsed success/message at the head of the handler
         # turns "no follow-up" into "we saw success=X" so the cause is
         # legible without re-deriving from the raw bytes.
-        var succ_str: String
+        var success_text: String
         if msg.success:
-            succ_str = String("True") if msg.success.value() else String("False")
+            success_text = String("True") if msg.success.value() else String("False")
         else:
-            succ_str = String("(missing)")
+            success_text = String("(missing)")
         var msg_str = msg.message.or_else(String(""))
         self.client.process.trace(
-            String("initialize response success=") + succ_str
+            String("initialize response success=") + success_text
             + String(" message=\"") + msg_str + String("\"")
         )
         # ``if msg.success and not msg.success.value():`` looks right
@@ -2116,10 +2116,10 @@ struct DapManager(Copyable, Movable):
             ref entry = arr[element_index]
             if not entry.is_object():
                 continue
-            var vi = entry.object_index(String("verified"))
-            if vi < 0 or not entry.obj_v[vi].value.is_bool():
+            var verified_index = entry.object_index(String("verified"))
+            if verified_index < 0 or not entry.obj_v[verified_index].value.is_bool():
                 continue
-            if entry.obj_v[vi].value.as_bool():
+            if entry.obj_v[verified_index].value.as_bool():
                 continue
             var msg_text = json_get_string(entry, String("message"))
             if element_index >= len(sent_lines):
@@ -2250,42 +2250,42 @@ struct DapManager(Copyable, Movable):
             return False
         var bytes = text.as_bytes()
         var p = len(prefix.as_bytes())
-        var nl = -1
+        var newline = -1
         var offset = p
         while offset < len(bytes):
             if bytes[offset] == 0x0A:
-                nl = offset
+                newline = offset
                 break
             offset += 1
         var condition: String
         var traceback: String
-        if nl < 0:
+        if newline < 0:
             condition = String(StringSpan(unsafe_from_utf8=bytes[p:]))
             traceback = String("")
         else:
-            condition = String(StringSpan(unsafe_from_utf8=bytes[p:nl]))
-            traceback = String(StringSpan(unsafe_from_utf8=bytes[nl + 1:]))
+            condition = String(StringSpan(unsafe_from_utf8=bytes[p:newline]))
+            traceback = String(StringSpan(unsafe_from_utf8=bytes[newline + 1:]))
         var short_error = _last_nonempty_line(traceback)
         if len(short_error.as_bytes()) == 0:
             short_error = String("evaluation failed")
-        self._pending_cond_exc_condition = condition^
-        self._pending_cond_exc_error = short_error^
+        self._pending_exception_condition = condition^
+        self._pending_exception_error = short_error^
         return True
 
     def has_condition_exception(self) -> Bool:
-        return len(self._pending_cond_exc_condition.as_bytes()) > 0
+        return len(self._pending_exception_condition.as_bytes()) > 0
 
     def take_condition_exception(mut self) -> Optional[DapConditionException]:
         """Drain the most recent runtime condition-exception buffer.
         Returns ``None`` when nothing's pending. The host calls this
         once per tick after handling the surfaced ``stopped`` event;
         the dialog opens iff this returns a value."""
-        if len(self._pending_cond_exc_condition.as_bytes()) == 0:
+        if len(self._pending_exception_condition.as_bytes()) == 0:
             return Optional[DapConditionException]()
-        var c = self._pending_cond_exc_condition^
-        var e = self._pending_cond_exc_error^
-        self._pending_cond_exc_condition = String("")
-        self._pending_cond_exc_error = String("")
+        var c = self._pending_exception_condition^
+        var e = self._pending_exception_error^
+        self._pending_exception_condition = String("")
+        self._pending_exception_error = String("")
         return Optional[DapConditionException](
             DapConditionException(c^, e^),
         )
@@ -2484,22 +2484,22 @@ struct DapManager(Copyable, Movable):
         ref b = msg.body.value()
         # Pull out connect.host/port. Anything weirdly-shaped → bail;
         # the subprocess will hang but the parent stays usable.
-        var ci = b.object_index(String("connect"))
-        if ci < 0 or not b.obj_v[ci].value.is_object():
+        var connect_index = b.object_index(String("connect"))
+        if connect_index < 0 or not b.obj_v[connect_index].value.is_object():
             self.client.process.trace(String(
                 "debugpyAttach: missing/invalid 'connect' field; ignoring",
             ))
             return
-        ref co = b.obj_v[ci].value
+        ref connect = b.obj_v[connect_index].value
         var host = String("127.0.0.1")
-        host = json_get_string(co, String("host"), host)
-        var port = json_get_int(co, String("port"), 0)
+        host = json_get_string(connect, String("host"), host)
+        var port = json_get_int(connect, String("port"), 0)
         if port <= 0:
             self.client.process.trace(String(
                 "debugpyAttach: missing/invalid port; ignoring",
             ))
             return
-        var spi = json_get_int(b, String("subProcessId"), -1)
+        var subprocess_id = json_get_int(b, String("subProcessId"), -1)
         var name = String("Subprocess")
         name = json_get_string(b, String("name"), name)
         # Bail if a subprocess session is already in flight — current
@@ -2527,7 +2527,7 @@ struct DapManager(Copyable, Movable):
         # copied: the inert __copyinit__ would lose the live socket fd.
         self._subprocess = SubprocessAttach()
         self._subprocess.client = DapClient(process^)
-        self._subprocess.sub_process_id = spi
+        self._subprocess.sub_process_id = subprocess_id
         self._subprocess.name = name
         self._subprocess.state = _STATE_INITIALIZING
         # Send the standard initialize. Same arguments as the parent —
@@ -2562,7 +2562,7 @@ struct DapManager(Copyable, Movable):
         self._subprocess.pending_attach_args = attach_args^
         self.client.process.trace(
             String("debugpyAttach: opened ") + host + String(":")
-            + String(port) + String(" pid=") + String(spi)
+            + String(port) + String(" pid=") + String(subprocess_id)
             + String(" inflight_initialize=")
             + String(self._subprocess.inflight_initialize),
         )

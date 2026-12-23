@@ -121,43 +121,43 @@ struct EditorConfig(ImplicitlyCopyable, Movable):
         """Apply one ``key = value`` pair. Unknown keys are ignored."""
         var k = fold_ascii(String(key.strip()))
         var v = String(value.strip())
-        var vl = fold_ascii(v)
-        if vl == String("unset"):
+        var lower_value = fold_ascii(v)
+        if lower_value == String("unset"):
             # Per the spec, takes back whatever a wider section set: e.g.
             # ``[*.md]`` keeping the trailing spaces ``[*]`` would trim.
             self._unset(k)
         elif k == String("indent_style"):
-            if vl == String("tab") or vl == String("space"):
-                self.indent_style = vl
+            if lower_value == String("tab") or lower_value == String("space"):
+                self.indent_style = lower_value
         elif k == String("indent_size"):
-            if vl == String("tab"):
+            if lower_value == String("tab"):
                 # Special: indent_size=tab means "use tab_width". We leave
                 # indent_size unset so effective_indent_size falls back.
                 self.indent_size = -1
             else:
-                var n = parse_int_all(vl)
+                var n = parse_int_all(lower_value)
                 if n > 0:
                     self.indent_size = n
         elif k == String("tab_width"):
-            var n = parse_int_all(vl)
+            var n = parse_int_all(lower_value)
             if n > 0:
                 self.tab_width = n
         elif k == String("end_of_line"):
-            if vl == String("lf") or vl == String("cr") \
-                    or vl == String("crlf"):
-                self.end_of_line = vl
+            if lower_value == String("lf") or lower_value == String("cr") \
+                    or lower_value == String("crlf"):
+                self.end_of_line = lower_value
         elif k == String("charset"):
-            self.charset = vl
+            self.charset = lower_value
         elif k == String("trim_trailing_whitespace"):
-            var b = _parse_bool(vl)
+            var b = _parse_bool(lower_value)
             if b >= 0:
                 self.trim_trailing_whitespace = b
         elif k == String("insert_final_newline"):
-            var b = _parse_bool(vl)
+            var b = _parse_bool(lower_value)
             if b >= 0:
                 self.insert_final_newline = b
         elif k == String("max_line_length"):
-            var n = parse_int_all(vl)
+            var n = parse_int_all(lower_value)
             if n > 0:
                 self.max_line_length = n
 
@@ -273,15 +273,15 @@ def parse_editorconfig(dir: String, contents: String) -> EditorConfigFile:
             has_section = True
             continue
         # key = value
-        var eq = -1
+        var equals = -1
         for offset in range(len(line_bytes)):
             if line_bytes[offset] == 0x3D:
-                eq = offset
+                equals = offset
                 break
-        if eq < 0:
+        if equals < 0:
             continue
-        var key = String(byte_slice(line, 0, eq).strip())
-        var value = String(byte_slice(line, eq + 1, len(line_bytes)).strip())
+        var key = String(byte_slice(line, 0, equals).strip())
+        var value = String(byte_slice(line, equals + 1, len(line_bytes)).strip())
         if not has_section:
             # Global block — only ``root`` is meaningful.
             if fold_ascii(key) == String("root") \
@@ -360,8 +360,8 @@ def _expand_alternations(pattern: String) -> List[String]:
             for ref alt in alts:
                 var combined = prefix + alt + suffix
                 var sub = _expand_alternations(combined)
-                for jj in range(len(sub)):
-                    out.append(sub[jj])
+                for sub_index in range(len(sub)):
+                    out.append(sub[sub_index])
             return out^
         offset += 1
     var single = List[String]()
@@ -393,21 +393,21 @@ def _gm_compute(
     pattern: Span[UInt8, _], pi: Int, path: Span[UInt8, _], ti: Int,
     mut memo: List[Int],
 ) -> Bool:
-    var pn = len(pattern)
-    var tn = len(path)
-    if pi == pn:
-        return ti == tn
+    var pattern_length = len(pattern)
+    var path_length = len(path)
+    if pi == pattern_length:
+        return ti == path_length
     var c = pattern[pi]
     if c == 0x2A:    # '*'
-        if pi + 1 < pn and pattern[pi + 1] == 0x2A:
+        if pi + 1 < pattern_length and pattern[pi + 1] == 0x2A:
             # ``**`` matches anything (including ``/``). A following ``/``
             # is allowed to consume zero directories — i.e. ``**/foo``
             # matches ``foo`` at the top.
             var rest = pi + 2
-            if rest < pn and pattern[rest] == 0x2F:
+            if rest < pattern_length and pattern[rest] == 0x2F:
                 if _gm(pattern, rest + 1, path, ti, memo):
                     return True
-            for path_offset in range(ti, tn + 1):
+            for path_offset in range(ti, path_length + 1):
                 if _gm(pattern, rest, path, path_offset, memo):
                     return True
             return False
@@ -417,30 +417,30 @@ def _gm_compute(
             while True:
                 if _gm(pattern, pi + 1, path, offset, memo):
                     return True
-                if offset >= tn:
+                if offset >= path_length:
                     return False
                 if path[offset] == 0x2F:
                     return False
                 offset += 1
     elif c == 0x3F:    # '?'
-        if ti >= tn or path[ti] == 0x2F:
+        if ti >= path_length or path[ti] == 0x2F:
             return False
         return _gm(pattern, pi + 1, path, ti + 1, memo)
     elif c == 0x5B:    # '['
         var offset = pi + 1
         var negated = False
-        if offset < pn and pattern[offset] == 0x21:    # '!'
+        if offset < pattern_length and pattern[offset] == 0x21:    # '!'
             negated = True
             offset += 1
         var cls_start = offset
-        while offset < pn and pattern[offset] != 0x5D:    # ']'
+        while offset < pattern_length and pattern[offset] != 0x5D:    # ']'
             offset += 1
-        if offset >= pn:
+        if offset >= pattern_length:
             # malformed — fall through to literal match of '['
-            if ti >= tn or path[ti] != c:
+            if ti >= path_length or path[ti] != c:
                 return False
             return _gm(pattern, pi + 1, path, ti + 1, memo)
-        if ti >= tn or path[ti] == 0x2F:
+        if ti >= path_length or path[ti] == 0x2F:
             return False
         var ch = path[ti]
         var matched = False
@@ -458,7 +458,7 @@ def _gm_compute(
             return False
         return _gm(pattern, offset + 1, path, ti + 1, memo)
     else:
-        if ti >= tn or path[ti] != c:
+        if ti >= path_length or path[ti] != c:
             return False
         return _gm(pattern, pi + 1, path, ti + 1, memo)
 
@@ -530,17 +530,17 @@ def _abs_dir(file_path: String) -> String:
         dir = file_path
     else:
         dir = parent_path(file_path)
-    var rp = realpath(dir)
-    if len(rp.as_bytes()) > 0:
-        return rp
+    var real = realpath(dir)
+    if len(real.as_bytes()) > 0:
+        return real
     return dir
 
 
 def _abs_file(file_path: String) -> String:
     """Best-effort absolute path of ``file_path`` even when it doesn't exist."""
-    var rp = realpath(file_path)
-    if len(rp.as_bytes()) > 0:
-        return rp
+    var real = realpath(file_path)
+    if len(real.as_bytes()) > 0:
+        return real
     var parent = parent_path(file_path)
     var parent_abs = realpath(parent)
     if len(parent_abs.as_bytes()) > 0:
@@ -548,8 +548,8 @@ def _abs_file(file_path: String) -> String:
     return file_path
 
 
-def _relative_path(abs_file: String, ec_dir: String) -> String:
-    var prefix = ec_dir
+def _relative_path(abs_file: String, config_dir: String) -> String:
+    var prefix = config_dir
     if not _ends_with_byte(prefix, 0x2F):
         prefix = prefix + String("/")
     if not starts_with(abs_file, prefix):
@@ -575,12 +575,12 @@ def load_editorconfig_for_path(file_path: String) -> EditorConfig:
     var dir = _abs_dir(file_path)
     var collected = List[EditorConfigFile]()
     while True:
-        var ec_path = join_path(dir, String(".editorconfig"))
-        var info = stat_file(ec_path)
+        var config_path = join_path(dir, String(".editorconfig"))
+        var info = stat_file(config_path)
         if info.is_file():
             var contents: String
             try:
-                contents = read_file(ec_path)
+                contents = read_file(config_path)
             except:
                 contents = String("")
             var parsed = parse_editorconfig(dir, contents)
@@ -601,7 +601,7 @@ def load_editorconfig_for_path(file_path: String) -> EditorConfig:
             var sec = f.sections[section_index].copy()
             if not match_section(sec.pattern, rel):
                 continue
-            for kv in range(len(sec.keys)):
-                resolved._set(sec.keys[kv], sec.values[kv])
+            for key_index in range(len(sec.keys)):
+                resolved._set(sec.keys[key_index], sec.values[key_index])
         file_index -= 1
     return resolved^

@@ -299,13 +299,13 @@ struct QuickOpen(Movable):
                 self._indexer = Optional[FileIndexer]()
                 changed = True
         if self._ignored_indexer:
-            var ign_paths = self._ignored_indexer.value().poll(self.root)
-            for ref ign_path in ign_paths:
+            var ignored_paths = self._ignored_indexer.value().poll(self.root)
+            for ref ignored_path in ignored_paths:
                 if len(self.entries) >= QUICK_OPEN_FILE_CAP:
                     self.truncated = True
                     break
-                self._append_path(ign_path)
-            if len(ign_paths) > 0:
+                self._append_path(ignored_path)
+            if len(ignored_paths) > 0:
                 changed = True
             if not self._ignored_indexer.value().alive:
                 if self._ignored_indexer.value().truncated:

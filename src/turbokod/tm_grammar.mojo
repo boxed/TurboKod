@@ -480,9 +480,9 @@ def _compile_grammar(
     ``_compile_pattern``'s rewrite of its ``#name`` references looks up:
     without the prefix they would lose to identically-named host keys (or
     host lookups would resolve into them)."""
-    var ri = doc.object_index(String("repository"))
-    if ri >= 0 and doc.obj_v[ri].value.is_object():
-        for ref member in doc.obj_v[ri].value.obj_v:
+    var repository_index = doc.object_index(String("repository"))
+    if repository_index >= 0 and doc.obj_v[repository_index].value.is_object():
+        for ref member in doc.obj_v[repository_index].value.obj_v:
             var index = _compile_pattern(member.value, build, scope_prefix)
             if len(scope_prefix.as_bytes()) > 0:
                 build.repo_keys.append(scope_prefix + String("#") + member.key)
@@ -596,9 +596,9 @@ def _compile_pattern(
     # Also: if the include's target is an external grammar scope
     # name (contains a ``.``), trigger a recursive load so the
     # tokenizer can route into the embedded grammar's roots.
-    var ii = node.object_index(String("include"))
-    if ii >= 0 and node.obj_v[ii].value.is_string():
-        var raw = node.obj_v[ii].value.as_str()
+    var include_index = node.object_index(String("include"))
+    if include_index >= 0 and node.obj_v[include_index].value.is_string():
+        var raw = node.obj_v[include_index].value.as_str()
         var target = raw
         var bytes = raw.as_bytes()
         var is_repo_ref = (len(bytes) > 0 and bytes[0] == 0x23)
@@ -644,21 +644,21 @@ def _compile_pattern(
         ))
         return len(build.patterns) - 1
 
-    var bi = node.object_index(String("begin"))
-    if bi >= 0:
-        var begin_str = node.obj_v[bi].value.as_str()
+    var begin_member = node.object_index(String("begin"))
+    if begin_member >= 0:
+        var begin_str = node.obj_v[begin_member].value.as_str()
         # A ``begin`` pattern is paired with either ``end`` or
         # ``while``; ``while``-rules anchor a scope that stays open
         # only as long as each new line starts with the regex.
-        var ei = node.object_index(String("end"))
+        var end_member = node.object_index(String("end"))
         var wi = node.object_index(String("while"))
-        if ei < 0 and wi < 0:
+        if end_member < 0 and wi < 0:
             # ``begin`` without either is malformed — skip.
             return _append_dead_pattern(build.patterns)
         var second_str: String
         var pattern_kind: UInt8
-        if ei >= 0:
-            second_str = node.obj_v[ei].value.as_str()
+        if end_member >= 0:
+            second_str = node.obj_v[end_member].value.as_str()
             pattern_kind = PATTERN_BEGIN_END
         else:
             second_str = node.obj_v[wi].value.as_str()
@@ -719,11 +719,11 @@ def _compile_pattern(
     # ``"keywords": { "patterns": [...] }``. We compile the children
     # eagerly and store their indices in ``nested``; the tokenizer's
     # ``_expand_into`` walks GROUPs the same way it walks INCLUDEs.
-    var grp_children = _compile_patterns(node, build, scope_prefix)
-    if len(grp_children) > 0:
+    var group_children = _compile_patterns(node, build, scope_prefix)
+    if len(group_children) > 0:
         build.patterns.append(Pattern(
             PATTERN_GROUP, String(""), String(""), -1, -1,
-            grp_children^, String(""),
+            group_children^, String(""),
         ))
         return len(build.patterns) - 1
     # Truly empty entry — fall back to a no-op include.

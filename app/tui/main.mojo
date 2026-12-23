@@ -255,9 +255,9 @@ def _abspath(path: String) -> String:
     for a not-yet-created file (``realpath`` fails) fall back to joining the
     process cwd so a relative new-file arg survives the later chdir to the
     bundle's Resources dir."""
-    var rp = realpath(path)
-    if rp.byte_length() > 0:
-        return rp
+    var real = realpath(path)
+    if real.byte_length() > 0:
+        return real
     if path.byte_length() > 0 and path.as_bytes()[0] == 0x2F:  # already '/'
         return path
     var cwd = getcwd_path()
@@ -271,10 +271,10 @@ def _exe_path() -> String:
     var buffer = List[UInt8]()
     for _ in range(4096):
         buffer.append(0)
-    var sz = List[UInt32]()
-    sz.append(UInt32(4096))
+    var size_buffer = List[UInt32]()
+    size_buffer.append(UInt32(4096))
     var rc = external_call["_NSGetExecutablePath", Int32](
-        buffer.unsafe_ptr(), sz.unsafe_ptr(),
+        buffer.unsafe_ptr(), size_buffer.unsafe_ptr(),
     )
     if Int(rc) != 0:
         return String("")
@@ -290,12 +290,12 @@ def _chdir_to_resources_if_bundled():
     cwd-relative grammar/data paths resolve — same as the Swift host's
     ``chdirToResourceRoot``. When launched from a dev checkout (no sibling
     Resources tree), leave cwd alone so repo-relative grammars resolve."""
-    var exe = _exe_path()
-    if exe.byte_length() == 0:
+    var executable = _exe_path()
+    if executable.byte_length() == 0:
         return
-    var real = realpath(exe)
+    var real = realpath(executable)
     if real.byte_length() == 0:
-        real = exe
+        real = executable
     var macos_dir = parent_path(real)  # .../Contents/MacOS
     var resources = realpath(macos_dir + String("/../Resources"))
     if resources.byte_length() == 0:
@@ -426,10 +426,10 @@ def main() raises:
 
         # A frame-sliced job (Project ▸ Spelling's scan) advances once a
         # frame; don't sit out a 50 ms input wait between its frames.
-        var maybe_ev = app.next_event(1 if _tk_busy(h) else 50)
-        if not maybe_ev:
+        var maybe_event = app.next_event(1 if _tk_busy(h) else 50)
+        if not maybe_event:
             continue
-        var event = maybe_ev.value()
+        var event = maybe_event.value()
 
         # next_event already resized app.back; relayout next frame.
         if event.kind == EVENT_RESIZE:
@@ -571,9 +571,9 @@ def _open_path(
         _tk_open_project(handle, Int(path.unsafe_ptr()), len(path.as_bytes()))
         last_project = Optional[String](path)
         return
-    var pp = Int(path.unsafe_ptr())
-    var pl = len(path.as_bytes())
+    var path_ptr = Int(path.unsafe_ptr())
+    var path_length = len(path.as_bytes())
     if line > 0:
-        _tk_open_file_at(handle, pp, pl, line - 1, 0, cols, rows)
+        _tk_open_file_at(handle, path_ptr, path_length, line - 1, 0, cols, rows)
     else:
-        _tk_open_file(handle, pp, pl, cols, rows)
+        _tk_open_file(handle, path_ptr, path_length, cols, rows)

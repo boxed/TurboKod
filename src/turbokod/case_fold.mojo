@@ -181,45 +181,45 @@ def fold_ascii(text: String) -> String:
 
 @always_inline
 def _needle_at[fold: Bool](
-    p: Pointer[UInt8, _], at: Int, nb: Span[UInt8, _], from_: Int,
+    p: Pointer[UInt8, _], at: Int, needle: Span[UInt8, _], from_: Int,
 ) -> Bool:
-    """Verify ``nb[from_:]`` against the haystack at ``at + from_``.
-    ``nb`` is already folded when ``fold`` is set, so only the haystack
+    """Verify ``needle[from_:]`` against the haystack at ``at + from_``.
+    ``needle`` is already folded when ``fold`` is set, so only the haystack
     side needs folding."""
-    for offset in range(from_, len(nb)):
+    for offset in range(from_, len(needle)):
         var c = p[unsafe_offset=at + offset]
 
         comptime if fold:
             c = fold_byte(c)
-        if c != nb[offset]:
+        if c != needle[offset]:
             return False
     return True
 
 
 def _find[fold: Bool](
-    hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int,
+    haystack: Span[UInt8, _], needle: Span[UInt8, _], start: Int,
 ) -> Int:
-    """Earliest offset >= ``start`` where ``nb`` occurs in ``hb``, or -1.
+    """Earliest offset >= ``start`` where ``needle`` occurs in ``haystack``, or -1.
 
-    ``nb`` must already be folded when ``fold`` is set (fold it once with
+    ``needle`` must already be folded when ``fold`` is set (fold it once with
     :func:`fold_ascii`, not once per candidate).
 
     A first-byte-plus-last-byte SIMD prefilter rejects 32 positions per
     iteration; only lanes that agree on both ends pay for a full compare.
     Two-ended rather than first-byte-only because source code is full of
     runs sharing a first letter."""
-    var length = len(nb)
-    var h = len(hb)
+    var length = len(needle)
+    var h = len(haystack)
     if length == 0:
         return start if start <= h else -1
     if start < 0:
         return -1
     if length > h - start:
         return -1
-    var p = hb.unsafe_ptr()
+    var p = haystack.unsafe_ptr()
     var last_i = h - length
-    var first = SIMD[DType.uint8, FOLD_W](nb[0])
-    var last = SIMD[DType.uint8, FOLD_W](nb[length - 1])
+    var first = SIMD[DType.uint8, FOLD_W](needle[0])
+    var last = SIMD[DType.uint8, FOLD_W](needle[length - 1])
     var offset = start
     while offset + FOLD_W <= last_i + 1:
         var v0 = p.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
@@ -231,7 +231,7 @@ def _find[fold: Bool](
         var m = v0.eq(first) & v1.eq(last)
         if m.reduce_or():
             for lane in range(FOLD_W):
-                if m[lane] and _needle_at[fold](p, offset + lane, nb, 1):
+                if m[lane] and _needle_at[fold](p, offset + lane, needle, 1):
                     return offset + lane
         offset += FOLD_W
     while offset <= last_i:
@@ -239,20 +239,20 @@ def _find[fold: Bool](
 
         comptime if fold:
             c = fold_byte(c)
-        if c == nb[0] and _needle_at[fold](p, offset, nb, 1):
+        if c == needle[0] and _needle_at[fold](p, offset, needle, 1):
             return offset
         offset += 1
     return -1
 
 
-def find_folded(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
+def find_folded(haystack: Span[UInt8, _], needle: Span[UInt8, _], start: Int) -> Int:
     """Case-insensitive search for a **pre-folded** needle. Returns the
     byte offset of the first hit at or after ``start``, or -1.
 
     Stops at the first hit. Callers that need to know whether the region
     was pure ASCII — i.e. whether this result is equivalent to what a
     Unicode-aware engine would say — want :func:`scan_folded` instead."""
-    return _find[True](hb, nb, start)
+    return _find[True](haystack, needle, start)
 
 
 @fieldwise_init
@@ -267,7 +267,7 @@ struct FoldScan(ImplicitlyCopyable, Movable):
     be a hit that a real case fold would have found *earlier*."""
 
 
-def scan_folded(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> FoldScan:
+def scan_folded(haystack: Span[UInt8, _], needle: Span[UInt8, _], start: Int) -> FoldScan:
     """Search for a pre-folded needle *and* report whether the region was
     pure ASCII, in one pass.
 
@@ -288,19 +288,19 @@ def scan_folded(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> FoldScan:
     skipped after a hit — the OR keeps running, which costs one
     instruction per lane.
 
-    ``ascii_only`` covers ``[start, len(hb))`` rather than the whole
+    ``ascii_only`` covers ``[start, len(haystack))`` rather than the whole
     haystack: bytes before ``start`` can't affect a literal match."""
-    var length = len(nb)
-    var h = len(hb)
+    var length = len(needle)
+    var h = len(haystack)
     if start < 0 or start > h:
         return FoldScan(-1, True)
-    var p = hb.unsafe_ptr()
+    var p = haystack.unsafe_ptr()
     if length == 0 or length > h - start:
         return FoldScan(
-            start if length == 0 else -1, is_ascii(hb[start:h]),
+            start if length == 0 else -1, is_ascii(haystack[start:h]),
         )
-    var first = SIMD[DType.uint8, FOLD_W](nb[0])
-    var last = SIMD[DType.uint8, FOLD_W](nb[length - 1])
+    var first = SIMD[DType.uint8, FOLD_W](needle[0])
+    var last = SIMD[DType.uint8, FOLD_W](needle[length - 1])
     var last_i = h - length
     var acc_v = SIMD[DType.uint8, FOLD_W](0)
     var found = -1
@@ -313,7 +313,7 @@ def scan_folded(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> FoldScan:
             var m = _fold_vec(v0).eq(first) & v1.eq(last)
             if m.reduce_or():
                 for lane in range(FOLD_W):
-                    if m[lane] and _needle_at[True](p, offset + lane, nb, 1):
+                    if m[lane] and _needle_at[True](p, offset + lane, needle, 1):
                         found = offset + lane
                         break
         offset += FOLD_W
@@ -322,8 +322,8 @@ def scan_folded(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> FoldScan:
     while offset <= last_i:
         var c = p[unsafe_offset=offset]
         acc |= c
-        if found < 0 and fold_byte(c) == nb[0] \
-                and _needle_at[True](p, offset, nb, 1):
+        if found < 0 and fold_byte(c) == needle[0] \
+                and _needle_at[True](p, offset, needle, 1):
             found = offset
         offset += 1
     # The final ``n - 1`` bytes can't start a match but still decide
@@ -334,9 +334,9 @@ def scan_folded(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> FoldScan:
     return FoldScan(found, (acc & 0x80) == 0)
 
 
-def find_exact(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
+def find_exact(haystack: Span[UInt8, _], needle: Span[UInt8, _], start: Int) -> Int:
     """Case-*sensitive* literal byte search — same SIMD prefilter."""
-    return _find[False](hb, nb, start)
+    return _find[False](haystack, needle, start)
 
 
 # Reverse search (Find Previous) has no dedicated primitive here: libonig
@@ -382,16 +382,16 @@ def starts_with_ci(name: String, prefix: String) -> Bool:
     if length > len(name_bytes):
         return False
     var pa = name_bytes.unsafe_ptr()
-    var pp = prefix_bytes.unsafe_ptr()
+    var prefix_ptr = prefix_bytes.unsafe_ptr()
     var diff = SIMD[DType.uint8, FOLD_W](0)
     var offset = 0
     while offset + FOLD_W <= length:
         diff |= _fold_vec(pa.unsafe_offset(offset).unsafe_load[width=FOLD_W]()) ^ _fold_vec(
-            pp.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
+            prefix_ptr.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
         )
         offset += FOLD_W
     var acc = diff.reduce_or()
     while offset < length:
-        acc |= fold_byte(pa[unsafe_offset=offset]) ^ fold_byte(pp[unsafe_offset=offset])
+        acc |= fold_byte(pa[unsafe_offset=offset]) ^ fold_byte(prefix_ptr[unsafe_offset=offset])
         offset += 1
     return acc == 0

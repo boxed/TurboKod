@@ -258,13 +258,13 @@ struct MenuBar(Movable):
             var width = display_columns(self.menus[menu_index].label) + 2
             rects[menu_index] = Rect(x, 0, x + width, 1)
             x += width + 1
-        var rx = screen_width
+        var right_edge = screen_width
         for menu_index in range(len(self.menus)):
             if not self.menus[menu_index].visible or not self.menus[menu_index].right_aligned:
                 continue
             var width = display_columns(self.menus[menu_index].label) + 2
-            rects[menu_index] = Rect(rx - width, 0, rx, 1)
-            rx -= width + 1
+            rects[menu_index] = Rect(right_edge - width, 0, right_edge, 1)
+            right_edge -= width + 1
         return rects^
 
     def _menu_has_marks(self, menu_index: Int) -> Bool:
@@ -295,10 +295,10 @@ struct MenuBar(Movable):
             if item.is_separator:
                 continue
             var label_w = display_columns(item.label)
-            var sc_w = display_columns(item.shortcut)
+            var shortcut_width = display_columns(item.shortcut)
             var w = indent + label_w + 4
-            if sc_w > 0:
-                w = indent + label_w + sc_w + 6
+            if shortcut_width > 0:
+                w = indent + label_w + shortcut_width + 6
             if w > width:
                 width = w
         var height = len(menu.items) + 2
@@ -372,14 +372,14 @@ struct MenuBar(Movable):
         var offset = 0
         var col = 0
         while offset < length:
-            var dec = codepoint_at(label, offset)
-            var seq = dec[1]
+            var decoded = codepoint_at(label, offset)
+            var seq = decoded[1]
             # A malformed byte (a lone non-ASCII byte) shows as ``?``,
             # matching ``Canvas.put_text``.
-            var glyph = String("?") if seq == 1 and dec[0] >= 0x80 \
+            var glyph = String("?") if seq == 1 and decoded[0] >= 0x80 \
                 else byte_slice(label, offset, offset + seq)
             var a = hotkey_attr if col == 0 else body_attr
-            var width = char_width(dec[0])
+            var width = char_width(decoded[0])
             painter.set(canvas, x + col, y, Cell(glyph, a, width))
             if width == 2:
                 painter.set(canvas, x + col + 1, y, Cell(String(""), a, 0))
@@ -434,11 +434,11 @@ struct MenuBar(Movable):
             # (one in from the right border), so the start x is computed
             # backwards from there. ``_dropdown_rect`` already widened the
             # rect to guarantee no overlap with the label.
-            var sc = menu.items[item_index].shortcut
-            var sc_w = display_columns(sc)
-            if sc_w > 0:
-                var sx = rect.b.x - 1 - sc_w
-                _ = painter.put_text(canvas, Point(sx, y), sc, row_attr)
+            var shortcut = menu.items[item_index].shortcut
+            var shortcut_width = display_columns(shortcut)
+            if shortcut_width > 0:
+                var shortcut_x = rect.b.x - 1 - shortcut_width
+                _ = painter.put_text(canvas, Point(shortcut_x, y), shortcut, row_attr)
 
     # --- keyboard navigation ----------------------------------------------
 
@@ -597,10 +597,10 @@ struct MenuBar(Movable):
         separators and hits on the dropdown border)."""
         if self.open_index < 0:
             return -1
-        var dr = self._dropdown_rect(screen_width)
-        if not dr.contains(pos):
+        var dropdown = self._dropdown_rect(screen_width)
+        if not dropdown.contains(pos):
             return -1
-        var item_index = pos.y - dr.a.y - 1
+        var item_index = pos.y - dropdown.a.y - 1
         if item_index < 0 or item_index >= len(self.menus[self.open_index].items):
             return -1
         if self.menus[self.open_index].items[item_index].is_separator:
@@ -657,8 +657,8 @@ struct MenuBar(Movable):
                     self.tracking = True
                     return MenuResult(Optional[String](), True)
                 # Press on a dropdown separator or border: eat it, stay open.
-                var dr = self._dropdown_rect(screen_width)
-                if dr.contains(event.pos):
+                var dropdown = self._dropdown_rect(screen_width)
+                if dropdown.contains(event.pos):
                     return MenuResult(Optional[String](), True)
                 # Press anywhere else: close (clicked off the menu).
                 self.open_menu(-1)
@@ -677,9 +677,9 @@ struct MenuBar(Movable):
         # (separator / border): drop tracking and stay open in sticky mode.
         # Release outside both: close — drag-select that ends off-menu is a
         # cancellation gesture.
-        var dr = self._dropdown_rect(screen_width)
+        var dropdown = self._dropdown_rect(screen_width)
         var bar_rect = self._layout(screen_width)[self.open_index]
-        if dr.contains(event.pos) or bar_rect.contains(event.pos):
+        if dropdown.contains(event.pos) or bar_rect.contains(event.pos):
             self.tracking = False
             return MenuResult(Optional[String](), True)
         self.open_menu(-1)

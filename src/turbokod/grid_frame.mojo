@@ -54,11 +54,11 @@ struct GridFrame(Copyable, ImplicitlyCopyable, Movable):
         """Lay out the grid for ``rect`` and return its canvas, in this
         frame's font slot and cleared to ``bg``; hand it to ``end``."""
         var dims = canvas.sub_grid_size(self.slot, rect)
-        var sc = canvas.scale_of(self.slot)
+        var scale = canvas.scale_of(self.slot)
         self.rect = rect
         self.grid = Rect(rect.a.x, rect.a.y, rect.a.x + dims[0], rect.a.y + dims[1])
-        self.scale_x = sc[0]
-        self.scale_y = sc[1]
+        self.scale_x = scale[0]
+        self.scale_y = scale[1]
         # Built already cleared to ``bg`` in the slot's font (the plain
         # constructor and then ``clear`` wrote every cell twice).
         return Canvas(

@@ -190,17 +190,17 @@ def apply_language_overrides(
     removed). Routing by extension still works; a missing server just
     means no LSP gets spawned.
     """
-    for ref ov in overrides:
-        if len(ov.language_id.as_bytes()) == 0:
+    for ref override in overrides:
+        if len(override.language_id.as_bytes()) == 0:
             continue
         var cands = List[ServerCandidate]()
-        for ref argv in ov.argvs:
+        for ref argv in override.argvs:
             cands.append(ServerCandidate(argv.copy()))
-        var index = catalog_by_language(specs, ov.language_id)
+        var index = catalog_by_language(specs, override.language_id)
         if index >= 0:
             specs[index].candidates = cands^
         else:
             specs.append(LanguageSpec(
-                ov.language_id, ov.file_types.copy(), cands^, String(""),
+                override.language_id, override.file_types.copy(), cands^, String(""),
             ))
     return specs^

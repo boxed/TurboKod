@@ -423,23 +423,23 @@ struct Prompt(Movable):
             var total_w = self.toggle_case.width() \
                 + gap + self.toggle_word.width() \
                 + gap + self.toggle_regex.width()
-            var tx = clip_x - total_w
-            self.toggle_case.move_to(tx, input_y)
-            tx += self.toggle_case.width() + gap
-            self.toggle_word.move_to(tx, input_y)
-            tx += self.toggle_word.width() + gap
-            self.toggle_regex.move_to(tx, input_y)
+            var toggle_x = clip_x - total_w
+            self.toggle_case.move_to(toggle_x, input_y)
+            toggle_x += self.toggle_case.width() + gap
+            self.toggle_word.move_to(toggle_x, input_y)
+            toggle_x += self.toggle_word.width() + gap
+            self.toggle_regex.move_to(toggle_x, input_y)
             input_right = self.toggle_case.x - 1
             if input_right < input_x + 1:
                 input_right = input_x + 1
-        var ir = Rect(input_x, input_y, input_right, input_y + 1)
-        self._input_rect = ir
+        var input_rect = Rect(input_x, input_y, input_right, input_y + 1)
+        self._input_rect = input_rect
         # Single-field mode: only ``_SLOT_INPUT`` participates in
         # focus. Mark ``_SLOT_SECOND`` non-visitable so Tab and clicks
         # ignore the (unpainted) second field.
-        self._focus.update(_SLOT_INPUT, ir, True)
+        self._focus.update(_SLOT_INPUT, input_rect, True)
         self._focus.update(_SLOT_SECOND, Rect(0, 0, 0, 0), False)
-        self.input.paint(canvas, ir, True)
+        self.input.paint(canvas, input_rect, True)
         if self.show_options:
             # Toggles paint after the input so any cursor on the
             # rightmost input cell can't bleed over them. Off state
@@ -519,23 +519,23 @@ struct Prompt(Movable):
             var total_w = self.toggle_case.width() \
                 + gap + self.toggle_word.width() \
                 + gap + self.toggle_regex.width()
-            var tx = clip_x - total_w
-            self.toggle_case.move_to(tx, find_y)
-            tx += self.toggle_case.width() + gap
-            self.toggle_word.move_to(tx, find_y)
-            tx += self.toggle_word.width() + gap
-            self.toggle_regex.move_to(tx, find_y)
+            var toggle_x = clip_x - total_w
+            self.toggle_case.move_to(toggle_x, find_y)
+            toggle_x += self.toggle_case.width() + gap
+            self.toggle_word.move_to(toggle_x, find_y)
+            toggle_x += self.toggle_word.width() + gap
+            self.toggle_regex.move_to(toggle_x, find_y)
             input_right = self.toggle_case.x - 1
             if input_right < input_x + 1:
                 input_right = input_x + 1
-        var ir1 = Rect(input_x, find_y, input_right, find_y + 1)
-        var ir2 = Rect(input_x, replace_y, clip_x, replace_y + 1)
-        self._input_rect = ir1
-        self._second_input_rect = ir2
-        self._focus.update(_SLOT_INPUT, ir1, True)
-        self._focus.update(_SLOT_SECOND, ir2, True)
-        self.input.paint(canvas, ir1, self._focus.is_focused(_SLOT_INPUT))
-        self.second_input.paint(canvas, ir2, self._focus.is_focused(_SLOT_SECOND))
+        var find_rect = Rect(input_x, find_y, input_right, find_y + 1)
+        var replace_rect = Rect(input_x, replace_y, clip_x, replace_y + 1)
+        self._input_rect = find_rect
+        self._second_input_rect = replace_rect
+        self._focus.update(_SLOT_INPUT, find_rect, True)
+        self._focus.update(_SLOT_SECOND, replace_rect, True)
+        self.input.paint(canvas, find_rect, self._focus.is_focused(_SLOT_INPUT))
+        self.second_input.paint(canvas, replace_rect, self._focus.is_focused(_SLOT_SECOND))
         if self.show_options:
             var off_attr = attr
             var on_attr  = Attr(BLACK, YELLOW)
@@ -573,23 +573,23 @@ struct Prompt(Movable):
             else self._button_replace.total_width()
         var b3_w = self._button_unmark_all.total_width() if mark \
             else self._button_replace_all.total_width()
-        var bgap = 2
-        var btotal = b1_w + bgap + b2_w + bgap + b3_w
-        var bx = centered_row_start(rect, btotal)
-        self._button_find_next.move_to(bx, button_y)
+        var button_gap = 2
+        var buttons_width = b1_w + button_gap + b2_w + button_gap + b3_w
+        var button_x = centered_row_start(rect, buttons_width)
+        self._button_find_next.move_to(button_x, button_y)
         var face = Attr(BLACK, GREEN)
         paint_shadow_button(canvas, self._button_find_next, face, LIGHT_GRAY, clip_x)
-        bx += b1_w + bgap
+        button_x += b1_w + button_gap
         if mark:
-            self._button_mark_all.move_to(bx, button_y)
-            bx += b2_w + bgap
-            self._button_unmark_all.move_to(bx, button_y)
+            self._button_mark_all.move_to(button_x, button_y)
+            button_x += b2_w + button_gap
+            self._button_unmark_all.move_to(button_x, button_y)
             paint_shadow_button(canvas, self._button_mark_all, face, LIGHT_GRAY, clip_x)
             paint_shadow_button(canvas, self._button_unmark_all, face, LIGHT_GRAY, clip_x)
         else:
-            self._button_replace.move_to(bx, button_y)
-            bx += b2_w + bgap
-            self._button_replace_all.move_to(bx, button_y)
+            self._button_replace.move_to(button_x, button_y)
+            button_x += b2_w + button_gap
+            self._button_replace_all.move_to(button_x, button_y)
             paint_shadow_button(canvas, self._button_replace, face, LIGHT_GRAY, clip_x)
             paint_shadow_button(canvas, self._button_replace_all, face, LIGHT_GRAY, clip_x)
 
@@ -650,16 +650,16 @@ struct Prompt(Movable):
             # doesn't leak into the input field below. ``handle_mouse``
             # also updates ``hovered`` on every event so bare motion
             # under xterm 1003 mode pops the tooltip on the next paint.
-            var rc = self.toggle_case.handle_mouse(event)
-            if rc == BUTTON_FIRED:
+            var case_result = self.toggle_case.handle_mouse(event)
+            if case_result == BUTTON_FIRED:
                 self.toggle_case.on = not self.toggle_case.on
                 return True
-            var rw = self.toggle_word.handle_mouse(event)
-            if rw == BUTTON_FIRED:
+            var word_result = self.toggle_word.handle_mouse(event)
+            if word_result == BUTTON_FIRED:
                 self.toggle_word.on = not self.toggle_word.on
                 return True
-            var rr = self.toggle_regex.handle_mouse(event)
-            if rr == BUTTON_FIRED:
+            var regex_result = self.toggle_regex.handle_mouse(event)
+            if regex_result == BUTTON_FIRED:
                 self.toggle_regex.on = not self.toggle_regex.on
                 return True
             # If any toggle has captured the press, swallow the event
@@ -675,22 +675,22 @@ struct Prompt(Movable):
             # must keep getting events through to release — gate on
             # ``pressed`` so a drag off the button still routes here
             # rather than landing in an input.
-            var rfn = self._button_find_next.handle_mouse(event)
-            if rfn == BUTTON_FIRED:
+            var find_next_result = self._button_find_next.handle_mouse(event)
+            if find_next_result == BUTTON_FIRED:
                 self.submitted = True
                 self.submit_kind = SUBMIT_FIND_NEXT
                 return True
             if self._button_find_next.pressed:
                 return True
-            var rrp = self._button_replace.handle_mouse(event)
-            if rrp == BUTTON_FIRED:
+            var replace_result = self._button_replace.handle_mouse(event)
+            if replace_result == BUTTON_FIRED:
                 self.submitted = True
                 self.submit_kind = SUBMIT_REPLACE
                 return True
             if self._button_replace.pressed:
                 return True
-            var rra = self._button_replace_all.handle_mouse(event)
-            if rra == BUTTON_FIRED:
+            var replace_all_result = self._button_replace_all.handle_mouse(event)
+            if replace_all_result == BUTTON_FIRED:
                 self.submitted = True
                 self.submit_kind = SUBMIT_REPLACE_ALL
                 return True

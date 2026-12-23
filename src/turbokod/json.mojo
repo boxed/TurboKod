@@ -543,9 +543,9 @@ def _parse_value(text: String, mut pos: Int) raises -> JsonValue:
     if c == 0x5B:
         return _parse_array(text, pos)
     if c == 0x22:
-        var sp = _parse_string(text, pos)
-        pos = sp[1]
-        return json_str(sp[0])
+        var parsed = _parse_string(text, pos)
+        pos = parsed[1]
+        return json_str(parsed[0])
     if c == 0x74 or c == 0x66:
         var r = _parse_bool(text, pos)
         pos = r[1]

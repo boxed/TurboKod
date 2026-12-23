@@ -516,12 +516,12 @@ def test_window_min_size_enforced_at_construction() raises:
 def test_window_min_size_survives_workspace_shrink() raises:
     """``fit_into`` must not produce a sub-minimum window when scaling
     into a workspace that's smaller than the caller's original."""
-    var wm = WindowManager()
-    wm.add(Window(String("A"), Rect(0, 0, 80, 24), List[String]()))
-    wm.fit_into(Rect(0, 0, 80, 24))
-    wm.fit_into(Rect(0, 0, 12, 4))
-    assert_true(wm.windows[0].rect.width() >= 10)
-    assert_true(wm.windows[0].rect.height() >= 2)
+    var manager = WindowManager()
+    manager.add(Window(String("A"), Rect(0, 0, 80, 24), List[String]()))
+    manager.fit_into(Rect(0, 0, 80, 24))
+    manager.fit_into(Rect(0, 0, 12, 4))
+    assert_true(manager.windows[0].rect.width() >= 10)
+    assert_true(manager.windows[0].rect.height() >= 2)
 
 
 def test_window_manager_fit_into_moves_then_resizes() raises:
@@ -529,20 +529,20 @@ def test_window_manager_fit_into_moves_then_resizes() raises:
     is wider/taller than the new workspace. This is the first ``fit_into``
     after construction, which has no baseline to scale against, so it
     clips and moves rather than scaling."""
-    var wm = WindowManager()
+    var manager = WindowManager()
     # Window that fits but is past the new right edge — should move left.
-    wm.add(Window(String("A"), Rect(70, 5, 90, 15), List[String]()))
+    manager.add(Window(String("A"), Rect(70, 5, 90, 15), List[String]()))
     # Window that's wider than the new workspace — should be resized.
-    wm.add(Window(String("B"), Rect(5, 5, 95, 15), List[String]()))
+    manager.add(Window(String("B"), Rect(5, 5, 95, 15), List[String]()))
     var smaller = Rect(0, 1, 80, 25)
-    wm.fit_into(smaller)
+    manager.fit_into(smaller)
     # A: 20 wide, fits in 80; expected to be slid left to (60, 80).
-    assert_equal(wm.windows[0].rect.b.x, 80)
-    assert_equal(wm.windows[0].rect.width(), 20)
+    assert_equal(manager.windows[0].rect.b.x, 80)
+    assert_equal(manager.windows[0].rect.width(), 20)
     # B: was 90 wide; gets clipped to workspace width 80.
-    assert_equal(wm.windows[1].rect.a.x, 0)
-    assert_equal(wm.windows[1].rect.b.x, 80)
-    assert_equal(wm.windows[1].rect.width(), 80)
+    assert_equal(manager.windows[1].rect.a.x, 0)
+    assert_equal(manager.windows[1].rect.b.x, 80)
+    assert_equal(manager.windows[1].rect.width(), 80)
 
 
 def test_desktop_dispatch_editor_save_is_consumed_when_no_editor() raises:
@@ -1147,19 +1147,19 @@ def test_on_type_formatting_answered_after_more_typing_is_dropped() raises:
     var desktop = Desktop()
     desktop.open_file(path, _SCREEN)
     var manager = LspManager()
-    manager._ontype.path = path
-    manager._ontype.text = desktop.windows.windows[0].editor.text_snapshot()
-    manager._ontype.value.append(TextEditEntry(0, 0, 0, 0, String("  ")))
-    manager._ontype.ready = True
+    manager._on_type.path = path
+    manager._on_type.text = desktop.windows.windows[0].editor.text_snapshot()
+    manager._on_type.value.append(TextEditEntry(0, 0, 0, 0, String("  ")))
+    manager._on_type.ready = True
     desktop.lsp_managers.append(manager^)
     _ = desktop.handle_event(Event.key_event(UInt32(ord("y"))), _SCREEN)
-    desktop._drain_ontype()
+    desktop._drain_on_type()
     assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("yx"))
     var mi = len(desktop.lsp_managers) - 1  # opening a .c file may have added one
-    desktop.lsp_managers[mi]._ontype.text = desktop.windows.windows[0].editor.text_snapshot()
-    desktop.lsp_managers[mi]._ontype.value.append(TextEditEntry(0, 0, 0, 0, String("  ")))
-    desktop.lsp_managers[mi]._ontype.ready = True
-    desktop._drain_ontype()
+    desktop.lsp_managers[mi]._on_type.text = desktop.windows.windows[0].editor.text_snapshot()
+    desktop.lsp_managers[mi]._on_type.value.append(TextEditEntry(0, 0, 0, 0, String("  ")))
+    desktop.lsp_managers[mi]._on_type.ready = True
+    desktop._drain_on_type()
     assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("  yx"))
 
 
@@ -1523,70 +1523,70 @@ def test_nav_history_cmd_bracket_keys_fire_dispatch() raises:
     desktop._track_nav_position()
     desktop.open_file(path_b, _SCREEN)
     desktop._track_nav_position()
-    var back_ev = Event.key_event(UInt32(ord("[")), MOD_META)
-    _ = desktop.handle_event(back_ev, _SCREEN)
+    var back_event = Event.key_event(UInt32(ord("[")), MOD_META)
+    _ = desktop.handle_event(back_event, _SCREEN)
     assert_equal(desktop.windows.windows[desktop.windows.focused].editor.file_path, path_a)
-    var fwd_ev = Event.key_event(UInt32(ord("]")), MOD_META)
-    _ = desktop.handle_event(fwd_ev, _SCREEN)
+    var forward_event = Event.key_event(UInt32(ord("]")), MOD_META)
+    _ = desktop.handle_event(forward_event, _SCREEN)
     assert_equal(desktop.windows.windows[desktop.windows.focused].editor.file_path, path_b)
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
 
 
 def test_window_manager_close_focused() raises:
-    var wm = WindowManager()
-    wm.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
-    wm.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
-    wm.add(Window(String("c"), Rect(0, 1, 20, 5), List[String]()))
-    assert_equal(wm.focused, 2)
-    assert_true(wm.close_focused())
-    assert_equal(len(wm.windows), 2)
-    assert_equal(wm.focused, 1)
+    var manager = WindowManager()
+    manager.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
+    manager.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
+    manager.add(Window(String("c"), Rect(0, 1, 20, 5), List[String]()))
+    assert_equal(manager.focused, 2)
+    assert_true(manager.close_focused())
+    assert_equal(len(manager.windows), 2)
+    assert_equal(manager.focused, 1)
     # Close the remaining two; once empty, focused becomes -1 and the call
     # is a no-op on subsequent invocations.
-    assert_true(wm.close_focused())
-    assert_true(wm.close_focused())
-    assert_false(wm.close_focused())
-    assert_equal(wm.focused, -1)
+    assert_true(manager.close_focused())
+    assert_true(manager.close_focused())
+    assert_false(manager.close_focused())
+    assert_equal(manager.focused, -1)
 
 
 def test_window_manager_rotate_focus_cycles_in_stable_order() raises:
     """Cmd+` rotation walks the windows in insertion order and wraps
     past the end. Reverse rotation walks the same sequence backwards."""
-    var wm = WindowManager()
-    wm.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
-    wm.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
-    wm.add(Window(String("c"), Rect(0, 1, 20, 5), List[String]()))
-    wm.focus_by_index(0)
-    wm.rotate_focus(True)
-    assert_equal(wm.focused, 1)
-    wm.rotate_focus(True)
-    assert_equal(wm.focused, 2)
+    var manager = WindowManager()
+    manager.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
+    manager.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
+    manager.add(Window(String("c"), Rect(0, 1, 20, 5), List[String]()))
+    manager.focus_by_index(0)
+    manager.rotate_focus(True)
+    assert_equal(manager.focused, 1)
+    manager.rotate_focus(True)
+    assert_equal(manager.focused, 2)
     # Wrap past the end.
-    wm.rotate_focus(True)
-    assert_equal(wm.focused, 0)
+    manager.rotate_focus(True)
+    assert_equal(manager.focused, 0)
     # Reverse rotation wraps before the start.
-    wm.rotate_focus(False)
-    assert_equal(wm.focused, 2)
-    wm.rotate_focus(False)
-    assert_equal(wm.focused, 1)
+    manager.rotate_focus(False)
+    assert_equal(manager.focused, 2)
+    manager.rotate_focus(False)
+    assert_equal(manager.focused, 1)
     # Rotation also raises the new window to the top of z-order so a
     # subsequent click-through sees the same window the user is editing.
-    assert_equal(wm.z_order[len(wm.z_order) - 1], 1)
+    assert_equal(manager.z_order[len(manager.z_order) - 1], 1)
 
 
 def test_window_manager_rotate_focus_noop_when_fewer_than_two_windows() raises:
     """Rotation must do nothing when there's nothing to rotate to —
     no crash, no spurious focus change."""
-    var wm0 = WindowManager()
-    wm0.rotate_focus(True)  # zero windows: just don't crash
-    assert_equal(wm0.focused, -1)
-    var wm1 = WindowManager()
-    wm1.add(Window(String("only"), Rect(0, 1, 20, 5), List[String]()))
-    wm1.rotate_focus(True)
-    assert_equal(wm1.focused, 0)
-    wm1.rotate_focus(False)
-    assert_equal(wm1.focused, 0)
+    var manager0 = WindowManager()
+    manager0.rotate_focus(True)  # zero windows: just don't crash
+    assert_equal(manager0.focused, -1)
+    var manager1 = WindowManager()
+    manager1.add(Window(String("only"), Rect(0, 1, 20, 5), List[String]()))
+    manager1.rotate_focus(True)
+    assert_equal(manager1.focused, 0)
+    manager1.rotate_focus(False)
+    assert_equal(manager1.focused, 0)
 
 
 def test_window_menu_items_show_ctrl_n_shortcut() raises:
@@ -1608,8 +1608,8 @@ def test_project_settings_on_save_seeds_state() raises:
     """Project Settings seeds the On-save section: the union(library,
     project_actions) display list parks selection on row 0, and an enabled
     project copy reads back as ticked."""
-    var lib = List[OnSaveAction]()
-    lib.append(OnSaveAction(
+    var library = List[OnSaveAction]()
+    library.append(OnSaveAction(
         String("python"), String("/usr/bin/black"),
         List[String](), String(""),
     ))
@@ -1618,7 +1618,7 @@ def test_project_settings_on_save_seeds_state() raises:
         String("python"), String("/usr/bin/black"),
         List[String](), String(""),
     ))
-    var ps = _ps_open(lib^, pa^)
+    var ps = _ps_open(library^, pa^)
     assert_true(ps.active)
     assert_equal(ps.section, 0)
     assert_equal(len(ps._on_save_union()), 1)
@@ -1697,102 +1697,102 @@ def test_desktop_routes_alt_tap_to_focused_editor() raises:
 
 
 def test_window_manager_fit_into_keeps_maximized_pinned() raises:
-    var wm = WindowManager()
+    var manager = WindowManager()
     var window = Window(String("M"), Rect(0, 1, 100, 25), List[String]())
     window.is_maximized = True
-    wm.add(window^)
+    manager.add(window^)
     var smaller = Rect(0, 1, 60, 20)
-    wm.fit_into(smaller)
-    assert_true(wm.windows[0].rect == smaller)
+    manager.fit_into(smaller)
+    assert_true(manager.windows[0].rect == smaller)
 
 
 def test_window_manager_fit_into_scales_side_by_side_on_grow() raises:
     """Two windows tiled side by side covering the workspace must still
     cover it after the terminal grows, with their shared edge staying
     seamless and the width ratio between them preserved."""
-    var wm = WindowManager()
+    var manager = WindowManager()
     # Workspace is 100x24 (y in [1, 25)); two windows split it 40/60.
-    wm.add(Window(String("L"), Rect(0, 1, 40, 25), List[String]()))
-    wm.add(Window(String("R"), Rect(40, 1, 100, 25), List[String]()))
+    manager.add(Window(String("L"), Rect(0, 1, 40, 25), List[String]()))
+    manager.add(Window(String("R"), Rect(40, 1, 100, 25), List[String]()))
     # First call baselines at the original workspace without scaling.
-    wm.fit_into(Rect(0, 1, 100, 25))
+    manager.fit_into(Rect(0, 1, 100, 25))
     # Grow the terminal: width 100 → 200, height stays at 24.
-    wm.fit_into(Rect(0, 1, 200, 25))
+    manager.fit_into(Rect(0, 1, 200, 25))
     # Left edge of L pinned to workspace left edge.
-    assert_equal(wm.windows[0].rect.a.x, 0)
+    assert_equal(manager.windows[0].rect.a.x, 0)
     # Right edge of R pinned to workspace right edge — full coverage.
-    assert_equal(wm.windows[1].rect.b.x, 200)
+    assert_equal(manager.windows[1].rect.b.x, 200)
     # The seam is seamless: L.b.x == R.a.x.
-    assert_equal(wm.windows[0].rect.b.x, wm.windows[1].rect.a.x)
+    assert_equal(manager.windows[0].rect.b.x, manager.windows[1].rect.a.x)
     # Width ratio preserved at 40:60 → 80:120 in a 200-wide workspace.
-    assert_equal(wm.windows[0].rect.width(), 80)
-    assert_equal(wm.windows[1].rect.width(), 120)
+    assert_equal(manager.windows[0].rect.width(), 80)
+    assert_equal(manager.windows[1].rect.width(), 120)
     # y-axis untouched because workspace height didn't change.
-    assert_equal(wm.windows[0].rect.a.y, 1)
-    assert_equal(wm.windows[0].rect.b.y, 25)
+    assert_equal(manager.windows[0].rect.a.y, 1)
+    assert_equal(manager.windows[0].rect.b.y, 25)
 
 
 def test_window_manager_fit_into_scales_side_by_side_on_shrink() raises:
     """Same as the grow test, but the terminal shrinks. The shared seam
     and the full-coverage invariant must still hold."""
-    var wm = WindowManager()
-    wm.add(Window(String("L"), Rect(0, 1, 40, 25), List[String]()))
-    wm.add(Window(String("R"), Rect(40, 1, 100, 25), List[String]()))
-    wm.fit_into(Rect(0, 1, 100, 25))
+    var manager = WindowManager()
+    manager.add(Window(String("L"), Rect(0, 1, 40, 25), List[String]()))
+    manager.add(Window(String("R"), Rect(40, 1, 100, 25), List[String]()))
+    manager.fit_into(Rect(0, 1, 100, 25))
     # Shrink: width 100 → 50.
-    wm.fit_into(Rect(0, 1, 50, 25))
-    assert_equal(wm.windows[0].rect.a.x, 0)
-    assert_equal(wm.windows[1].rect.b.x, 50)
-    assert_equal(wm.windows[0].rect.b.x, wm.windows[1].rect.a.x)
+    manager.fit_into(Rect(0, 1, 50, 25))
+    assert_equal(manager.windows[0].rect.a.x, 0)
+    assert_equal(manager.windows[1].rect.b.x, 50)
+    assert_equal(manager.windows[0].rect.b.x, manager.windows[1].rect.a.x)
     # 40:60 of 50 → 20:30.
-    assert_equal(wm.windows[0].rect.width(), 20)
-    assert_equal(wm.windows[1].rect.width(), 30)
+    assert_equal(manager.windows[0].rect.width(), 20)
+    assert_equal(manager.windows[1].rect.width(), 30)
 
 
 def test_window_manager_fit_into_scales_stacked_on_resize() raises:
     """Same proportional behavior on the y-axis: two windows stacked
     vertically and covering the workspace stay covering it."""
-    var wm = WindowManager()
+    var manager = WindowManager()
     # Workspace 80x20 (y in [1, 21)); split top 8 rows, bottom 12 rows.
-    wm.add(Window(String("T"), Rect(0, 1, 80, 9), List[String]()))
-    wm.add(Window(String("B"), Rect(0, 9, 80, 21), List[String]()))
-    wm.fit_into(Rect(0, 1, 80, 21))
+    manager.add(Window(String("T"), Rect(0, 1, 80, 9), List[String]()))
+    manager.add(Window(String("B"), Rect(0, 9, 80, 21), List[String]()))
+    manager.fit_into(Rect(0, 1, 80, 21))
     # Grow height: 20 → 40 rows (y in [1, 41)).
-    wm.fit_into(Rect(0, 1, 80, 41))
-    assert_equal(wm.windows[0].rect.a.y, 1)
-    assert_equal(wm.windows[1].rect.b.y, 41)
-    assert_equal(wm.windows[0].rect.b.y, wm.windows[1].rect.a.y)
+    manager.fit_into(Rect(0, 1, 80, 41))
+    assert_equal(manager.windows[0].rect.a.y, 1)
+    assert_equal(manager.windows[1].rect.b.y, 41)
+    assert_equal(manager.windows[0].rect.b.y, manager.windows[1].rect.a.y)
     # 8:12 of 40 → 16:24.
-    assert_equal(wm.windows[0].rect.height(), 16)
-    assert_equal(wm.windows[1].rect.height(), 24)
+    assert_equal(manager.windows[0].rect.height(), 16)
+    assert_equal(manager.windows[1].rect.height(), 24)
 
 
 def test_window_manager_fit_into_proportional_2x2_grid() raises:
     """A 2x2 tile fully covering the workspace stays fully covering it
     after a resize; all four interior seams stay aligned."""
-    var wm = WindowManager()
+    var manager = WindowManager()
     # Workspace 100x20 (y in [1, 21)); split 50/50 horizontally and
     # 8/12 vertically.
-    wm.add(Window(String("TL"), Rect(0, 1, 50, 9), List[String]()))
-    wm.add(Window(String("TR"), Rect(50, 1, 100, 9), List[String]()))
-    wm.add(Window(String("BL"), Rect(0, 9, 50, 21), List[String]()))
-    wm.add(Window(String("BR"), Rect(50, 9, 100, 21), List[String]()))
-    wm.fit_into(Rect(0, 1, 100, 21))
+    manager.add(Window(String("TL"), Rect(0, 1, 50, 9), List[String]()))
+    manager.add(Window(String("TR"), Rect(50, 1, 100, 9), List[String]()))
+    manager.add(Window(String("BL"), Rect(0, 9, 50, 21), List[String]()))
+    manager.add(Window(String("BR"), Rect(50, 9, 100, 21), List[String]()))
+    manager.fit_into(Rect(0, 1, 100, 21))
     # Grow both axes: 100x20 → 200x40 (y in [1, 41)).
-    wm.fit_into(Rect(0, 1, 200, 41))
+    manager.fit_into(Rect(0, 1, 200, 41))
     # Outer edges cover the new workspace exactly.
-    assert_equal(wm.windows[0].rect.a.x, 0)
-    assert_equal(wm.windows[0].rect.a.y, 1)
-    assert_equal(wm.windows[3].rect.b.x, 200)
-    assert_equal(wm.windows[3].rect.b.y, 41)
+    assert_equal(manager.windows[0].rect.a.x, 0)
+    assert_equal(manager.windows[0].rect.a.y, 1)
+    assert_equal(manager.windows[3].rect.b.x, 200)
+    assert_equal(manager.windows[3].rect.b.y, 41)
     # Horizontal seam: TL.b.x == TR.a.x == BL.b.x == BR.a.x.
-    assert_equal(wm.windows[0].rect.b.x, wm.windows[1].rect.a.x)
-    assert_equal(wm.windows[2].rect.b.x, wm.windows[3].rect.a.x)
-    assert_equal(wm.windows[0].rect.b.x, wm.windows[2].rect.b.x)
+    assert_equal(manager.windows[0].rect.b.x, manager.windows[1].rect.a.x)
+    assert_equal(manager.windows[2].rect.b.x, manager.windows[3].rect.a.x)
+    assert_equal(manager.windows[0].rect.b.x, manager.windows[2].rect.b.x)
     # Vertical seam: TL.b.y == BL.a.y == TR.b.y == BR.a.y.
-    assert_equal(wm.windows[0].rect.b.y, wm.windows[2].rect.a.y)
-    assert_equal(wm.windows[1].rect.b.y, wm.windows[3].rect.a.y)
-    assert_equal(wm.windows[0].rect.b.y, wm.windows[1].rect.b.y)
+    assert_equal(manager.windows[0].rect.b.y, manager.windows[2].rect.a.y)
+    assert_equal(manager.windows[1].rect.b.y, manager.windows[3].rect.a.y)
+    assert_equal(manager.windows[0].rect.b.y, manager.windows[1].rect.b.y)
 
 
 def test_window_manager_note_workspace_suppresses_next_scale() raises:
@@ -1800,17 +1800,17 @@ def test_window_manager_note_workspace_suppresses_next_scale() raises:
     so a workspace change reported via ``note_workspace`` followed by a
     matching ``fit_into`` doesn't trigger proportional scaling — this is
     what session restore relies on after manually assigning rects."""
-    var wm = WindowManager()
-    wm.add(Window(String("A"), Rect(10, 5, 30, 15), List[String]()))
+    var manager = WindowManager()
+    manager.add(Window(String("A"), Rect(10, 5, 30, 15), List[String]()))
     # First fit baselines at workspace 80x24.
-    wm.fit_into(Rect(0, 1, 80, 25))
-    var before = wm.windows[0].rect
+    manager.fit_into(Rect(0, 1, 80, 25))
+    var before = manager.windows[0].rect
     # Restore handler "reapplied" rects to fit a larger workspace, then
     # told the manager about the new workspace.
-    wm.note_workspace(Rect(0, 1, 160, 50))
+    manager.note_workspace(Rect(0, 1, 160, 50))
     # Next paint sees the same workspace as the baseline → no scaling.
-    wm.fit_into(Rect(0, 1, 160, 50))
-    assert_true(wm.windows[0].rect == before)
+    manager.fit_into(Rect(0, 1, 160, 50))
+    assert_true(manager.windows[0].rect == before)
 
 
 def test_window_manager_fit_into_round_trip_is_lossless() raises:
@@ -1819,41 +1819,41 @@ def test_window_manager_fit_into_round_trip_is_lossless() raises:
     "scale the current rect every time" approach accumulates integer
     rounding error and ends up with asymmetric widths; this test pins
     the per-window-baseline path that avoids that drift."""
-    var wm = WindowManager()
+    var manager = WindowManager()
     # Workspace 101 wide so the half-point doesn't divide evenly —
     # rounding-error accumulation is most visible at odd widths.
-    wm.add(Window(String("L"), Rect(0, 1, 50, 25), List[String]()))
-    wm.add(Window(String("R"), Rect(50, 1, 101, 25), List[String]()))
-    wm.fit_into(Rect(0, 1, 101, 25))
+    manager.add(Window(String("L"), Rect(0, 1, 50, 25), List[String]()))
+    manager.add(Window(String("R"), Rect(50, 1, 101, 25), List[String]()))
+    manager.fit_into(Rect(0, 1, 101, 25))
     # Shrink to about half the width.
-    wm.fit_into(Rect(0, 1, 50, 25))
+    manager.fit_into(Rect(0, 1, 50, 25))
     # Grow back to the original.
-    wm.fit_into(Rect(0, 1, 101, 25))
-    assert_equal(wm.windows[0].rect.a.x, 0)
-    assert_equal(wm.windows[0].rect.b.x, 50)
-    assert_equal(wm.windows[1].rect.a.x, 50)
-    assert_equal(wm.windows[1].rect.b.x, 101)
+    manager.fit_into(Rect(0, 1, 101, 25))
+    assert_equal(manager.windows[0].rect.a.x, 0)
+    assert_equal(manager.windows[0].rect.b.x, 50)
+    assert_equal(manager.windows[1].rect.a.x, 50)
+    assert_equal(manager.windows[1].rect.b.x, 101)
 
 
 def test_window_manager_fit_into_user_drag_rebases_baseline() raises:
     """A user edge-drag captured between paints must rebase the
     baseline. Without that, resizing the terminal after the drag would
     scale from the stale pre-drag baseline, undoing the drag."""
-    var wm = WindowManager()
-    wm.add(Window(String("L"), Rect(0, 1, 50, 25), List[String]()))
-    wm.add(Window(String("R"), Rect(50, 1, 100, 25), List[String]()))
-    wm.fit_into(Rect(0, 1, 100, 25))
+    var manager = WindowManager()
+    manager.add(Window(String("L"), Rect(0, 1, 50, 25), List[String]()))
+    manager.add(Window(String("R"), Rect(50, 1, 100, 25), List[String]()))
+    manager.fit_into(Rect(0, 1, 100, 25))
     # Simulate a user drag of L's right edge: rect mutates between
     # paints with the workspace unchanged.
-    wm.windows[0].rect = Rect(0, 1, 60, 25)
+    manager.windows[0].rect = Rect(0, 1, 60, 25)
     # Next paint with the same workspace — manager observes the user
     # change and rebases the baseline.
-    wm.fit_into(Rect(0, 1, 100, 25))
+    manager.fit_into(Rect(0, 1, 100, 25))
     # Now resize the terminal: scaling must come from the rebased
     # baseline (60 wide of 100) not from the original (50 wide of 100).
-    wm.fit_into(Rect(0, 1, 200, 25))
+    manager.fit_into(Rect(0, 1, 200, 25))
     # 60 of 100 → 120 of 200 for the left edge of R / right edge of L.
-    assert_equal(wm.windows[0].rect.b.x, 120)
+    assert_equal(manager.windows[0].rect.b.x, 120)
 
 
 def test_window_manager_fit_into_scales_restore_rect_for_maximized() raises:
@@ -1861,23 +1861,23 @@ def test_window_manager_fit_into_scales_restore_rect_for_maximized() raises:
     workspace so un-maximizing after a terminal resize lands at the
     proportionally-correct place rather than reverting to the
     pre-resize coordinates."""
-    var wm = WindowManager()
+    var manager = WindowManager()
     var window = Window(String("M"), Rect(0, 1, 100, 25), List[String]())
     window._restore_rect = Rect(10, 5, 50, 15)
     window.is_maximized = True
-    wm.add(window^)
-    wm.fit_into(Rect(0, 1, 100, 25))
+    manager.add(window^)
+    manager.fit_into(Rect(0, 1, 100, 25))
     # Double both axes: width 100→200, height 24→48.
-    wm.fit_into(Rect(0, 1, 200, 49))
+    manager.fit_into(Rect(0, 1, 200, 49))
     # Rect pinned to the new workspace.
-    assert_true(wm.windows[0].rect == Rect(0, 1, 200, 49))
+    assert_true(manager.windows[0].rect == Rect(0, 1, 200, 49))
     # _restore_rect scaled proportionally: x doubled, y doubled (from
     # the y origin at 1): a.y = 1 + (5-1)*48/24 = 1 + 8 = 9; b.y = 1 +
     # (15-1)*48/24 = 1 + 28 = 29.
-    assert_equal(wm.windows[0]._restore_rect.a.x, 20)
-    assert_equal(wm.windows[0]._restore_rect.b.x, 100)
-    assert_equal(wm.windows[0]._restore_rect.a.y, 9)
-    assert_equal(wm.windows[0]._restore_rect.b.y, 29)
+    assert_equal(manager.windows[0]._restore_rect.a.x, 20)
+    assert_equal(manager.windows[0]._restore_rect.b.x, 100)
+    assert_equal(manager.windows[0]._restore_rect.a.y, 9)
+    assert_equal(manager.windows[0]._restore_rect.b.y, 29)
 
 
 def test_window_manager_title_hover_arms_for_editor_with_path() raises:
@@ -1885,67 +1885,67 @@ def test_window_manager_title_hover_arms_for_editor_with_path() raises:
     arms the full-path reveal; hovering elsewhere clears it. A
     left-click anywhere also drops the tracker so the title reverts
     to its short name."""
-    var wm = WindowManager()
+    var manager = WindowManager()
     var window = Window.editor_window(
         String("hello.mojo"), Rect(2, 2, 30, 12), String("body"),
     )
     window.editor.file_path = String("/tmp/proj/hello.mojo")
-    wm.add(window^)
+    manager.add(window^)
     # Hover on the title row (y == rect.a.y == 2), at a column that
     # isn't the close button or the maximize/number indicator.
     var hover = Event.mouse_event(
         Point(15, 2), MOUSE_BUTTON_NONE, pressed=True, motion=True,
     )
-    _ = wm.handle_mouse(hover, Rect(0, 1, 80, 25))
-    assert_equal(wm._title_hover_index, 0)
+    _ = manager.handle_mouse(hover, Rect(0, 1, 80, 25))
+    assert_equal(manager._title_hover_index, 0)
     # Hover off the title row — body cell at y=5 — clears it.
     var off = Event.mouse_event(
         Point(15, 5), MOUSE_BUTTON_NONE, pressed=True, motion=True,
     )
-    _ = wm.handle_mouse(off, Rect(0, 1, 80, 25))
-    assert_equal(wm._title_hover_index, -1)
+    _ = manager.handle_mouse(off, Rect(0, 1, 80, 25))
+    assert_equal(manager._title_hover_index, -1)
     # Re-arm, then a left-click clears it.
-    _ = wm.handle_mouse(hover, Rect(0, 1, 80, 25))
-    assert_equal(wm._title_hover_index, 0)
+    _ = manager.handle_mouse(hover, Rect(0, 1, 80, 25))
+    assert_equal(manager._title_hover_index, 0)
     var click = Event.mouse_event(
         Point(15, 2), MOUSE_BUTTON_LEFT, pressed=True, motion=False,
     )
-    _ = wm.handle_mouse(click, Rect(0, 1, 80, 25))
-    assert_equal(wm._title_hover_index, -1)
+    _ = manager.handle_mouse(click, Rect(0, 1, 80, 25))
+    assert_equal(manager._title_hover_index, -1)
 
 
 def test_window_manager_title_hover_skips_unbacked_buffers() raises:
     """Untitled / file-less editor windows must not arm the reveal —
     a centered ``Untitled`` title with no path has nothing useful to
     show."""
-    var wm = WindowManager()
+    var manager = WindowManager()
     var window = Window.editor_window(
         String("Untitled"), Rect(2, 2, 30, 12), String(""),
     )
     # editor.file_path is empty by default for editor_window().
-    wm.add(window^)
+    manager.add(window^)
     var hover = Event.mouse_event(
         Point(15, 2), MOUSE_BUTTON_NONE, pressed=True, motion=True,
     )
-    _ = wm.handle_mouse(hover, Rect(0, 1, 80, 25))
-    assert_equal(wm._title_hover_index, -1)
+    _ = manager.handle_mouse(hover, Rect(0, 1, 80, 25))
+    assert_equal(manager._title_hover_index, -1)
 
 
 def test_window_manager_title_hover_reveals_full_path_in_titlebar() raises:
     """While the title label is hovered, ``paint`` swaps the short
     filename for the editor's full path; un-hovered it shows the short
     name only."""
-    var wm = WindowManager()
+    var manager = WindowManager()
     # Wide enough that the full path fits between the close button and
     # the right-corner indicator once centered.
     var window = Window.editor_window(
         String("hello.mojo"), Rect(2, 2, 52, 12), String("body"),
     )
     window.editor.file_path = String("/tmp/proj/hello.mojo")
-    wm.add(window^)
+    manager.add(window^)
     # No hover: short name on the title row, full path absent.
     var canvas = Canvas(60, 14)
-    wm.paint(canvas)
+    manager.paint(canvas)
     var row = _canvas_row(canvas, 2, 2, 52)
     assert_true(String("hello.mojo") in row)
     assert_true(String("/tmp/proj/hello.mojo") not in row)
@@ -1953,10 +1953,10 @@ def test_window_manager_title_hover_reveals_full_path_in_titlebar() raises:
     var hover = Event.mouse_event(
         Point(25, 2), MOUSE_BUTTON_NONE, pressed=True, motion=True,
     )
-    _ = wm.handle_mouse(hover, Rect(0, 1, 80, 25))
-    assert_equal(wm._title_hover_index, 0)
+    _ = manager.handle_mouse(hover, Rect(0, 1, 80, 25))
+    assert_equal(manager._title_hover_index, 0)
     var c2 = Canvas(60, 14)
-    wm.paint(c2)
+    manager.paint(c2)
     var row2 = _canvas_row(c2, 2, 2, 52)
     assert_true(String("/tmp/proj/hello.mojo") in row2)
 
@@ -2107,11 +2107,11 @@ def test_desktop_left_click_inside_popup_keeps_it_open() raises:
     var maybe_rect = desktop.windows.windows[0] \
         .editor.completion_popup_screen_rect(interior)
     assert_true(Bool(maybe_rect))
-    var pr = maybe_rect.value()
+    var popup_rect = maybe_rect.value()
     # Click the popup's top-left interior cell.
     _ = desktop.handle_event(
         Event.mouse_event(
-            Point(pr.a.x, pr.a.y), MOUSE_BUTTON_LEFT, True, False,
+            Point(popup_rect.a.x, popup_rect.a.y), MOUSE_BUTTON_LEFT, True, False,
         ),
         _SCREEN,
     )
@@ -2182,9 +2182,9 @@ def test_project_targets_env_field_split_join() raises:
     assert_equal(join_env_field(env), String("DEBUG=1; PORT=8000; X=a=b c"))
     assert_equal(len(split_env_field(String(""))), 0)
     assert_equal(len(split_env_field(String(" ; "))), 0)
-    var kv = split_env_entry(String("X=a=b c"))
-    assert_equal(kv[0], String("X"))
-    assert_equal(kv[1], String("a=b c"))
+    var pair = split_env_entry(String("X=a=b c"))
+    assert_equal(pair[0], String("X"))
+    assert_equal(pair[1], String("a=b c"))
     var bare = split_env_entry(String("FLAG"))
     assert_equal(bare[0], String("FLAG"))
     assert_equal(bare[1], String(""))
@@ -2316,12 +2316,12 @@ def test_project_on_save_round_trip() raises:
 def test_project_settings_on_save_enable_disable() raises:
     """Ticking a library row copies it into ``project_actions`` (enable);
     unticking removes the matching copy (disable). Both raise dirty."""
-    var lib = List[OnSaveAction]()
-    lib.append(OnSaveAction(
+    var library = List[OnSaveAction]()
+    library.append(OnSaveAction(
         String("python"), String("/usr/bin/black"),
         List[String](), String(""),
     ))
-    var ps = _ps_open(lib^, List[OnSaveAction]())
+    var ps = _ps_open(library^, List[OnSaveAction]())
     assert_equal(len(ps.project_actions), 0)
     ps._on_save_toggle(0)
     assert_equal(len(ps.project_actions), 1)
@@ -2357,8 +2357,8 @@ def test_project_settings_paint_smoke() raises:
     """Paint each Project Settings tab through the grid projector, on a
     roomy screen and a cramped one — exercises the layout math the
     logic-only tests skip. A crash or out-of-bounds write fails the test."""
-    var lib = List[OnSaveAction]()
-    lib.append(OnSaveAction(
+    var library = List[OnSaveAction]()
+    library.append(OnSaveAction(
         String("python"), String("/usr/bin/black"),
         List[String](), String(""),
     ))
@@ -2372,7 +2372,7 @@ def test_project_settings_paint_smoke() raises:
     grammars.append(GrammarOverride(String("html"), String("django-html")))
     var ps = ProjectSettings()
     ps.open(
-        _temp_path(String("_ps_unit")), src^, grammars^, lib^,
+        _temp_path(String("_ps_unit")), src^, grammars^, library^,
         List[OnSaveAction](),
     )
     for size in [(100, 40), (60, 16)]:
@@ -2618,16 +2618,16 @@ def test_desktop_restores_session_from_disk() raises:
     # Author a session that places the file at a non-default rect with
     # cursor on row 2 col 3.
     var session = Session()
-    var sw = SessionWindow()
-    sw.path = String("foo.txt")
-    sw.window.rect = Rect(4, 2, 50, 18)
-    sw.window.maximized = False
-    sw.window.restore_rect = Rect(4, 2, 50, 18)
-    sw.window.cursor_row = 2
-    sw.window.cursor_col = 3
-    sw.window.scroll_x = 0
-    sw.window.scroll_y = 0
-    session.windows.append(sw^)
+    var session_window = SessionWindow()
+    session_window.path = String("foo.txt")
+    session_window.window.rect = Rect(4, 2, 50, 18)
+    session_window.window.maximized = False
+    session_window.window.restore_rect = Rect(4, 2, 50, 18)
+    session_window.window.cursor_row = 2
+    session_window.window.cursor_col = 3
+    session_window.window.scroll_x = 0
+    session_window.window.scroll_y = 0
+    session.windows.append(session_window^)
     session.z_order.append(0)
     session.focused = 0
     assert_true(save_session(root, session))
@@ -2714,13 +2714,13 @@ def test_desktop_resize_reapplies_clipped_session_rect() raises:
     var file_path = root + String("/foo.txt")
     assert_true(write_file(file_path, String("a\nb\nc\n")))
     var session = Session()
-    var sw = SessionWindow()
-    sw.path = String("foo.txt")
+    var session_window = SessionWindow()
+    session_window.path = String("foo.txt")
     # Saved rect (20, 8, 75, 24) — fits a 100x30 screen, NOT a 80x24 one.
-    sw.window.rect = Rect(20, 8, 75, 24)
-    sw.window.maximized = False
-    sw.window.restore_rect = Rect(20, 8, 75, 24)
-    session.windows.append(sw^)
+    session_window.window.rect = Rect(20, 8, 75, 24)
+    session_window.window.maximized = False
+    session_window.window.restore_rect = Rect(20, 8, 75, 24)
+    session.windows.append(session_window^)
     session.z_order.append(0)
     session.focused = 0
     assert_true(save_session(root, session))
@@ -2739,8 +2739,8 @@ def test_desktop_resize_reapplies_clipped_session_rect() raises:
     # The host now pushes the real dimensions — feed an EVENT_RESIZE
     # to the desktop and confirm the saved rect is re-applied at the
     # larger workspace.
-    var resize_ev = Event.resize_event(100, 30)
-    _ = desktop.handle_event(resize_ev, Rect(0, 0, 100, 30))
+    var resize_event = Event.resize_event(100, 30)
+    _ = desktop.handle_event(resize_event, Rect(0, 0, 100, 30))
     var refit = desktop.windows.windows[0].rect
     assert_equal(refit.a.x, 20)
     assert_equal(refit.a.y, 8)
@@ -2792,18 +2792,18 @@ def test_desktop_restores_non_maximized_rect_not_restore_rect() raises:
     var file_path = root + String("/moved.txt")
     assert_true(write_file(file_path, String("one\ntwo\n")))
     var session = Session()
-    var sw = SessionWindow()
-    sw.path = String("moved.txt")
+    var session_window = SessionWindow()
+    session_window.path = String("moved.txt")
     # User dragged the window to (20, 8, 80, 28); the stale
     # ``_restore_rect`` is the original cascade slot at (5, 2, 60, 20).
-    sw.window.rect = Rect(20, 8, 80, 28)
-    sw.window.maximized = False
-    sw.window.restore_rect = Rect(5, 2, 60, 20)
-    sw.window.cursor_row = 0
-    sw.window.cursor_col = 0
-    sw.window.scroll_x = 0
-    sw.window.scroll_y = 0
-    session.windows.append(sw^)
+    session_window.window.rect = Rect(20, 8, 80, 28)
+    session_window.window.maximized = False
+    session_window.window.restore_rect = Rect(5, 2, 60, 20)
+    session_window.window.cursor_row = 0
+    session_window.window.cursor_col = 0
+    session_window.window.scroll_x = 0
+    session_window.window.scroll_y = 0
+    session.windows.append(session_window^)
     session.z_order.append(0)
     session.focused = 0
     assert_true(save_session(root, session))
@@ -2866,13 +2866,13 @@ def test_desktop_snapshot_captures_per_window_rects() raises:
         var p = session.windows[window_index].path
         var bytes = p.as_bytes()
         var alen = len(String("a.txt").as_bytes())
-        var blen = len(String("b.txt").as_bytes())
+        var name_length = len(String("b.txt").as_bytes())
         if len(bytes) >= alen \
                 and String(StringSpan(unsafe_from_utf8=bytes[len(bytes) - alen:])) \
                 == String("a.txt"):
             index_a = window_index
-        if len(bytes) >= blen \
-                and String(StringSpan(unsafe_from_utf8=bytes[len(bytes) - blen:])) \
+        if len(bytes) >= name_length \
+                and String(StringSpan(unsafe_from_utf8=bytes[len(bytes) - name_length:])) \
                 == String("b.txt"):
             index_b = window_index
     assert_true(index_a >= 0)
@@ -2928,10 +2928,10 @@ def test_desktop_restores_multiple_windows_at_distinct_positions() raises:
     var foo_index = -1
     var bar_index = -1
     for window_index in range(len(desktop.windows.windows)):
-        var fp = desktop.windows.windows[window_index].editor.file_path
-        if fp == canonical + String("/foo.txt"):
+        var file_path = desktop.windows.windows[window_index].editor.file_path
+        if file_path == canonical + String("/foo.txt"):
             foo_index = window_index
-        if fp == canonical + String("/bar.txt"):
+        if file_path == canonical + String("/bar.txt"):
             bar_index = window_index
     assert_true(foo_index >= 0)
     assert_true(bar_index >= 0)
@@ -2964,14 +2964,14 @@ def test_desktop_restores_maximized_window_keeps_per_window_restore_rect() raise
     )
     assert_true(write_file(root + String("/m.txt"), String("m\n")))
     var session = Session()
-    var sw = SessionWindow()
-    sw.path = String("m.txt")
+    var session_window = SessionWindow()
+    session_window.path = String("m.txt")
     # Saved state: window is maximized to a 100×30 workspace, but the
     # underlying un-maximized rect is small (8, 4)→(40, 18).
-    sw.window.rect = Rect(0, 1, 100, 28)
-    sw.window.maximized = True
-    sw.window.restore_rect = Rect(8, 4, 40, 18)
-    session.windows.append(sw^)
+    session_window.window.rect = Rect(0, 1, 100, 28)
+    session_window.window.maximized = True
+    session_window.window.restore_rect = Rect(8, 4, 40, 18)
+    session.windows.append(session_window^)
     session.focused = 0
     assert_true(save_session(root, session))
     var desktop = Desktop()
@@ -3033,15 +3033,15 @@ def test_desktop_save_then_restore_round_trip_through_paint() raises:
     var p_index = -1
     var q_index = -1
     for window_index in range(len(d2.windows.windows)):
-        var fp = d2.windows.windows[window_index].editor.file_path
-        var fpb = fp.as_bytes()
-        var slen = len(String("/p.txt").as_bytes())
-        if len(fpb) >= slen \
-                and String(StringSpan(unsafe_from_utf8=fpb[len(fpb) - slen:])) \
+        var file_path = d2.windows.windows[window_index].editor.file_path
+        var path_bytes = file_path.as_bytes()
+        var suffix_length = len(String("/p.txt").as_bytes())
+        if len(path_bytes) >= suffix_length \
+                and String(StringSpan(unsafe_from_utf8=path_bytes[len(path_bytes) - suffix_length:])) \
                 == String("/p.txt"):
             p_index = window_index
-        if len(fpb) >= slen \
-                and String(StringSpan(unsafe_from_utf8=fpb[len(fpb) - slen:])) \
+        if len(path_bytes) >= suffix_length \
+                and String(StringSpan(unsafe_from_utf8=path_bytes[len(path_bytes) - suffix_length:])) \
                 == String("/q.txt"):
             q_index = window_index
     assert_true(p_index >= 0)
@@ -3225,10 +3225,10 @@ def test_desktop_confirm_dialog_download_starts_grammar_install() raises:
     proves nothing). The catalog entry points at a local ``file://`` URL
     so nothing goes over the network."""
     var desktop = Desktop()
-    var exts = List[String]()
-    exts.append(String("elm"))
+    var extensions = List[String]()
+    extensions.append(String("elm"))
     desktop._grammar_specs.append(DownloadableGrammar(
-        String("elm"), exts^,
+        String("elm"), extensions^,
         String("file://") + _temp_path(String("_no_such_grammar.json")),
         String("Elm"),
     ))
@@ -3724,8 +3724,8 @@ def test_project_spelling_dialog_adds_to_project_dictionary() raises:
         ui_set(String("words"), String(row)), ui_act(String("project")),
     ])
     assert_true(desktop.speller.check_word(String("zorblyfrax")))
-    var dict_text = read_file(root + String("/.turbokod/dictionary.txt"))
-    assert_true(String("zorblyfrax") in dict_text)
+    var dictionary_text = read_file(root + String("/.turbokod/dictionary.txt"))
+    assert_true(String("zorblyfrax") in dictionary_text)
     for ref source_index in desktop.spelling_dialog.order:
         assert_true(
             desktop.spelling_dialog.scan.words[source_index].key
@@ -3758,12 +3758,12 @@ def test_shutdown_stops_the_search_subprocesses() raises:
     var find_pid = desktop.project_find._runner.stream.process.pid
     assert_true(desktop.find_symbol.runner.start(String("interface"), root))
     assert_true(desktop.find_symbol.runner.is_active())
-    var sym_pid = desktop.find_symbol.runner.stream.process.pid
+    var symbol_pid = desktop.find_symbol.runner.stream.process.pid
     desktop.shutdown()
     assert_false(desktop.project_find._runner.is_active())
     assert_true(Int(kill_pid(find_pid, Int32(0))) != 0)
     assert_false(desktop.find_symbol.runner.is_active())
-    assert_true(Int(kill_pid(sym_pid, Int32(0))) != 0)
+    assert_true(Int(kill_pid(symbol_pid, Int32(0))) != 0)
     _rm_rf(root)
 
 

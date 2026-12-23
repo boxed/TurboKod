@@ -51,21 +51,21 @@ def fmt_fixed(x: Float64, decimals: Int) -> String:
     """Format ``x`` with exactly ``decimals`` fractional digits (rounded
     half-up), no scientific notation or float-print noise. ``decimals==0``
     yields a plain integer string."""
-    var neg = x < 0.0
-    var v = -x if neg else x
+    var negative = x < 0.0
+    var v = -x if negative else x
     var p = _pow10(decimals)
     # Round half-up at the requested precision.
     var scaled = Int(v * Float64(p) + 0.5)
-    var ip = scaled // p
-    var s = String(ip)
+    var whole = scaled // p
+    var s = String(whole)
     if decimals > 0:
-        var fp = scaled % p
-        var frac = String(fp)
+        var fraction = scaled % p
+        var frac = String(fraction)
         while len(frac.as_bytes()) < decimals:
             var joined = String("0") + frac
             frac = joined^
         s = s + String(".") + frac
-    if neg and scaled != 0:
+    if negative and scaled != 0:
         var joined = String("-") + s
         s = joined^
     return s
@@ -83,9 +83,9 @@ def parse_float(text: String) -> Optional[Float64]:
         offset += 1
     if offset >= length:
         return Optional[Float64]()
-    var neg = False
+    var negative = False
     if Int(bytes[offset]) == ord("-") or Int(bytes[offset]) == ord("+"):
-        neg = Int(bytes[offset]) == ord("-")
+        negative = Int(bytes[offset]) == ord("-")
         offset += 1
     var int_part = 0.0
     var saw_digit = False
@@ -108,7 +108,7 @@ def parse_float(text: String) -> Optional[Float64]:
     if offset != length or not saw_digit:
         return Optional[Float64]()
     var value = int_part + frac_part
-    if neg:
+    if negative:
         value = -value
     return Optional[Float64](value)
 
@@ -198,36 +198,36 @@ def srgb_to_hsl(
     r: Float64, g: Float64, b: Float64
 ) -> Tuple[Float64, Float64, Float64]:
     """Returns ``(H[0,360), S[0,100], L[0,100])``."""
-    var rr = _clamp01(r)
-    var gg = _clamp01(g)
-    var bb = _clamp01(b)
-    var mx = rr
-    if gg > mx:
-        mx = gg
-    if bb > mx:
-        mx = bb
-    var mn = rr
-    if gg < mn:
-        mn = gg
-    if bb < mn:
-        mn = bb
-    var l = (mx + mn) / 2.0
-    var d = mx - mn
+    var red = _clamp01(r)
+    var green = _clamp01(g)
+    var blue = _clamp01(b)
+    var largest = red
+    if green > largest:
+        largest = green
+    if blue > largest:
+        largest = blue
+    var smallest = red
+    if green < smallest:
+        smallest = green
+    if blue < smallest:
+        smallest = blue
+    var l = (largest + smallest) / 2.0
+    var d = largest - smallest
     var h = 0.0
     var s = 0.0
     if d > 1e-9:
         if l > 0.5:
-            s = d / (2.0 - mx - mn)
+            s = d / (2.0 - largest - smallest)
         else:
-            s = d / (mx + mn)
-        if mx == rr:
-            h = (gg - bb) / d
-            if gg < bb:
+            s = d / (largest + smallest)
+        if largest == red:
+            h = (green - blue) / d
+            if green < blue:
                 h += 6.0
-        elif mx == gg:
-            h = (bb - rr) / d + 2.0
+        elif largest == green:
+            h = (blue - red) / d + 2.0
         else:
-            h = (rr - gg) / d + 4.0
+            h = (red - green) / d + 4.0
         h *= 60.0
     return (h, s * 100.0, l * 100.0)
 
@@ -250,11 +250,11 @@ def _hue_to_channel(p: Float64, q: Float64, t_in: Float64) -> Float64:
 def hsl_to_srgb(
     h: Float64, s_pct: Float64, l_pct: Float64
 ) -> Tuple[Float64, Float64, Float64]:
-    var hn = (h / 360.0)
+    var hue = (h / 360.0)
     # Wrap hue into [0,1).
-    hn = hn - Float64(Int(hn))
-    if hn < 0.0:
-        hn += 1.0
+    hue = hue - Float64(Int(hue))
+    if hue < 0.0:
+        hue += 1.0
     var s = _clamp01(s_pct / 100.0)
     var l = _clamp01(l_pct / 100.0)
     if s < 1e-9:
@@ -265,9 +265,9 @@ def hsl_to_srgb(
     else:
         q = l + s - l * s
     var p = 2.0 * l - q
-    var r = _hue_to_channel(p, q, hn + 1.0 / 3.0)
-    var g = _hue_to_channel(p, q, hn)
-    var b = _hue_to_channel(p, q, hn - 1.0 / 3.0)
+    var r = _hue_to_channel(p, q, hue + 1.0 / 3.0)
+    var g = _hue_to_channel(p, q, hue)
+    var b = _hue_to_channel(p, q, hue - 1.0 / 3.0)
     return (_clamp01(r), _clamp01(g), _clamp01(b))
 
 

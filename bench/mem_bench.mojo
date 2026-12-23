@@ -60,7 +60,7 @@ def main() raises:
     _stop_here(1, stop)
     sync_highlights(
         extension_of(editor.file_path), editor.buffer.lines, 0,
-        registry, editor._hl_cache, editor.highlights, -1,
+        registry, editor._highlight_cache, editor.highlights, -1,
     )
     _stop_here(2, stop)
     editor._index_highlights()

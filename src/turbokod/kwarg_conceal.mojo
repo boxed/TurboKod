@@ -195,7 +195,7 @@ def build_concealed_segment(
     var bytes = seg.as_bytes()
     var length = len(bytes)
     var byte_to_cell = List[Int]()
-    var disp = List[UInt8]()
+    var shown = List[UInt8]()
     var sep_bytes = sep_glyph.as_bytes()
     var cell = 0
     var offset = 0
@@ -210,8 +210,8 @@ def build_concealed_segment(
         # repaint it as the distinct marker (one cell, possibly multi-byte).
         if previous_hidden and len(sep_bytes) > 0:
             byte_to_cell.append(cell)
-            for sb in range(len(sep_bytes)):
-                disp.append(sep_bytes[sb])
+            for separator_index in range(len(sep_bytes)):
+                shown.append(sep_bytes[separator_index])
             cell += 1
             offset += 1
             previous_hidden = False
@@ -220,7 +220,7 @@ def build_concealed_segment(
         var b = Int(bytes[offset])
         if b == 0x09:  # tab expands to the next TAB_WIDTH boundary
             byte_to_cell.append(cell)
-            disp.append(bytes[offset])
+            shown.append(bytes[offset])
             cell += TAB_WIDTH - (cell % TAB_WIDTH)
             offset += 1
             continue
@@ -230,12 +230,12 @@ def build_concealed_segment(
         var glyph_start = offset
         for _ in range(seq_len):
             byte_to_cell.append(cell)
-            disp.append(bytes[offset])
+            shown.append(bytes[offset])
             offset += 1
         cell += char_width(codepoint_at(seg, glyph_start)[0])
     var display: String
-    if len(disp) == 0:
+    if len(shown) == 0:
         display = String("")
     else:
-        display = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=disp.unsafe_ptr(), length=len(disp))))
+        display = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=shown.unsafe_ptr(), length=len(shown))))
     return (display, byte_to_cell^, cell)

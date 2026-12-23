@@ -297,19 +297,19 @@ struct FileTree(Movable):
         var rel_prefix = project_relative(self.root, path, empty_on_exact=True)
         var under = String("") if len(rel_prefix.as_bytes()) == 0 \
             else rel_prefix + String("/")
-        var ub = len(under.as_bytes())
+        var under_length = len(under.as_bytes())
         var names = List[String]()
         var is_dirs = List[Bool]()
         for ref rel in self._fixed_rel:
             if not starts_with(rel, under):
                 continue
             var bytes = rel.as_bytes()
-            var end = ub
+            var end = under_length
             while end < len(bytes) and bytes[end] != 0x2F:
                 end += 1
-            if end == ub:
+            if end == under_length:
                 continue
-            var name = String(StringSpan(unsafe_from_utf8=bytes[ub:end]))
+            var name = String(StringSpan(unsafe_from_utf8=bytes[under_length:end]))
             var is_dir = end < len(bytes)
             var seen = False
             for name_index in range(len(names)):
@@ -651,9 +651,9 @@ struct FileTree(Movable):
                     and event.pos.y >= area.a.y and event.pos.y < area.b.y:
                 self._resizing = True
                 return True
-        var sb = self._bar.handle_mouse(event)
-        if sb >= 0:
-            self.scroll = sb
+        var bar_scroll = self._bar.handle_mouse(event)
+        if bar_scroll >= 0:
+            self.scroll = bar_scroll
             return True
         if not area.contains(event.pos):
             # Only an actual click outside loses focus; bare hover (button

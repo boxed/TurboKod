@@ -30,9 +30,9 @@ def main() raises:
             hint.paint(app.back, Rect(box.a.x + 1, box.a.y + 4, box.b.x - 1, box.a.y + 5))
             app.present()
 
-            var maybe_ev = app.next_event(100)
-            if maybe_ev:
-                var event = maybe_ev.value()
+            var maybe_event = app.next_event(100)
+            if maybe_event:
+                var event = maybe_event.value()
                 if event.kind == EVENT_KEY:
                     if event.key == KEY_ESC or event.is_char(UInt32(ord("q"))):
                         app.quit()

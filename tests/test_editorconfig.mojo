@@ -184,9 +184,9 @@ def test_a_closer_section_unsets_what_a_wider_one_set() raises:
     var md = load_editorconfig_for_path(root + "/docs/a.md")
     assert_equal(md.trim_trailing_whitespace, -1)
     assert_equal(md.end_of_line, "")
-    var txt = load_editorconfig_for_path(root + "/a.txt")
-    assert_equal(txt.trim_trailing_whitespace, 1)
-    assert_equal(txt.end_of_line, "crlf")
+    var text_config = load_editorconfig_for_path(root + "/a.txt")
+    assert_equal(text_config.trim_trailing_whitespace, 1)
+    assert_equal(text_config.end_of_line, "crlf")
     _rm_rf(root)
 
 

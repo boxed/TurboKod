@@ -243,12 +243,12 @@ def python_venv_has_debugpy(venv_dir: String) -> Bool:
         # ``python3.X`` — a bare ``python`` isn't a version dir.
         if len(name.as_bytes()) <= 6 or not name.startswith("python"):
             continue
-        var pkg = join_path(
+        var package = join_path(
             join_path(join_path(lib_dir, name), String("site-packages")),
             String("debugpy"),
         )
-        var info_pkg = stat_file(pkg)
-        if info_pkg.ok and info_pkg.is_dir():
+        var package_info = stat_file(package)
+        if package_info.ok and package_info.is_dir():
             return True
     return False
 
@@ -453,8 +453,8 @@ def _env_list_to_json(env: List[String]) -> JsonValue:
     duplicate key wins, matching what a shell ``export`` sequence does."""
     var object = json_object()
     for ref variable in env:
-        var kv = split_env_entry(variable)
-        if len(kv[0].as_bytes()) == 0:
+        var pair = split_env_entry(variable)
+        if len(pair[0].as_bytes()) == 0:
             continue
-        object.put(kv[0], json_str(kv[1]))
+        object.put(pair[0], json_str(pair[1]))
     return object^

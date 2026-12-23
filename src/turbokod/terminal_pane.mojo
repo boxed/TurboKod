@@ -214,7 +214,7 @@ struct TerminalPane(Copyable, Movable):
     re-classifying — ``tick`` already does that work each frame (the loop
     runs ``tick`` before ``paint``). Seeded to ``CLAUDE_NONE`` so the
     title is the plain shell default until the first classification."""
-    var _attn_armed: Bool
+    var _attention_armed: Bool
     """True once a ``CLAUDE_WORKING`` state has been seen by ``tick``.
     When an armed pane settles into ``waiting`` / ``clean`` / ``none``
     (turn finished, permission prompt, or Claude exited), an attention
@@ -285,7 +285,7 @@ struct TerminalPane(Copyable, Movable):
         self._status_gen = 0
         self._claude_tracker = ClaudeStateTracker()
         self._claude_title_state = CLAUDE_NONE
-        self._attn_armed = False
+        self._attention_armed = False
         self._done_pending = False
         self._done_candidate_ms = 0
         self._claude_paste = String("")
@@ -590,7 +590,7 @@ struct TerminalPane(Copyable, Movable):
         self._poll_status()
         # A program that reports its status (``_poll_status``) isn't
         # guessed at from the screen.
-        if not self.status.present() and (total > 0 or self._attn_armed):
+        if not self.status.present() and (total > 0 or self._attention_armed):
             var now = monotonic_ms()
             var state = self._claude_tracker.classify(self.vt.tail_rows(20), now)
             # Cache for ``paint`` to read as the title — same scan/classify
@@ -616,7 +616,7 @@ struct TerminalPane(Copyable, Movable):
             ):
                 self.attention_events += 1
             if self.status.present():
-                self._attn_armed = False
+                self._attention_armed = False
                 self._done_pending = False
             else:
                 # Back to the screen scrape: re-classify from scratch.
@@ -703,9 +703,9 @@ struct TerminalPane(Copyable, Movable):
             if not row.startswith(prefix) or not row.endswith("]"):
                 continue
             var bytes = row.as_bytes()
-            var pb = len(prefix.as_bytes())
+            var prefix_length = len(prefix.as_bytes())
             self.run_exit_status = String(
-                StringSpan(unsafe_from_utf8=bytes[pb:len(bytes) - 1])
+                StringSpan(unsafe_from_utf8=bytes[prefix_length:len(bytes) - 1])
             )
             self.run_exited = True
             self._run_exit_event = True
@@ -726,10 +726,10 @@ struct TerminalPane(Copyable, Movable):
         (indeterminate mid-conversation) neither fires, arms, nor
         cancels."""
         if state == CLAUDE_WORKING:
-            self._attn_armed = True
+            self._attention_armed = True
             self._done_pending = False
             return
-        if not self._attn_armed:
+        if not self._attention_armed:
             return
         if state == CLAUDE_WAITING or state == CLAUDE_CLEAN \
                 or state == CLAUDE_NONE:
@@ -739,7 +739,7 @@ struct TerminalPane(Copyable, Movable):
                 return
             if now_ms - self._done_candidate_ms >= _DONE_DEBOUNCE_MS:
                 self.attention_events += 1
-                self._attn_armed = False
+                self._attention_armed = False
                 self._done_pending = False
 
     def take_attention(mut self) -> Int:
@@ -859,16 +859,16 @@ struct TerminalPane(Copyable, Movable):
         # The grid is the body's size in the terminal font's cells, which
         # may be another size than the screen's.
         var dims = grid_size(canvas, body)
-        var bw = dims[0]
-        var bh = dims[1]
-        if bw <= 0 or bh <= 0:
+        var body_width = dims[0]
+        var body_height = dims[1]
+        if body_width <= 0 or body_height <= 0:
             self.selection._last_body = Rect.empty()
             return
-        if bw != self.vt.cols() or bh != self.vt.rows():
-            self.vt.resize(bw, bh)
+        if body_width != self.vt.cols() or body_height != self.vt.rows():
+            self.vt.resize(body_width, body_height)
             if self.pty.alive:
-                _ = self.pty.set_winsize(bw, bh)
-        self.selection.set_frame(canvas, body, bw, bh)
+                _ = self.pty.set_winsize(body_width, body_height)
+        self.selection.set_frame(canvas, body, body_width, body_height)
         if self._showing_results():
             # The results take the whole body, scroll-bar column included:
             # they bring their own bar.
@@ -884,7 +884,7 @@ struct TerminalPane(Copyable, Movable):
         # Grid + selection overlay + cursor caret — shared with the test
         # pane via ``paint_grid``.
         var v = self._view()
-        var grid = new_grid(bw, bh, bg)
+        var grid = new_grid(body_width, body_height, bg)
         paint_grid(grid, v, self.selection, self.focused)
         self._last_links = List[OutputLink]()
         if self.is_run():
@@ -939,11 +939,11 @@ struct TerminalPane(Copyable, Movable):
         if event.kind != EVENT_MOUSE:
             return False
         # Chrome wins first — close button, resize edge, etc.
-        var cr = handle_dock_chrome_mouse(
+        var chrome_result = handle_dock_chrome_mouse(
             event, panel, self.dock, allow_resize,
         )
-        if cr.consumed:
-            if cr.focus_request:
+        if chrome_result.consumed:
+            if chrome_result.focus_request:
                 self.focused = True
             return True
         var delta = scrollback_bar_delta(

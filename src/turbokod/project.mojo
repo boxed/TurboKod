@@ -184,8 +184,8 @@ def _gitignore_path_match(p: GitignorePattern, rel: String) -> Bool:
             _split_path_components(p.glob), 0, _split_path_components(rel), 0,
         )
     # No slash: any single path component.
-    var comps = _split_path_components(rel)
-    for ref component in comps:
+    var components = _split_path_components(rel)
+    for ref component in components:
         if _glob_match(p.glob, component):
             return True
     return False
@@ -636,9 +636,9 @@ def find_in_project(
                 continue
             var lines = split_lines_no_trailing(text)
             var rel = project_relative(root, full)
-            for ln in range(len(lines)):
-                if searcher.search(lines[ln], 0):
-                    out.append(ProjectMatch(full, rel, ln + 1, lines[ln]))
+            for line_index in range(len(lines)):
+                if searcher.search(lines[line_index], 0):
+                    out.append(ProjectMatch(full, rel, line_index + 1, lines[line_index]))
     finally:
         searcher.release()
     return out^
@@ -736,7 +736,7 @@ def _replace_by_line(
     var h = len(bytes)
     var out = String("")
     var count = 0
-    var copied_upto = 0     # bytes of ``text`` already flushed to ``out``
+    var copied_end = 0     # bytes of ``text`` already flushed to ``out``
     var line_start = 0
     while line_start < h:
         var line_end = line_start
@@ -744,31 +744,31 @@ def _replace_by_line(
             line_end += 1
         if line_end < h:
             line_end += 1          # take the '\n' into the chunk
-        var lb = bytes[line_start:line_end]
+        var line_bytes = bytes[line_start:line_end]
         var pos = 0
-        while pos <= len(lb):
-            var m = searcher.search_span(lb, pos)
+        while pos <= len(line_bytes):
+            var m = searcher.search_span(line_bytes, pos)
             guard case .some(mv) = m else:
                 break
             var abs_start = line_start + mv.start
-            if abs_start > copied_upto:
+            if abs_start > copied_end:
                 out += String(StringSpan(
-                    unsafe_from_utf8=bytes[copied_upto:abs_start]
+                    unsafe_from_utf8=bytes[copied_end:abs_start]
                 ))
             out += replacement
             count += 1
-            copied_upto = line_start + mv.end
+            copied_end = line_start + mv.end
             pos = mv.end if mv.end > mv.start else mv.start + 1
         line_start = line_end
     if count == 0:
         return (text, 0)
-    if copied_upto < h:
-        out += String(StringSpan(unsafe_from_utf8=bytes[copied_upto:h]))
+    if copied_end < h:
+        out += String(StringSpan(unsafe_from_utf8=bytes[copied_end:h]))
     return (out^, count)
 
 
 def _regex_replace_count(
-    text: String, rx: OnigRegex, replacement: String,
+    text: String, regex: OnigRegex, replacement: String,
 ) -> Tuple[String, Int]:
     """Walk libonig matches across ``text`` rebuilding the file with
     every hit swapped for ``replacement``. Replacement is literal —
@@ -781,7 +781,7 @@ def _regex_replace_count(
     var seg_start = 0
     var count = 0
     while pos <= h:
-        var m = rx.search_at(text, pos)
+        var m = regex.search_at(text, pos)
         guard case .some(mv) = m else:
             break
         if mv.start < 0 or mv.end < mv.start:

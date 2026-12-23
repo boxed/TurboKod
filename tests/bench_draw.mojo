@@ -117,16 +117,16 @@ def main() raises:
     _bench(String("Canvas(cols,rows)+clear (per-frame alloc)"), N, t3 - t2)
 
     # ---- Phase 3: cell-pack loop (canvas -> u32 buffer) --------------
-    var ncells = _COLS * _ROWS
+    var cell_count = _COLS * _ROWS
     var out = List[UInt32]()
-    for _ in range(ncells * 3):
+    for _ in range(cell_count * 3):
         out.append(0)
     canvas.clear(default_attr())
     desktop.paint(canvas, _SCREEN)
     var P = 20000
     var t4 = monotonic_ms()
     for _ in range(P):
-        for cell_index in range(ncells):
+        for cell_index in range(cell_count):
             var cell = canvas.cells[cell_index]
             var cp = codepoint_at(cell.glyph, 0)[0]
             if cp <= 0:

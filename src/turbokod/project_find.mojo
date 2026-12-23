@@ -556,23 +556,23 @@ struct RowTextGeom(ImplicitlyCopyable, Movable):
 
 
 def find_hit(
-    hb: Span[UInt8, _], needle: Span[UInt8, _], whole_word: Bool,
+    haystack: Span[UInt8, _], needle: Span[UInt8, _], whole_word: Bool,
 ) -> Int:
-    """Byte offset of the first occurrence of ``needle`` in ``hb`` to
+    """Byte offset of the first occurrence of ``needle`` in ``haystack`` to
     highlight, or -1. With ``whole_word`` an occurrence flanked by
     identifier bytes (``wait`` inside ``await``) is skipped, matching
     what ``rg --word-regexp`` accepted the line for."""
-    var at = find_exact(hb, needle, 0)
+    var at = find_exact(haystack, needle, 0)
     if not whole_word:
         return at
     var length = len(needle)
     while at >= 0:
-        var before_ok = at == 0 or not is_ascii_ident_byte(hb[at - 1])
-        var after_ok = at + length >= len(hb) \
-            or not is_ascii_ident_byte(hb[at + length])
+        var before_ok = at == 0 or not is_ascii_ident_byte(haystack[at - 1])
+        var after_ok = at + length >= len(haystack) \
+            or not is_ascii_ident_byte(haystack[at + length])
         if before_ok and after_ok:
             return at
-        at = find_exact(hb, needle, at + 1)
+        at = find_exact(haystack, needle, at + 1)
     return -1
 
 
@@ -583,9 +583,9 @@ def paint_match_row(
     hit_attr: Attr, selected_hit_attr: Attr,
     path_attr: Attr, selected_path: Attr,
     mut registry: GrammarRegistry,
-    index: Int, hl_deadline: Int,
-    mut row_hl_cache: List[List[Highlight]],
-    mut row_hl_cached: List[Bool],
+    index: Int, highlight_deadline: Int,
+    mut row_highlight_cache: List[List[Highlight]],
+    mut row_highlight_cached: List[Bool],
     mark: String = String(""),
     force_plain: Bool = False,
     whole_word: Bool = False,
@@ -593,8 +593,8 @@ def paint_match_row(
     """Paint one search-result row inside ``container_bounds`` at row ``y``:
     the matched line text (hit span highlighted) on the left, the
     right-aligned ``rel:line`` label, and an optional attr-only syntax
-    overlay gated by ``hl_deadline``. ``query`` is the search term used to
-    locate + highlight the hit. ``row_hl_cache`` / ``row_hl_cached`` are the
+    overlay gated by ``highlight_deadline``. ``query`` is the search term used to
+    locate + highlight the hit. ``row_highlight_cache`` / ``row_highlight_cached`` are the
     caller's per-row highlight cache (kept aligned 1:1 with its result list);
     a non-empty ``mark`` is painted in the row's left-margin cell (the Find
     Results pane uses it for the multi-select tick). The Find Results pane
@@ -669,38 +669,38 @@ def paint_match_row(
         # navigation crawl. So:
         #   - cache hit  → reuse, free, always painted;
         #   - cache miss → tokenize only while the frame's
-        #     ``hl_deadline`` budget holds, then store the result;
+        #     ``highlight_deadline`` budget holds, then store the result;
         #   - over budget → render plain this frame, leave it
         #     uncached so a later frame fills it in.
-        var have_hls = False
+        var have_highlights = False
         var highlights = List[Highlight]()
-        if index >= 0 and index < len(row_hl_cached) \
-                and row_hl_cached[index]:
-            highlights = row_hl_cache[index].copy()
-            have_hls = True
-        elif monotonic_ms() < hl_deadline:
+        if index >= 0 and index < len(row_highlight_cached) \
+                and row_highlight_cached[index]:
+            highlights = row_highlight_cache[index].copy()
+            have_highlights = True
+        elif monotonic_ms() < highlight_deadline:
             var one_line = List[String]()
             one_line.append(line_stripped)
             var row_cache = HighlightCache()
             highlights = highlight_for_extension_cached(
                 extension_of(m.path), one_line, registry, row_cache,
             )
-            if index >= 0 and index < len(row_hl_cache):
-                row_hl_cache[index] = highlights.copy()
-                row_hl_cached[index] = True
-            have_hls = True
-        if have_hls:
+            if index >= 0 and index < len(row_highlight_cache):
+                row_highlight_cache[index] = highlights.copy()
+                row_highlight_cached[index] = True
+            have_highlights = True
+        if have_highlights:
             # Attr-only, as the comment above always claimed: the glyph
             # pass already ran, and re-writing glyphs here is what made
             # every overlay a second place that had to get UTF-8 right.
             for highlight_index in range(len(highlights)):
-                var hl = highlights[highlight_index]
-                if hl.row != 0:
+                var highlight = highlights[highlight_index]
+                if highlight.row != 0:
                     continue
                 for c in range(
-                    run.cell_of(hl.col_start), run.cell_of(hl.col_end),
+                    run.cell_of(highlight.col_start), run.cell_of(highlight.col_end),
                 ):
-                    painter.set_attr(canvas, line_x + c, y, hl.attr)
+                    painter.set_attr(canvas, line_x + c, y, highlight.attr)
     # Highlight overlay for the hit.
     if hit >= 0 and len(query.as_bytes()) > 0:
         var hit_end = hit + len(query.as_bytes())

@@ -167,8 +167,8 @@ def test_scrollbar_hit_page_zones() raises:
     # Now flip — scroll=0 puts thumb at top, so a click near the bottom
     # of the track is page-down.
     var bar2 = VScrollbar(10, 0, 9, 100, 10, 0)
-    var pdn = bar2.hit(Point(10, 8))
-    assert_equal(pdn[0], 4)
+    var page_down = bar2.hit(Point(10, 8))
+    assert_equal(page_down[0], 4)
 
 
 def test_scrollbar_hit_off_axis_returns_none() raises:
@@ -325,8 +325,8 @@ def test_softwrap_visual_updown() raises:
         long += "x"
     var editor = Editor(long + "\n" + "short")
     editor.wrap_mode = WRAP_SOFT
-    var cw = editor._content_width(view)
-    var segs = editor._wrap_one_logical_line(0, cw)
+    var content_width = editor._content_width(view)
+    var segs = editor._wrap_one_logical_line(0, content_width)
     assert_true(len(segs) >= 3)   # the long line genuinely wraps
 
     # From the very start, one DOWN stays on logical row 0 and lands at

@@ -131,34 +131,34 @@ struct Painter(Copyable, Movable):
         partially drawn, sides fully outside are skipped."""
         if rect.width() < 2 or rect.height() < 2:
             return
-        var tl: String
-        var tr: String
-        var bl: String
-        var br: String
-        var hz: String
+        var top_left: String
+        var top_right: String
+        var bottom_left: String
+        var bottom_right: String
+        var horizontal: String
         var vt: String
         if double_line:
-            tl = String("╔"); tr = String("╗")
-            bl = String("╚"); br = String("╝")
-            hz = String("═"); vt = String("║")
+            top_left = String("╔"); top_right = String("╗")
+            bottom_left = String("╚"); bottom_right = String("╝")
+            horizontal = String("═"); vt = String("║")
         else:
-            tl = String("┌"); tr = String("┐")
-            bl = String("└"); br = String("┘")
-            hz = String("─"); vt = String("│")
+            top_left = String("┌"); top_right = String("┐")
+            bottom_left = String("└"); bottom_right = String("┘")
+            horizontal = String("─"); vt = String("│")
         var x0 = rect.a.x
         var y0 = rect.a.y
         var x1 = rect.b.x - 1
         var y1 = rect.b.y - 1
         for x in range(x0 + 1, x1):
-            self.set(canvas, x, y0, Cell(hz, attr, 1))
-            self.set(canvas, x, y1, Cell(hz, attr, 1))
+            self.set(canvas, x, y0, Cell(horizontal, attr, 1))
+            self.set(canvas, x, y1, Cell(horizontal, attr, 1))
         for y in range(y0 + 1, y1):
             self.set(canvas, x0, y, Cell(vt, attr, 1))
             self.set(canvas, x1, y, Cell(vt, attr, 1))
-        self.set(canvas, x0, y0, Cell(tl, attr, 1))
-        self.set(canvas, x1, y0, Cell(tr, attr, 1))
-        self.set(canvas, x0, y1, Cell(bl, attr, 1))
-        self.set(canvas, x1, y1, Cell(br, attr, 1))
+        self.set(canvas, x0, y0, Cell(top_left, attr, 1))
+        self.set(canvas, x1, y0, Cell(top_right, attr, 1))
+        self.set(canvas, x0, y1, Cell(bottom_left, attr, 1))
+        self.set(canvas, x1, y1, Cell(bottom_right, attr, 1))
 
     def sub(self, rect: Rect) -> Self:
         """A Painter restricted to the intersection of ``rect`` and the

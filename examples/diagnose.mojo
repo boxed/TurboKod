@@ -53,20 +53,20 @@ def main() raises:
         print("  stdin is not a TTY; skipping (would block forever)")
         return
 
-    var orig = alloc_zero_buffer(TERMIOS_SIZE)
-    if tcgetattr(STDIN_FD, orig) != 0:
+    var original = alloc_zero_buffer(TERMIOS_SIZE)
+    if tcgetattr(STDIN_FD, original) != 0:
         print("  tcgetattr failed; skipping")
         return
     var raw = alloc_zero_buffer(TERMIOS_SIZE)
     for offset in range(TERMIOS_SIZE):
-        raw[offset] = orig[offset]
+        raw[offset] = original[offset]
     cfmakeraw(raw)
     if tcsetattr(STDIN_FD, TCSANOW, raw) != 0:
         print("  tcsetattr failed; skipping")
         return
 
     var via_cursor = query_size_via_cursor(STDIN_FD, STDOUT_FD, Int32(1000))
-    _ = tcsetattr(STDIN_FD, TCSANOW, orig)
+    _ = tcsetattr(STDIN_FD, TCSANOW, original)
     # Manually emit a CR/LF since raw mode strips them.
     print()
     print("query_size_via_cursor ->", via_cursor[0], "x", via_cursor[1])

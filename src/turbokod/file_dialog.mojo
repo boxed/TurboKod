@@ -208,9 +208,9 @@ struct FileDialog(Movable):
         # untouched, so the submit button sits there without colliding.
         if self.dirs_only:
             var face = Attr(BLACK, GREEN)
-            var bw = self._open_button.face_width()
-            var bx = layout.buttons_rect.b.x - bw - 1
-            self._open_button.move_to(bx, layout.buttons_rect.a.y)
+            var button_width = self._open_button.face_width()
+            var button_x = layout.buttons_rect.b.x - button_width - 1
+            self._open_button.move_to(button_x, layout.buttons_rect.a.y)
             paint_shadow_button(
                 canvas, self._open_button, face, LIGHT_GRAY,
                 layout.buttons_rect.b.x,
@@ -301,9 +301,9 @@ struct FileDialog(Movable):
         # click on the right-aligned " Open Project " face doesn't get
         # swallowed by the row's outer hit logic.
         if self.dirs_only:
-            var bw = self._open_button.face_width()
+            var button_width = self._open_button.face_width()
             self._open_button.move_to(
-                layout.buttons_rect.b.x - bw - 1, layout.buttons_rect.a.y,
+                layout.buttons_rect.b.x - button_width - 1, layout.buttons_rect.a.y,
             )
             var status = self._open_button.handle_mouse(event)
             if status == BUTTON_FIRED:

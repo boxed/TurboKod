@@ -64,15 +64,15 @@ def _format_int(value: Int, base: Int, min_digits: Int) -> String:
             rev.append(UInt8(hex_digit_byte(n % base)))
             n = n // base
     var pad_n = min_digits - len(rev)
-    var fwd = List[UInt8]()
+    var forward = List[UInt8]()
     while pad_n > 0:
-        fwd.append(UInt8(0x30))
+        forward.append(UInt8(0x30))
         pad_n -= 1
     var offset = len(rev) - 1
     while offset >= 0:
-        fwd.append(rev[offset])
+        forward.append(rev[offset])
         offset -= 1
-    var digits = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=fwd.unsafe_ptr(), length=len(fwd))))
+    var digits = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=forward.unsafe_ptr(), length=len(forward))))
     if negative:
         return String("-") + digits
     return digits
@@ -236,9 +236,9 @@ struct FillDialog(Movable, UIDialog):
                 out.append(self.text)
             return out^
         var init_opt = _parse_signed_int(self.initial)
-        var inc_opt = _parse_signed_int(self.increment)
+        var increment_value = _parse_signed_int(self.increment)
         var init_v = init_opt.or_else(0)
-        var inc_v = inc_opt.or_else(0)
+        var increment = increment_value.or_else(0)
         var base = 10
         if self.format_ == 1:
             base = 16
@@ -251,12 +251,12 @@ struct FillDialog(Movable, UIDialog):
             # Width is the widest absolute-value digit count across the
             # whole series so every entry pads to the same length.
             for step in range(n):
-                var v = init_v + step * inc_v
+                var v = init_v + step * increment
                 var w = _digit_width(v, base)
                 if w > min_w:
                     min_w = w
         for step in range(n):
-            var v = init_v + step * inc_v
+            var v = init_v + step * increment
             out.append(_format_int(v, base, min_w))
         return out^
 

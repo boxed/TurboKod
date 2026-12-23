@@ -457,10 +457,10 @@ struct Speller(Movable):
         self._load_idea_dictionaries(project_root)
 
     def _load_idea_dictionaries(mut self, project_root: String):
-        var dict_dir = join_path(
+        var dictionary_dir = join_path(
             join_path(project_root, String(".idea")), String("dictionaries"),
         )
-        var entries = list_directory(dict_dir)
+        var entries = list_directory(dictionary_dir)
         if len(entries) == 0:
             return
         var words = List[String]()
@@ -469,7 +469,7 @@ struct Speller(Movable):
                 continue
             if not name.endswith(".xml"):
                 continue
-            var path = join_path(dict_dir, name)
+            var path = join_path(dictionary_dir, name)
             try:
                 var content = read_file(path)
                 _parse_idea_dict_words(content, words)
@@ -507,18 +507,18 @@ struct Speller(Movable):
         return self._add_global_word(word, library_words_path())
 
     def _add_global_word(mut self, word: String, path: String) -> Bool:
-        var lw = _normalize(word)
-        if len(lw.as_bytes()) == 0:
+        var normalized = _normalize(word)
+        if len(normalized.as_bytes()) == 0:
             return False
-        if self._has(lw):
+        if self._has(normalized):
             if not self.is_loaded():
                 self._base_touch(True)
             return True  # already known — don't dup the file
-        self._base_add(lw)
+        self._base_add(normalized)
         self._base_touch(True)
         if len(path.as_bytes()) == 0:
             return False
-        return _append_to_file(path, lw)
+        return _append_to_file(path, normalized)
 
     def add_project_word(mut self, word: String) -> Bool:
         """Add ``word`` to the project dictionary in memory and on disk.
@@ -530,17 +530,17 @@ struct Speller(Movable):
         right" vs "I, the user, consider this spelled right")."""
         if len(self.project_root.as_bytes()) == 0:
             return False
-        var lw = _normalize(word)
-        if len(lw.as_bytes()) == 0:
+        var normalized = _normalize(word)
+        if len(normalized.as_bytes()) == 0:
             return False
-        if self._has(lw):
+        if self._has(normalized):
             return True  # already known — don't dup the file
-        _ = self.project_words.add(lw.as_bytes())
+        _ = self.project_words.add(normalized.as_bytes())
         self._project_version += 1
         var path = project_dict_path(self.project_root)
         if len(path.as_bytes()) == 0:
             return False
-        return _append_to_file(path, lw)
+        return _append_to_file(path, normalized)
 
     def load_words(mut self, words: List[String]):
         """Test seam: bypass the OS wordlist and load an explicit small
@@ -564,61 +564,61 @@ struct Speller(Movable):
         word as misspelled."""
         if not self.is_loaded():
             return True
-        var lw = _normalize(word)
-        if self._has(lw):
+        var normalized = _normalize(word)
+        if self._has(normalized):
             return True
-        var bytes = lw.as_bytes()
+        var bytes = normalized.as_bytes()
         var length = len(bytes)
         # Possessive / contracted "is": foo's -> foo (also covers it's, he's).
         if length >= 3 and bytes[length - 2] == 0x27 and bytes[length - 1] == 0x73:
-            if self._has(byte_slice(lw, 0, length - 2)):
+            if self._has(byte_slice(normalized, 0, length - 2)):
                 return True
         # Negative contraction "n't": hasn't -> has, wouldn't -> would,
         # didn't -> did. Most English negative contractions follow this
         # pattern; the few that don't (won't, shan't, ain't) fall through
         # to the "'t" stripper below or to the user dictionary.
         if length >= 5 and bytes[length - 3] == 0x6E and bytes[length - 2] == 0x27 and bytes[length - 1] == 0x74:
-            if self._has(byte_slice(lw, 0, length - 3)):
+            if self._has(byte_slice(normalized, 0, length - 3)):
                 return True
         # Bare "'t" contraction: can't -> can, won't -> won. Tighter
         # than n't because two-letter heads (ai't, sh't) are noise.
         if length >= 5 and bytes[length - 2] == 0x27 and bytes[length - 1] == 0x74:
-            if self._has(byte_slice(lw, 0, length - 2)):
+            if self._has(byte_slice(normalized, 0, length - 2)):
                 return True
         # "'re": they're -> they, you're -> you.
         if length >= 5 and bytes[length - 3] == 0x27 and bytes[length - 2] == 0x72 and bytes[length - 1] == 0x65:
-            if self._has(byte_slice(lw, 0, length - 3)):
+            if self._has(byte_slice(normalized, 0, length - 3)):
                 return True
         # "'ve": they've -> they, would've -> would.
         if length >= 5 and bytes[length - 3] == 0x27 and bytes[length - 2] == 0x76 and bytes[length - 1] == 0x65:
-            if self._has(byte_slice(lw, 0, length - 3)):
+            if self._has(byte_slice(normalized, 0, length - 3)):
                 return True
         # "'ll": they'll -> they, you'll -> you.
         if length >= 5 and bytes[length - 3] == 0x27 and bytes[length - 2] == 0x6C and bytes[length - 1] == 0x6C:
-            if self._has(byte_slice(lw, 0, length - 3)):
+            if self._has(byte_slice(normalized, 0, length - 3)):
                 return True
         # "'d": they'd -> they, would'd... rare but cheap to support.
         if length >= 5 and bytes[length - 2] == 0x27 and bytes[length - 1] == 0x64:
-            if self._has(byte_slice(lw, 0, length - 2)):
+            if self._has(byte_slice(normalized, 0, length - 2)):
                 return True
         # Plural: foos -> foo, dishes -> dish
         if length >= 4 and bytes[length - 1] == 0x73:
-            if self._has(byte_slice(lw, 0, length - 1)):
+            if self._has(byte_slice(normalized, 0, length - 1)):
                 return True
             if length >= 5 and bytes[length - 2] == 0x65:
-                if self._has(byte_slice(lw, 0, length - 2)):
+                if self._has(byte_slice(normalized, 0, length - 2)):
                     return True
         # Past tense: walked -> walk, loved -> love
         if length >= 5 and bytes[length - 2] == 0x65 and bytes[length - 1] == 0x64:
-            if self._has(byte_slice(lw, 0, length - 2)):
+            if self._has(byte_slice(normalized, 0, length - 2)):
                 return True
-            if self._has(byte_slice(lw, 0, length - 1)):
+            if self._has(byte_slice(normalized, 0, length - 1)):
                 return True
         # Gerund: walking -> walk, loving -> love
         if length >= 6 and bytes[length - 3] == 0x69 and bytes[length - 2] == 0x6E and bytes[length - 1] == 0x67:
-            if self._has(byte_slice(lw, 0, length - 3)):
+            if self._has(byte_slice(normalized, 0, length - 3)):
                 return True
-            if self._has(byte_slice(lw, 0, length - 3) + String("e")):
+            if self._has(byte_slice(normalized, 0, length - 3) + String("e")):
                 return True
         return False
 
@@ -657,7 +657,7 @@ def find_misspelled_runs(
         var seg = offset
         var byte_offset = offset
         var previous_upper = False
-        var prev2_upper = False
+        var before_previous_upper = False
         var previous_start = -1
         while byte_offset < length:
             var c = codepoint_at(text, byte_offset)
@@ -668,13 +668,13 @@ def find_misspelled_runs(
                         # fooBar: a capital after a lowercase letter.
                         _check_segment(speller, text, seg, byte_offset, out)
                         seg = byte_offset
-                    elif not up and previous_upper and prev2_upper \
+                    elif not up and previous_upper and before_previous_upper \
                             and previous_start > seg:
                         # HTTPServer: the last capital of a run starts
                         # the next word.
                         _check_segment(speller, text, seg, previous_start, out)
                         seg = previous_start
-                prev2_upper = previous_upper
+                before_previous_upper = previous_upper
                 previous_upper = up
                 previous_start = byte_offset
                 byte_offset += c[1]
@@ -710,14 +710,14 @@ def _check_segment(
     # (``hasn't``, which ``check_word`` already handles) or a quote
     # character in code (``f'dryft``, ``'a'+b``): retry each side of every
     # apostrophe on its own and flag only the pieces that still fail.
-    var has_apos = False
+    var has_apostrophe = False
     offset = start
     while offset < end:
         if text.as_bytes()[offset] == 0x27:
-            has_apos = True
+            has_apostrophe = True
             break
         offset += 1
-    if not has_apos:
+    if not has_apostrophe:
         out.append((start, end))
         return
     var piece = start
@@ -793,13 +793,13 @@ def has_spell_noinspection_directive(text: String) -> Bool:
     var length = len(text_bytes)
     var key = String("noinspection")
     var key_bytes = key.as_bytes()
-    var kn = len(key_bytes)
-    if kn > length:
+    var key_length = len(key_bytes)
+    if key_length > length:
         return False
     var offset = 0
-    while offset + kn <= length:
+    while offset + key_length <= length:
         var hit = True
-        for byte_offset in range(kn):
+        for byte_offset in range(key_length):
             if text_bytes[offset + byte_offset] != key_bytes[byte_offset]:
                 hit = False
                 break
@@ -810,7 +810,7 @@ def has_spell_noinspection_directive(text: String) -> Bool:
         # right — ``noinspections`` (sic) or ``xnoinspection`` don't
         # count.
         var ok_left = offset == 0 or not is_ascii_ident_byte(text_bytes[offset - 1])
-        var after = offset + kn
+        var after = offset + key_length
         var ok_right = (
             after < length and (text_bytes[after] == 0x20 or text_bytes[after] == 0x09)
         )
@@ -884,13 +884,13 @@ def _normalize(text: String) -> String:
     while offset < n_bytes:
         var step = codepoint_at(text, offset)
         var cp = step[0]
-        var sz = step[1]
+        var size = step[1]
         var lower_cp = _lower_codepoint(cp)
         # Peek the next codepoint — if it's a combining diacritic that
         # composes with this base letter, emit the precomposed form
         # instead and skip past both. Falls through when the next
         # codepoint isn't a known mark or doesn't combine.
-        var next_i = offset + sz
+        var next_i = offset + size
         if next_i < n_bytes:
             var next_step = codepoint_at(text, next_i)
             var combined = _compose_diacritic(lower_cp, next_step[0])
@@ -899,7 +899,7 @@ def _normalize(text: String) -> String:
                 offset = next_i + next_step[1]
                 continue
         append_utf8(out, lower_cp)
-        offset += sz
+        offset += size
     if len(out) == 0:
         return String("")
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))

@@ -249,9 +249,9 @@ struct Dropdown(Copyable, Movable):
             var label = self.options[index]
             if len(label.as_bytes()) == 0:
                 label = String("(none)")
-            var is_hl = (index == self.highlight)
-            var row_attr = selected_attr if is_hl else attr
-            if is_hl:
+            var is_highlighted = (index == self.highlight)
+            var row_attr = selected_attr if is_highlighted else attr
+            if is_highlighted:
                 # Fill the row so the green band reaches the inner
                 # right edge of the popup, not just under the label.
                 painter.fill(
@@ -358,17 +358,17 @@ struct Dropdown(Copyable, Movable):
         if event.kind != EVENT_MOUSE:
             return DROPDOWN_HIT_NONE
         if self.is_open:
-            var sb = self._bar.handle_mouse(event)
-            if sb >= 0:
-                self._scroll = sb
+            var bar_scroll = self._bar.handle_mouse(event)
+            if bar_scroll >= 0:
+                self._scroll = bar_scroll
                 return DROPDOWN_HIT_POPUP
         # Wheel inside an open popup scrolls the highlight.
         if self.is_open:
-            var pr = self.popup_rect(anchor, container_bounds)
-            if event.button == MOUSE_WHEEL_UP and pr.contains(event.pos):
+            var popup = self.popup_rect(anchor, container_bounds)
+            if event.button == MOUSE_WHEEL_UP and popup.contains(event.pos):
                 self._step(-1)
                 return DROPDOWN_HIT_POPUP
-            if event.button == MOUSE_WHEEL_DOWN and pr.contains(event.pos):
+            if event.button == MOUSE_WHEEL_DOWN and popup.contains(event.pos):
                 self._step(1)
                 return DROPDOWN_HIT_POPUP
         if event.button != MOUSE_BUTTON_LEFT or event.motion:
@@ -378,19 +378,19 @@ struct Dropdown(Copyable, Movable):
                 self.toggle()
                 return DROPDOWN_HIT_BODY
             if self.is_open:
-                var pr = self.popup_rect(anchor, container_bounds)
-                if pr.contains(event.pos):
+                var popup = self.popup_rect(anchor, container_bounds)
+                if popup.contains(event.pos):
                     # Highlight the row under the cursor + arm
                     # tracking; commit happens on release.
-                    var row = event.pos.y - (pr.a.y + 1)
-                    var nrows = len(self.options)
-                    if nrows > _MAX_POPUP_ROWS:
-                        nrows = _MAX_POPUP_ROWS
+                    var row = event.pos.y - (popup.a.y + 1)
+                    var row_count = len(self.options)
+                    if row_count > _MAX_POPUP_ROWS:
+                        row_count = _MAX_POPUP_ROWS
                     var index = self._scroll + row
-                    # ``row < 0`` is the top border; ``row >= nrows`` the
+                    # ``row < 0`` is the top border; ``row >= row_count`` the
                     # bottom border — neither maps to a painted option, but
                     # with ``_scroll > 0`` the index-only guard let them through.
-                    if 0 <= row and row < nrows \
+                    if 0 <= row and row < row_count \
                             and 0 <= index and index < len(self.options):
                         self.highlight = index
                         self._tracking = True
@@ -407,17 +407,17 @@ struct Dropdown(Copyable, Movable):
         self._tracking = False
         if not self.is_open:
             return DROPDOWN_HIT_NONE
-        var pr = self.popup_rect(anchor, container_bounds)
-        if not pr.contains(event.pos):
+        var popup = self.popup_rect(anchor, container_bounds)
+        if not popup.contains(event.pos):
             # Drag-off-and-release cancels the commit, like a button.
             # The popup stays open so the user can keep navigating.
             return DROPDOWN_HIT_POPUP
-        var row = event.pos.y - (pr.a.y + 1)
-        var nrows = len(self.options)
-        if nrows > _MAX_POPUP_ROWS:
-            nrows = _MAX_POPUP_ROWS
+        var row = event.pos.y - (popup.a.y + 1)
+        var row_count = len(self.options)
+        if row_count > _MAX_POPUP_ROWS:
+            row_count = _MAX_POPUP_ROWS
         var index = self._scroll + row
-        if 0 <= row and row < nrows \
+        if 0 <= row and row < row_count \
                 and 0 <= index and index < len(self.options):
             self.highlight = index
             self.index = index

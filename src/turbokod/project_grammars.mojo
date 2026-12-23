@@ -64,11 +64,11 @@ def load_project_grammar_overrides(
     var loaded = load_json_object(path)
     guard case .some(root) = loaded else:
         return out^
-    var exts_v = root.object_get(String("extensions"))
-    if not exts_v or not exts_v.value().is_object():
+    var extensions_value = root.object_get(String("extensions"))
+    if not extensions_value or not extensions_value.value().is_object():
         return out^
-    var exts = exts_v.value().copy()
-    for ref member in exts.obj_v:
+    var extensions = extensions_value.value().copy()
+    for ref member in extensions.obj_v:
         if not member.value.is_string():
             continue
         var ext = member.key
@@ -92,14 +92,14 @@ def write_grammar_overrides(
     ``GrammarRegistry.lookup_override``'s first-match semantics, so a
     duplicate ext added in the UI doesn't silently shadow the original.
     Returns False when there's no project root or the write fails."""
-    var exts = json_object()
+    var extensions = json_object()
     var seen = List[String]()
     for ref override in overrides:
         if len(override.ext.as_bytes()) == 0 or len(override.language_id.as_bytes()) == 0 \
                 or override.ext in seen:
             continue
         seen.append(override.ext)
-        exts.put(override.ext, json_str(override.language_id))
+        extensions.put(override.ext, json_str(override.language_id))
     var root = json_object()
-    root.put(String("extensions"), exts)
+    root.put(String("extensions"), extensions)
     return write_project_config_json(project_root, _GRAMMARS_FILE, root)

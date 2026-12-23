@@ -388,8 +388,8 @@ def test_a_click_lands_on_the_code_grids_cell_under_the_pointer() raises:
     _half_size_code(window)
     assert_true(window.editor_view() == plain.editor_view())
     var target = Point(1 + 25, 1)
-    var pe = Event.mouse_event(target, MOUSE_BUTTON_LEFT, True, False, 0, 1)
-    assert_true(plain.handle_mouse_in_body(pe))
+    var click = Event.mouse_event(target, MOUSE_BUTTON_LEFT, True, False, 0, 1)
+    assert_true(plain.handle_mouse_in_body(click))
     # On screen that grid cell is the right half of screen cell 1 + 12.
     var event = Event.mouse_event(
         Point(1 + 12, 1), MOUSE_BUTTON_LEFT, True, False, 0, 1,

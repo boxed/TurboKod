@@ -139,11 +139,11 @@ def _folder_changes(msgs: List[JsonValue], key: String) -> List[String]:
             "workspace/didChangeWorkspaceFolders",
         ):
             continue
-        var ev = message.object_get(String("params")).value().object_get(
+        var event = message.object_get(String("params")).value().object_get(
             String("event"),
         ).value().copy()
-        var lst = ev.object_get(key).value().copy()
-        for ref element in lst.arr_v:
+        var folders = event.object_get(key).value().copy()
+        for ref element in folders.arr_v:
             out.append(
                 element.object_get(String("uri")).value().as_str(),
             )

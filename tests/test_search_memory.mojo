@@ -52,25 +52,25 @@ def test_find_symbol_reopens_with_the_projects_previous_query() raises:
 
 
 def test_project_find_reopens_with_the_projects_previous_query() raises:
-    var pf = ProjectFind()
-    pf.open(String("/nonexistent-a"))
-    pf.query.set_text(String("needle"))
-    pf.close()
-    pf.open_replace(String("/nonexistent-b"))
-    assert_equal(pf.query.text, String(""))
-    pf.query.set_text(String("pin"))
-    pf.close()
+    var project_find = ProjectFind()
+    project_find.open(String("/nonexistent-a"))
+    project_find.query.set_text(String("needle"))
+    project_find.close()
+    project_find.open_replace(String("/nonexistent-b"))
+    assert_equal(project_find.query.text, String(""))
+    project_find.query.set_text(String("pin"))
+    project_find.close()
     # Back in the first project: its query, selected, and searched again.
-    pf.open(String("/nonexistent-a"))
-    assert_equal(pf.query.text, String("needle"))
-    _assert_all_selected(pf.query)
-    assert_true(pf.searching())
-    pf.close()
+    project_find.open(String("/nonexistent-a"))
+    assert_equal(project_find.query.text, String("needle"))
+    _assert_all_selected(project_find.query)
+    assert_true(project_find.searching())
+    project_find.close()
     # Same project again resumes, still selected.
-    pf.open_replace(String("/nonexistent-a"))
-    assert_equal(pf.query.text, String("needle"))
-    _assert_all_selected(pf.query)
-    pf.close()
+    project_find.open_replace(String("/nonexistent-a"))
+    assert_equal(project_find.query.text, String("needle"))
+    _assert_all_selected(project_find.query)
+    project_find.close()
 
 
 def test_find_needle_is_per_project() raises:

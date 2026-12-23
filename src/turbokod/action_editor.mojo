@@ -76,12 +76,12 @@ struct ActionEditor(Movable, UIDialog):
         return out^
 
     def ui(self) -> UINode:
-        var langs = self.language_options()
+        var languages = self.language_options()
         var shown = List[String]()
         var selection = 0
-        for language_index in range(len(langs)):
-            shown.append(langs[language_index] if len(langs[language_index].as_bytes()) > 0 else String("(any)"))
-            if langs[language_index] == self.language_id:
+        for language_index in range(len(languages)):
+            shown.append(languages[language_index] if len(languages[language_index].as_bytes()) > 0 else String("(any)"))
+            if languages[language_index] == self.language_id:
                 selection = language_index
         var rows = List[UINode]()
         rows.append(ui_row(String("Language"), ui_choice(String("language"), shown^, selection)))
@@ -107,10 +107,10 @@ struct ActionEditor(Movable, UIDialog):
 
     def ui_set(mut self, key: String, value: String):
         if key == String("language"):
-            var langs = self.language_options()
+            var languages = self.language_options()
             var language_index = ui_int(value)
-            if language_index >= 0 and language_index < len(langs):
-                self.language_id = langs[language_index]
+            if language_index >= 0 and language_index < len(languages):
+                self.language_id = languages[language_index]
         elif key == String("program"):
             self.program = value
         elif key == String("args"):

@@ -263,10 +263,10 @@ struct DirBrowser(Movable):
         """
         var face = Attr(BLACK, GREEN)
         for jump_button_index in range(len(self._jump_buttons)):
-            var bx = jump_button_x(self._jump_buttons, jump_button_index, row.a.x)
-            if bx >= row.b.x:
+            var button_x = jump_button_x(self._jump_buttons, jump_button_index, row.a.x)
+            if button_x >= row.b.x:
                 break
-            self._jump_buttons[jump_button_index].move_to(bx, row.a.y)
+            self._jump_buttons[jump_button_index].move_to(button_x, row.a.y)
             paint_shadow_button(
                 canvas, self._jump_buttons[jump_button_index], face, LIGHT_GRAY, row.b.x,
             )
@@ -463,9 +463,9 @@ struct DirBrowser(Movable):
         parent shortcut once" behavior most users expect."""
         if event.kind != EVENT_MOUSE:
             return -1
-        var sb = self._bar.handle_mouse(event)
-        if sb >= 0:
-            self.scroll = sb
+        var bar_scroll = self._bar.handle_mouse(event)
+        if bar_scroll >= 0:
+            self.scroll = bar_scroll
             return -2
         if event.pressed and not event.motion:
             if picker_wheel_scroll(

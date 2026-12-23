@@ -103,9 +103,9 @@ struct SymbolPick(Movable):
         if not self.active \
                 or self.selected < 0 or self.selected >= len(self.matched):
             return
-        var sym = self.entries[self.matched[self.selected]]
-        self.selected_line = sym.line
-        self.selected_character = sym.character
+        var symbol = self.entries[self.matched[self.selected]]
+        self.selected_line = symbol.line
+        self.selected_character = symbol.character
         self.submitted = True
 
 

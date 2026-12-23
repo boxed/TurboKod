@@ -524,9 +524,9 @@ def tk_remote_poll(handles_ptr: Int, n: Int) abi("C") -> Int:
     windows included — since the answers are about all of them. Returns
     how many requests were answered."""
     var desks = List[Int]()
-    var hp = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=handles_ptr)
+    var out = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=handles_ptr)
     for handle_index in range(n):
-        var handle = hp[unsafe_offset=handle_index]
+        var handle = out[unsafe_offset=handle_index]
         if handle != 0:
             desks.append(handle)
     return remote_poll(desks)
@@ -541,9 +541,9 @@ def tk_remote_ask(
     "needs you" to the phones. The answer line into ``out_ptr`` (the
     buffer contract of every JSON call)."""
     var desks = List[Int]()
-    var hp = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=handles_ptr)
+    var out = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=handles_ptr)
     for handle_index in range(n):
-        var handle = hp[unsafe_offset=handle_index]
+        var handle = out[unsafe_offset=handle_index]
         if handle != 0:
             desks.append(handle)
     var answer = remote_respond(desks, string_from_address(req_ptr, req_len))
@@ -833,12 +833,12 @@ def tk_theme_palette(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     table, so this is how a theme retints the whole native UI."""
     if handle == 0 or out_ptr == 0 or cap <= 0:
         return 0
-    var op = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
+    var out = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     var length = len(_desk(handle)[].active_theme.palette)
     if length > cap:
         length = cap
     for slot in range(length):
-        op[unsafe_offset=slot] = _desk(handle)[].active_theme.palette[slot]
+        out[unsafe_offset=slot] = _desk(handle)[].active_theme.palette[slot]
     return length
 
 
@@ -924,14 +924,14 @@ def tk_font_area_size(handle: Int, slot: Int) abi("C") -> Int:
 
 
 @export
-def tk_desktop_set_area_scale(handle: Int, slot: Int, w_milli: Int, h_milli: Int) abi("C"):
+def tk_desktop_set_area_scale(handle: Int, slot: Int, width_milli: Int, height_milli: Int) abi("C"):
     """Area ``slot``'s cell in thousandths of the screen's cell, measured by
     the host from the area's font at ``tk_font_area_size`` (1000 x 1000
     when it has no size of its own). Panes in that area lay out a grid of
     those cells (``Canvas.place_sub_grid``)."""
     if handle == 0:
         return
-    _desk(handle)[].set_area_scale(slot, w_milli, h_milli)
+    _desk(handle)[].set_area_scale(slot, width_milli, height_milli)
 
 
 @export
@@ -1639,8 +1639,8 @@ def tk_desktop_menu_snapshot(handle: Int, out_ptr: Int, cap: Int) abi("C") -> In
         _snap_flag(buffer, m.is_system)
         _snap_flag(buffer, m.right_aligned)
         buffer.append(UInt8(0x0A))
-        for ii in range(len(m.items)):
-            ref it = m.items[ii]
+        for item_index in range(len(m.items)):
+            ref it = m.items[item_index]
             buffer.append(UInt8(0x49))  # 'I'
             _snap_field(buffer, it.label)
             _snap_field(buffer, it.action)
@@ -1991,16 +1991,16 @@ def tk_desktop_status_layout(handle: Int, out_ptr: Int, cap: Int) abi("C") -> In
     ref desktop = _desk(handle)[]
     if desktop._fullscreen_modal_active():
         return 0
-    ref sb = desktop.status_bar
+    ref status_bar = desktop.status_bar
     var targets = json_array()
-    for ref tab_hit in sb._tab_hits:
+    for ref tab_hit in status_bar._tab_hits:
         var array = json_array()
         array.append(json_int(tab_hit.start_x))
         array.append(json_int(tab_hit.end_x))
-        array.append(json_bool(tab_hit.index == sb.active_tab))
+        array.append(json_bool(tab_hit.index == status_bar.active_tab))
         targets.append(array)
-    var git = _json_span(sb._git_start_x, sb._git_end_x)
-    var msg = _json_span(sb._message_start_x, sb._message_end_x)
+    var git = _json_span(status_bar._git_start_x, status_bar._git_end_x)
+    var msg = _json_span(status_bar._message_start_x, status_bar._message_end_x)
     var object = json_object()
     object.put(String("git"), git)
     object.put(String("message"), msg)
@@ -2197,16 +2197,16 @@ def _tree_stamp(ref tree: FileTree, screen: Rect, which: Int) -> Int:
     """Folds everything ``_tree_json`` reads into one Int (FNV-1a over
     the fields): the listing's version, selection, focus and rect."""
     var r = tree.content_rect(screen)
-    var hsh = fnv_int(fnv_start(), which)
-    hsh = fnv_int(hsh, tree.entries_version)
-    hsh = fnv_int(hsh, tree.selected)
-    hsh = fnv_int(hsh, 1 if tree.focused else 0)
-    hsh = fnv_int(hsh, r.a.x)
-    hsh = fnv_int(hsh, r.a.y)
-    hsh = fnv_int(hsh, r.width())
-    hsh = fnv_int(hsh, r.height())
+    var hash = fnv_int(fnv_start(), which)
+    hash = fnv_int(hash, tree.entries_version)
+    hash = fnv_int(hash, tree.selected)
+    hash = fnv_int(hash, 1 if tree.focused else 0)
+    hash = fnv_int(hash, r.a.x)
+    hash = fnv_int(hash, r.a.y)
+    hash = fnv_int(hash, r.width())
+    hash = fnv_int(hash, r.height())
     # Never 0: that's "no tree".
-    return Int(hsh | 1)
+    return Int(hash | 1)
 
 
 @export
@@ -2664,37 +2664,37 @@ def tk_desktop_review(
     if handle == 0:
         return 0
     ref desktop = _desk(handle)[]
-    ref rv = desktop.review
+    ref review = desktop.review
     var object = json_object()
     if desktop.native_review_picker():
         object.put(String("mode"), json_str(String("picker")))
-        object.put(String("tab"), json_int(rv.picker_tab))
-        object.put(String("labels"), json_string_array(rv.picker_labels))
+        object.put(String("tab"), json_int(review.picker_tab))
+        object.put(String("labels"), json_string_array(review.picker_labels))
         var pushed = json_array()
-        for ref pushed_row in rv.picker_pushed:
+        for ref pushed_row in review.picker_pushed:
             pushed.append(json_bool(pushed_row))
         object.put(String("pushed"), pushed)
-        object.put(String("cursor"), json_int(max(rv.picker_list.selected, 0)))
+        object.put(String("cursor"), json_int(max(review.picker_list.selected, 0)))
         return _write_out(encode_json(object), out_ptr, cap)
     if not desktop.native_review_reviewing():
         return 0
     object.put(String("mode"), json_str(String("reviewing")))
-    object.put(String("title"), json_str(rv.title))
+    object.put(String("title"), json_str(review.title))
     var files = json_array()
-    for file_index in range(rv.file_count()):
+    for file_index in range(review.file_count()):
         var f = json_array()
-        f.append(json_str(rv.files[file_index].path))
-        f.append(json_bool(rv.files[file_index].added))
-        f.append(json_bool(rv.files[file_index].deleted))
+        f.append(json_str(review.files[file_index].path))
+        f.append(json_bool(review.files[file_index].added))
+        f.append(json_bool(review.files[file_index].deleted))
         files.append(f)
     object.put(String("files"), files)
-    object.put(String("cur_file"), json_int(rv.current_file))
-    object.put(String("change_index"), json_int(rv.change_index))
-    object.put(String("change_total"), json_int(rv.change_total))
+    object.put(String("cur_file"), json_int(review.current_file))
+    object.put(String("change_index"), json_int(review.change_index))
+    object.put(String("change_total"), json_int(review.change_total))
     var p = desktop.native_review_progress()
     object.put(String("num"), json_int(p[0]))
     object.put(String("den"), json_int(p[1]))
-    object.put(String("editable"), json_bool(rv.is_editable()))
+    object.put(String("editable"), json_bool(review.is_editable()))
     var bar = json_object()
     bar.put(String("x"), json_int(0))
     # Two rows: the toolbar row plus the one ``_review_body_rect`` keeps
@@ -2888,30 +2888,30 @@ def _git_state_json(mut desktop: Desktop) -> String:
     object.put(String("tests_title"), json_str(g.native_tests_title()))
     object.put(String("flash"), json_str(g.flash_message))
     var hints = json_array()
-    var hl = g.hints()
-    for ref highlight in hl:
+    var hint_lines = g.hints()
+    for ref hint in hint_lines:
         var array = json_array()
-        array.append(json_str(highlight.keys))
-        array.append(json_str(highlight.label))
-        array.append(json_int(Int(highlight.key)))
-        array.append(json_int(Int(highlight.mods)))
-        array.append(json_bool(highlight.button))
+        array.append(json_str(hint.keys))
+        array.append(json_str(hint.label))
+        array.append(json_int(Int(hint.key)))
+        array.append(json_int(Int(hint.mods)))
+        array.append(json_bool(hint.button))
         hints.append(array)
     object.put(String("hints"), hints)
     object.put(String("status"), json_str(g.status_message))
-    var ov = json_object()
-    ov.put(String("kind"), json_str(g.native_overlay_kind()))
-    ov.put(String("message"), json_str(g.overlay_message))
-    ov.put(String("action"), json_str(g.overlay_action))
-    ov.put(String("text"), json_str(g.native_overlay_text()))
-    ov.put(String("output"), json_str(g.overlay_output))
+    var override = json_object()
+    override.put(String("kind"), json_str(g.native_overlay_kind()))
+    override.put(String("message"), json_str(g.overlay_message))
+    override.put(String("action"), json_str(g.overlay_action))
+    override.put(String("text"), json_str(g.native_overlay_text()))
+    override.put(String("output"), json_str(g.overlay_output))
     # The output overlay has the hooks' test results to flip back to.
-    ov.put(String("tests"), json_bool(g.native_tests_available()))
-    ov.put(String("remotes"), json_string_array(g._remotes))
-    ov.put(String("remote_sel"), json_int(g._remote_selection))
-    ov.put(String("prefix"), json_str(g.native_typed_prefix()))
-    ov.put(String("into_main"), json_bool(g.native_merge_branch_is_main()))
-    object.put(String("overlay"), ov)
+    override.put(String("tests"), json_bool(g.native_tests_available()))
+    override.put(String("remotes"), json_string_array(g._remotes))
+    override.put(String("remote_sel"), json_int(g._remote_selection))
+    override.put(String("prefix"), json_str(g.native_typed_prefix()))
+    override.put(String("into_main"), json_bool(g.native_merge_branch_is_main()))
+    object.put(String("overlay"), override)
     return encode_json(object)
 
 
@@ -2928,12 +2928,12 @@ def _panel_json(ref desktop: Desktop, ref panel: RightPanel, pane: Int) -> JsonV
     object.put(String("rows"), rows)
     var spans = json_array()
     for ref highlight in panel.highlights:
-        var sp = json_array()
-        sp.append(json_int(highlight.row))
-        sp.append(json_int(highlight.col_start))
-        sp.append(json_int(highlight.col_end))
-        sp.append(json_int(_attr_rgb(desktop, highlight.attr, True)))
-        spans.append(sp)
+        var span_json = json_array()
+        span_json.append(json_int(highlight.row))
+        span_json.append(json_int(highlight.col_start))
+        span_json.append(json_int(highlight.col_end))
+        span_json.append(json_int(_attr_rgb(desktop, highlight.attr, True)))
+        spans.append(span_json)
     object.put(String("spans"), spans)
     return object^
 
@@ -3030,14 +3030,14 @@ def tk_desktop_git_open(
 
 @export
 def tk_desktop_git_answer(
-    handle: Int, cptr: Int, clen: Int, tptr: Int, tlen: Int,
+    handle: Int, command_ptr: Int, command_len: Int, text_ptr: Int, text_len: Int,
 ) abi("C"):
     """Answer the git view's overlay: ``ok`` / ``cancel`` / ``merge`` /
     ``rebase``, with the message, remote index or typed prefix as text."""
     if handle == 0:
         return
     _desk(handle)[].native_git_answer(
-        string_from_address(cptr, clen), string_from_address(tptr, tlen),
+        string_from_address(command_ptr, command_len), string_from_address(text_ptr, text_len),
     )
 
 

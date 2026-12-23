@@ -169,9 +169,9 @@ def test_tab_cell_byte_converters_match_put_text() raises:
     assert_equal(utf8_byte_of_cell(line, 4), 1)
 
     # Agreement with the painter's own byte→cell map and with put_text.
-    var cm = utf8_byte_cell_map(line)
-    assert_equal(cm[0], 0)
-    assert_equal(cm[1], 4)
+    var cell_map = utf8_byte_cell_map(line)
+    assert_equal(cell_map[0], 0)
+    assert_equal(cell_map[1], 4)
     assert_equal(text_cells(line), 7)  # 4-cell tab + "gcc"
     var canvas = Canvas(20, 1)
     _ = canvas.put_text(Point(0, 0), line, default_attr())
@@ -195,10 +195,10 @@ def test_tab_cell_byte_converters_match_put_text() raises:
     assert_equal(gut.get(10, 0).glyph, String("g"))  # 'g' a full 4 past 6
     # Painter passes its paint origin as tab_base automatically, so editor
     # content tabs align to the text's own left edge regardless of gutter.
-    var pc = Canvas(20, 1)
-    var pnt = Painter(Rect(6, 0, 20, 1))
-    _ = pnt.put_text(pc, Point(6, 0), line, default_attr())
-    assert_equal(pc.get(10, 0).glyph, String("g"))
+    var panel_canvas = Canvas(20, 1)
+    var painter = Painter(Rect(6, 0, 20, 1))
+    _ = painter.put_text(panel_canvas, Point(6, 0), line, default_attr())
+    assert_equal(panel_canvas.get(10, 0).glyph, String("g"))
 
 
 def test_paint_title_commands_renders_separator_and_labels() raises:
@@ -387,19 +387,19 @@ def test_focus_changes_keep_window_list_order_stable() raises:
     """Repeated focus changes must not reshuffle ``windows``; only ``z_order``
     moves. This is what keeps Ctrl+N bindings (and the Window menu items)
     pointing at the same windows across rapid focus changes."""
-    var wm = WindowManager()
-    wm.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
-    wm.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
-    wm.add(Window(String("c"), Rect(0, 1, 20, 5), List[String]()))
-    wm.focus_by_index(0)
-    wm.focus_by_index(2)
-    wm.focus_by_index(1)
-    wm.focus_by_index(0)
-    assert_equal(wm.windows[0].title, String("a"))
-    assert_equal(wm.windows[1].title, String("b"))
-    assert_equal(wm.windows[2].title, String("c"))
+    var manager = WindowManager()
+    manager.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
+    manager.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
+    manager.add(Window(String("c"), Rect(0, 1, 20, 5), List[String]()))
+    manager.focus_by_index(0)
+    manager.focus_by_index(2)
+    manager.focus_by_index(1)
+    manager.focus_by_index(0)
+    assert_equal(manager.windows[0].title, String("a"))
+    assert_equal(manager.windows[1].title, String("b"))
+    assert_equal(manager.windows[2].title, String("c"))
     # z-order tail is the most recently focused window.
-    assert_equal(wm.z_order[len(wm.z_order) - 1], 0)
+    assert_equal(manager.z_order[len(manager.z_order) - 1], 0)
 
 
 def test_cmd_w_closes_focused_window() raises:
@@ -435,12 +435,12 @@ def test_menu_items_get_shortcut_text_after_refresh() raises:
             file_index = menu_index
             break
     assert_true(file_index >= 0)
-    var fm = desktop.menu_bar.menus[file_index].copy()
-    assert_equal(fm.items[0].shortcut, String("Cmd+S"))
-    assert_equal(fm.items[1].shortcut, String("Cmd+Q"))
-    assert_equal(fm.items[2].shortcut, String("Cmd+W"))
+    var file_menu = desktop.menu_bar.menus[file_index].copy()
+    assert_equal(file_menu.items[0].shortcut, String("Cmd+S"))
+    assert_equal(file_menu.items[1].shortcut, String("Cmd+Q"))
+    assert_equal(file_menu.items[2].shortcut, String("Cmd+W"))
     # Item with no registered hotkey: empty.
-    assert_equal(fm.items[3].shortcut, String(""))
+    assert_equal(file_menu.items[3].shortcut, String(""))
 
 
 def test_cmd_s_via_modify_other_keys_triggers_save_hotkey() raises:
@@ -767,23 +767,23 @@ def test_menu_drag_release_on_item_triggers() raises:
     items.append(MenuItem(String("Quit"), APP_QUIT_ACTION))
     bar.add(Menu(String("File"), items^))
     var rects = bar._layout(80)
-    var fx = (rects[0].a.x + rects[0].b.x) // 2
+    var file_x = (rects[0].a.x + rects[0].b.x) // 2
     # Press on File — opens the menu, starts tracking.
-    var press = Event.mouse_event(Point(fx, 0), MOUSE_BUTTON_LEFT, True, False)
+    var press = Event.mouse_event(Point(file_x, 0), MOUSE_BUTTON_LEFT, True, False)
     _ = bar.handle_mouse(press, 80)
     assert_equal(bar.open_index, 0)
     assert_true(bar.tracking)
     # Drag onto the second item in the dropdown.
-    var dr = bar._dropdown_rect(80)
-    var item_y = dr.a.y + 1 + 1   # row 1 inside the dropdown = "Quit"
+    var dropdown = bar._dropdown_rect(80)
+    var item_y = dropdown.a.y + 1 + 1   # row 1 inside the dropdown = "Quit"
     var drag = Event.mouse_event(
-        Point(dr.a.x + 2, item_y), MOUSE_BUTTON_LEFT, True, True,
+        Point(dropdown.a.x + 2, item_y), MOUSE_BUTTON_LEFT, True, True,
     )
     _ = bar.handle_mouse(drag, 80)
     assert_equal(bar.selected_item, 1)
     # Release on the dragged-onto item triggers it.
     var release = Event.mouse_event(
-        Point(dr.a.x + 2, item_y), MOUSE_BUTTON_LEFT, False, False,
+        Point(dropdown.a.x + 2, item_y), MOUSE_BUTTON_LEFT, False, False,
     )
     var r = bar.handle_mouse(release, 80)
     assert_true(r.action)
@@ -800,15 +800,15 @@ def test_menu_drag_release_outside_closes() raises:
     items.append(MenuItem(String("Save"), EDITOR_SAVE))
     bar.add(Menu(String("File"), items^))
     var rects = bar._layout(80)
-    var fx = (rects[0].a.x + rects[0].b.x) // 2
+    var file_x = (rects[0].a.x + rects[0].b.x) // 2
     _ = bar.handle_mouse(
-        Event.mouse_event(Point(fx, 0), MOUSE_BUTTON_LEFT, True, False), 80,
+        Event.mouse_event(Point(file_x, 0), MOUSE_BUTTON_LEFT, True, False), 80,
     )
     assert_true(bar.is_open())
     assert_true(bar.tracking)
     # Drag well below the dropdown, then release there.
-    var dr = bar._dropdown_rect(80)
-    var off = Point(dr.b.x + 5, dr.b.y + 5)
+    var dropdown = bar._dropdown_rect(80)
+    var off = Point(dropdown.b.x + 5, dropdown.b.y + 5)
     _ = bar.handle_mouse(
         Event.mouse_event(off, MOUSE_BUTTON_LEFT, True, True), 80,
     )
@@ -830,31 +830,31 @@ def test_menu_click_then_click_flow() raises:
     items.append(MenuItem(String("Save"), EDITOR_SAVE))
     bar.add(Menu(String("File"), items^))
     var rects = bar._layout(80)
-    var fx = (rects[0].a.x + rects[0].b.x) // 2
+    var file_x = (rects[0].a.x + rects[0].b.x) // 2
     # First click: press + release on File. Menu opens, tracking clears on
     # release.
     _ = bar.handle_mouse(
-        Event.mouse_event(Point(fx, 0), MOUSE_BUTTON_LEFT, True, False), 80,
+        Event.mouse_event(Point(file_x, 0), MOUSE_BUTTON_LEFT, True, False), 80,
     )
     assert_true(bar.tracking)
     _ = bar.handle_mouse(
-        Event.mouse_event(Point(fx, 0), MOUSE_BUTTON_LEFT, False, False), 80,
+        Event.mouse_event(Point(file_x, 0), MOUSE_BUTTON_LEFT, False, False), 80,
     )
     assert_equal(bar.open_index, 0)
     assert_false(bar.tracking)
     # Second click: press on the dropdown item highlights + re-arms tracking
     # but does NOT fire; the release is what runs the action.
-    var dr = bar._dropdown_rect(80)
-    var item_y = dr.a.y + 1
+    var dropdown = bar._dropdown_rect(80)
+    var item_y = dropdown.a.y + 1
     var press = bar.handle_mouse(
-        Event.mouse_event(Point(dr.a.x + 2, item_y), MOUSE_BUTTON_LEFT, True, False),
+        Event.mouse_event(Point(dropdown.a.x + 2, item_y), MOUSE_BUTTON_LEFT, True, False),
         80,
     )
     assert_false(press.action)
     assert_true(bar.tracking)
     assert_true(bar.is_open())
     var r = bar.handle_mouse(
-        Event.mouse_event(Point(dr.a.x + 2, item_y), MOUSE_BUTTON_LEFT, False, False),
+        Event.mouse_event(Point(dropdown.a.x + 2, item_y), MOUSE_BUTTON_LEFT, False, False),
         80,
     )
     assert_true(r.action)
@@ -886,10 +886,10 @@ def test_paint_editor_region_does_not_mutate_minimap_spell_state() raises:
     desktop.open_file_at(path, 0, 0, screen)
     # Deterministic dictionary (don't depend on /usr/share/dict): "flarbnik"
     # is absent so it's flagged; "this"/"here" are present so they aren't.
-    var dict = List[String]()
-    dict.append(String("this"))
-    dict.append(String("here"))
-    desktop.speller.load_words(dict)
+    var dictionary = List[String]()
+    dictionary.append(String("this"))
+    dictionary.append(String("here"))
+    desktop.speller.load_words(dictionary)
     desktop.paint(canvas, screen)
     desktop.paint(canvas, screen)
     var window = -1
@@ -900,8 +900,8 @@ def test_paint_editor_region_does_not_mutate_minimap_spell_state() raises:
     assert_true(_has_spell_mark(desktop.windows.windows[window].editor))  # mark present
 
     # Simulate "Add to dictionary": the word becomes known + spell invalidated.
-    dict.append(String("flarbnik"))
-    desktop.speller.load_words(dict)
+    dictionary.append(String("flarbnik"))
+    desktop.speller.load_words(dictionary)
     desktop.windows.windows[window].editor.invalidate_spell()
     # Still marked until a main paint re-derives it — the gutter on screen
     # still shows the mark at this point, which is fine.
@@ -925,39 +925,39 @@ def test_status_bar_tab_hit_test() raises:
     """Painting the bar captures per-tab rects; ``hit_test_tab`` then
     routes a click on each tab to its index, and a click outside
     the strip to -1."""
-    var sb = StatusBar()
+    var status_bar = StatusBar()
     var tabs = List[StatusTab]()
     tabs.append(StatusTab(String("tests"), False, False))
     tabs.append(StatusTab(String("main"), False, False))
-    sb.set_tabs(tabs^, 0)
+    status_bar.set_tabs(tabs^, 0)
     var canvas = Canvas(80, 10)
-    sb.paint(canvas, Rect(0, 0, 80, 10))
+    status_bar.paint(canvas, Rect(0, 0, 80, 10))
     var y = 9   # screen.b.y - 1
     var b = Rect(0, 0, 80, 10)
     # " tests " covers columns 2..8 (1 padding + 1 separator before it),
     # then a one-column gap, then " main " covers 10..15.
-    assert_equal(sb.hit_test_tab(Point(1, y), b), -1)
-    assert_equal(sb.hit_test_tab(Point(2, y), b), 0)
-    assert_equal(sb.hit_test_tab(Point(8, y), b), 0)
-    assert_equal(sb.hit_test_tab(Point(9, y), b), -1)
-    assert_equal(sb.hit_test_tab(Point(10, y), b), 1)
-    assert_equal(sb.hit_test_tab(Point(15, y), b), 1)
-    assert_equal(sb.hit_test_tab(Point(16, y), b), -1)
+    assert_equal(status_bar.hit_test_tab(Point(1, y), b), -1)
+    assert_equal(status_bar.hit_test_tab(Point(2, y), b), 0)
+    assert_equal(status_bar.hit_test_tab(Point(8, y), b), 0)
+    assert_equal(status_bar.hit_test_tab(Point(9, y), b), -1)
+    assert_equal(status_bar.hit_test_tab(Point(10, y), b), 1)
+    assert_equal(status_bar.hit_test_tab(Point(15, y), b), 1)
+    assert_equal(status_bar.hit_test_tab(Point(16, y), b), -1)
     # Clicks on a different row never hit a tab.
-    assert_equal(sb.hit_test_tab(Point(2, 0), Rect(0, 0, 80, 10)), -1)
+    assert_equal(status_bar.hit_test_tab(Point(2, 0), Rect(0, 0, 80, 10)), -1)
 
 
 def test_status_bar_paints_branch_left_of_git_indicators() raises:
     """The git cluster reads left-to-right as branch, then the dirty
     dot, then the unpushed count — and a click anywhere across it
     (branch name included) opens the git view."""
-    var sb = StatusBar()
-    sb.git_branch = String("main")
-    sb.git_dirty = True
-    sb.git_unpushed = 2
+    var status_bar = StatusBar()
+    status_bar.git_branch = String("main")
+    status_bar.git_dirty = True
+    status_bar.git_unpushed = 2
     var canvas = Canvas(80, 10)
     var screen = Rect(0, 0, 80, 10)
-    sb.paint(canvas, screen)
+    status_bar.paint(canvas, screen)
     var y = 9   # screen.b.y - 1
     # No F-key items on this bar, so the cluster starts at column 1.
     assert_equal(canvas.get(1, y).glyph, String("m"))
@@ -966,7 +966,7 @@ def test_status_bar_paints_branch_left_of_git_indicators() raises:
     # Then the dirty dot, after a two-column gap.
     assert_equal(canvas.get(7, y).glyph, String("●"))
     # A click on the branch name is a click on the cluster.
-    assert_true(sb.hit_test_git(Point(1, y), screen))
+    assert_true(status_bar.hit_test_git(Point(1, y), screen))
     # A bar with no repo behind it paints nothing and takes no clicks.
     var clean = StatusBar()
     var canvas2 = Canvas(80, 10)
@@ -2067,18 +2067,18 @@ def test_opening_a_picker_over_another_hands_it_the_keyboard() raises:
 def test_a_one_off_status_message_holds_the_slot_for_a_while() raises:
     # The LSP and DAP indicators rewrite the slot every frame; they wait
     # while this says so, or an on-save result is gone before it's seen.
-    var sb = StatusBar()
+    var status_bar = StatusBar()
     var now = monotonic_ms()
-    assert_false(sb.holds_message(now))
-    sb.set_message(String("on-save: ruff exit 2"), Attr(BLACK, LIGHT_GRAY))
-    assert_true(sb.holds_message(now))
-    assert_false(sb.holds_message(now + 60_000))
+    assert_false(status_bar.holds_message(now))
+    status_bar.set_message(String("on-save: ruff exit 2"), Attr(BLACK, LIGHT_GRAY))
+    assert_true(status_bar.holds_message(now))
+    assert_false(status_bar.holds_message(now + 60_000))
     # An indicator's own message never holds off the next refresh.
-    sb.set_message(
+    status_bar.set_message(
         String("LSP[python]: ready"), Attr(BLACK, LIGHT_GRAY),
         owner=String("lsp"),
     )
-    assert_false(sb.holds_message(now))
+    assert_false(status_bar.holds_message(now))
 
 
 def main() raises:

@@ -141,11 +141,11 @@ def extract_python_traceback_links(line: String) -> List[LinkHit]:
             var path_cell_count = 0
             var found_quote = False
             while p < length:
-                var pb = Int(bytes[p])
-                if pb == 0x22:
+                var previous_byte = Int(bytes[p])
+                if previous_byte == 0x22:
                     found_quote = True
                     break
-                if (pb & 0xC0) != 0x80:
+                if (previous_byte & 0xC0) != 0x80:
                     path_cell_count += char_width(codepoint_at(line, p)[0])
                 p += 1
             if not found_quote:
@@ -243,49 +243,49 @@ def extract_path_line_links(line: String) -> List[LinkHit]:
     # Current path-token state, or tok_start_byte < 0 when between
     # tokens. Cells are tracked alongside bytes so a multibyte filename
     # still yields correct screen offsets.
-    var tok_start_byte = -1
-    var tok_start_cell = 0
-    var tok_has_dot = False
-    var tok_last_dot_byte = -1
-    var tok_double_slash = False
-    var tok_previous_slash = False
+    var token_start_byte = -1
+    var token_start_cell = 0
+    var token_has_dot = False
+    var token_last_dot_byte = -1
+    var token_double_slash = False
+    var token_previous_slash = False
     while offset < length:
         var b = Int(bytes[offset])
         if _is_path_byte(b):
-            if tok_start_byte < 0:
-                tok_start_byte = offset
-                tok_start_cell = cell
-                tok_has_dot = False
-                tok_last_dot_byte = -1
-                tok_double_slash = False
-                tok_previous_slash = False
+            if token_start_byte < 0:
+                token_start_byte = offset
+                token_start_cell = cell
+                token_has_dot = False
+                token_last_dot_byte = -1
+                token_double_slash = False
+                token_previous_slash = False
             if b == 0x2E:  # '.'
-                tok_has_dot = True
-                tok_last_dot_byte = offset
+                token_has_dot = True
+                token_last_dot_byte = offset
             if b == 0x2F:  # '/'
-                if tok_previous_slash:
-                    tok_double_slash = True
-                tok_previous_slash = True
+                if token_previous_slash:
+                    token_double_slash = True
+                token_previous_slash = True
             else:
-                tok_previous_slash = False
+                token_previous_slash = False
             if (b & 0xC0) != 0x80:
                 cell += char_width(codepoint_at(line, offset)[0])
             offset += 1
             continue
-        if b == 0x3A and tok_start_byte >= 0:  # ':'
-            var tok_end_byte = offset
+        if b == 0x3A and token_start_byte >= 0:  # ':'
+            var token_end_byte = offset
             # Extension after the last dot: 1..8 ASCII alphanumerics.
             var ext_ok = False
-            if tok_has_dot and not tok_double_slash \
-                    and tok_last_dot_byte + 1 < tok_end_byte:
-                var ext_len = tok_end_byte - (tok_last_dot_byte + 1)
+            if token_has_dot and not token_double_slash \
+                    and token_last_dot_byte + 1 < token_end_byte:
+                var ext_len = token_end_byte - (token_last_dot_byte + 1)
                 if ext_len >= 1 and ext_len <= 8:
                     ext_ok = True
-                    for e in range(tok_last_dot_byte + 1, tok_end_byte):
-                        var eb = Int(bytes[e])
-                        var is_alnum = (eb >= 0x30 and eb <= 0x39) \
-                            or (eb >= 0x41 and eb <= 0x5A) \
-                            or (eb >= 0x61 and eb <= 0x7A)
+                    for e in range(token_last_dot_byte + 1, token_end_byte):
+                        var end_byte = Int(bytes[e])
+                        var is_alnum = (end_byte >= 0x30 and end_byte <= 0x39) \
+                            or (end_byte >= 0x41 and end_byte <= 0x5A) \
+                            or (end_byte >= 0x61 and end_byte <= 0x7A)
                         if not is_alnum:
                             ext_ok = False
                             break
@@ -295,25 +295,25 @@ def extract_path_line_links(line: String) -> List[LinkHit]:
                 var digit_start = p
                 var line_no = scan_decimal(bytes, p)
                 if line_no >= 0:
-                    var path = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(tok_start_byte), length=tok_end_byte - tok_start_byte)))
+                    var path = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(token_start_byte), length=token_end_byte - token_start_byte)))
                     # ``cell`` sits on the colon. Span = colon (1) plus
                     # the digits (all ASCII, one cell each).
                     var digit_count = p - digit_start
                     var span_end_cell = cell + 1 + digit_count
                     out.append(LinkHit(
-                        tok_start_cell, span_end_cell, path, line_no, False,
+                        token_start_cell, span_end_cell, path, line_no, False,
                     ))
                     cell = span_end_cell
                     offset = p
-                    tok_start_byte = -1
+                    token_start_byte = -1
                     continue
             # Colon that didn't complete a link ends the token.
-            tok_start_byte = -1
+            token_start_byte = -1
             cell += 1
             offset += 1
             continue
         # Any other byte ends the current token.
-        tok_start_byte = -1
+        token_start_byte = -1
         if (b & 0xC0) != 0x80:
             cell += char_width(codepoint_at(line, offset)[0])
         offset += 1
@@ -364,10 +364,10 @@ def extract_url_links(line: String) -> List[LinkHit]:
             # Don't match mid-word (e.g. the "http" inside "xhttp").
             var previous_alnum = False
             if offset > 0:
-                var pb = Int(bytes[offset - 1])
-                previous_alnum = (pb >= 0x30 and pb <= 0x39) \
-                    or (pb >= 0x41 and pb <= 0x5A) \
-                    or (pb >= 0x61 and pb <= 0x7A)
+                var previous_byte = Int(bytes[offset - 1])
+                previous_alnum = (previous_byte >= 0x30 and previous_byte <= 0x39) \
+                    or (previous_byte >= 0x41 and previous_byte <= 0x5A) \
+                    or (previous_byte >= 0x61 and previous_byte <= 0x7A)
             var scheme_len = 0
             if not previous_alnum and offset + 7 <= length \
                     and bytes[offset + 1] == 0x74 and bytes[offset + 2] == 0x74 \
@@ -398,11 +398,11 @@ def extract_url_links(line: String) -> List[LinkHit]:
                         has_open_paren = True
                         break
                 while p > body_start:
-                    var lb = Int(bytes[p - 1])
-                    var trim = lb == 0x2E or lb == 0x2C or lb == 0x3B \
-                        or lb == 0x3A or lb == 0x21 or lb == 0x3F \
-                        or lb == 0x27
-                    if lb == 0x29 and not has_open_paren:
+                    var last_byte = Int(bytes[p - 1])
+                    var trim = last_byte == 0x2E or last_byte == 0x2C or last_byte == 0x3B \
+                        or last_byte == 0x3A or last_byte == 0x21 or last_byte == 0x3F \
+                        or last_byte == 0x27
+                    if last_byte == 0x29 and not has_open_paren:
                         trim = True
                     if not trim:
                         break

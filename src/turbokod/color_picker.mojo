@@ -264,11 +264,11 @@ struct ColorPickerDialog(Movable):
         the bottom border (the row below holds the drop shadow)."""
         var by = rect.b.y - 3
         var aw = self._apply_button.total_width()
-        var cw = self._cancel_button.total_width()
+        var cancel_width = self._cancel_button.total_width()
         var gap = 2
-        var bx = centered_row_start(rect, aw + gap + cw)
-        self._apply_button.move_to(bx, by)
-        self._cancel_button.move_to(bx + aw + gap, by)
+        var button_x = centered_row_start(rect, aw + gap + cancel_width)
+        self._apply_button.move_to(button_x, by)
+        self._cancel_button.move_to(button_x + aw + gap, by)
 
     # --- paint ------------------------------------------------------------
 
@@ -318,11 +318,11 @@ struct ColorPickerDialog(Movable):
                 Point(content_x + 1, y), _chan_name(self.mode, channel), row_attr,
                 clip,
             )
-            var vtext = self._chan_text(channel)
+            var value_text = self._chan_text(channel)
             if self.editing and focused:
-                vtext = vtext + String("_")
+                value_text = value_text + String("_")
             _ = canvas.put_text(
-                Point(content_x + 5, y), vtext, row_attr, clip,
+                Point(content_x + 5, y), value_text, row_attr, clip,
             )
         # Preview swatch + hex.
         var srgb = self._current_srgb()
@@ -330,15 +330,15 @@ struct ColorPickerDialog(Movable):
         var packed = (UInt32(rgb[0]) << 16) | (UInt32(rgb[1]) << 8) \
             | UInt32(rgb[2])
         var lum = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) // 1000
-        var sw_fg = BLACK if lum > 140 else WHITE
-        var sw_attr = Attr(sw_fg, BLACK).with_bg_rgb(packed)
+        var swatch_fg = BLACK if lum > 140 else WHITE
+        var swatch_attr = Attr(swatch_fg, BLACK).with_bg_rgb(packed)
         var previous_y = rect.a.y + 8
         _ = canvas.put_text(
             Point(content_x, previous_y), String("Preview "), attr, clip,
         )
         canvas.fill(
             Rect(content_x + 8, previous_y, content_x + 18, previous_y + 1),
-            String(" "), sw_attr,
+            String(" "), swatch_attr,
         )
         _ = canvas.put_text(
             Point(content_x + 20, previous_y),
@@ -503,9 +503,9 @@ struct ColorPickerDialog(Movable):
                 self._commit_edit()
                 self._apply()
             return True
-        var sc = self._cancel_button.handle_mouse(event)
-        if sc != BUTTON_NONE:
-            if sc == BUTTON_FIRED:
+        var cancel_status = self._cancel_button.handle_mouse(event)
+        if cancel_status != BUTTON_NONE:
+            if cancel_status == BUTTON_FIRED:
                 self._cancel()
             return True
         if not (event.button == MOUSE_BUTTON_LEFT and event.pressed

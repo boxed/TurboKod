@@ -135,8 +135,8 @@ window-sized view, so it still has a second buffer.
   needs the grammar's own output kept as well — but only when the overlay
   changed something; a file that merely mentions `language=` is lent like
   any other.
-- **Row index.** `Editor._hl_order` is empty when the highlights are
-  already in row order (a tokenizer's output always is); `_hl_at(k)` is
+- **Row index.** `Editor._highlight_order` is empty when the highlights are
+  already in row order (a tokenizer's output always is); `_highlight_at(k)` is
   then `k`.
 - **HEAD copy.** `_split_lines_sharing` reuses the buffer's `String` for
   every line the two have in the same place, from the top or the bottom.
@@ -182,7 +182,7 @@ window-sized view, so it still has a second buffer.
   entry instead of 21. The lists are reserved from the file count when a
   build starts and sized from the live count in `compact`, so they don't
   double their way up leaving the outgrown blocks behind.
-- **Per-row indexes are 32-bit**: `Editor._hl_row_start` and the
+- **Per-row indexes are 32-bit**: `Editor._highlight_row_start` and the
   tokenizer's `HighlightCache.post_stack_ids`.
 
 Bounds on input that had none:

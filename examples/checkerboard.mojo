@@ -32,9 +32,9 @@ def main() raises:
                         app.back.set(x, y, off)
             app.present()
 
-            var maybe_ev = app.next_event(100)
-            if maybe_ev:
-                var event = maybe_ev.value()
+            var maybe_event = app.next_event(100)
+            if maybe_event:
+                var event = maybe_event.value()
                 if event.kind == EVENT_KEY:
                     if event.key == KEY_ESC or event.is_char(UInt32(ord("q"))):
                         app.quit()

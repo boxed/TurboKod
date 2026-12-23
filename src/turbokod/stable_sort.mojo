@@ -65,11 +65,11 @@ def permute[T: Copyable](mut items: List[T], order: List[Int]):
         var j = start
         while True:
             done[j] = True
-            var nxt = order[j]
-            if nxt == start:
+            var next_position = order[j]
+            if next_position == start:
                 break
-            items.swap_elements(j, nxt)
-            j = nxt
+            items.swap_elements(j, next_position)
+            j = next_position
 
 
 def stable_sort[

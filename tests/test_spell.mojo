@@ -129,7 +129,7 @@ def test_speller_set_project_loads_idea_dictionary() raises:
     ``project_words`` alongside ``.turbokod/dictionary.txt``."""
     var dir = _temp_path(String("_idea_dict"))
     var idea = dir + String("/.idea")
-    var dicts = idea + String("/dictionaries")
+    var dictionaries_dir = idea + String("/dictionaries")
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
@@ -137,9 +137,9 @@ def test_speller_set_project_loads_idea_dictionary() raises:
         (idea + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
     _ = external_call["mkdir", Int32](
-        (dicts + String("\0")).unsafe_ptr(), UInt32(0o755),
+        (dictionaries_dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
-    var xml_path = dicts + String("/boxed.xml")
+    var xml_path = dictionaries_dir + String("/boxed.xml")
     assert_true(write_file(xml_path, String(
         "<component name=\"ProjectDictionaryState\">\n"
         + "  <dictionary name=\"boxed\">\n"
@@ -173,7 +173,7 @@ def test_speller_set_project_loads_idea_dictionary() raises:
     assert_true(speller.check_word(String("hello")))
     assert_false(speller.check_word(String("xyzzy")))
     _ = external_call["unlink", Int32]((xml_path + String("\0")).unsafe_ptr())
-    _ = external_call["rmdir", Int32]((dicts + String("\0")).unsafe_ptr())
+    _ = external_call["rmdir", Int32]((dictionaries_dir + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((idea + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
 
@@ -387,14 +387,14 @@ def test_speller_normalizes_unicode_for_lookup() raises:
     # Mojo 1.0 string escapes interpret ``\xCC`` as codepoint U+00CC, not
     # as the raw byte 0xCC — so we build the combining mark via ``chr``
     # to get the intended UTF-8 byte sequence ``CC 88``.
-    var nfd_uppercase = String("O") + chr(0x308) + String("vrigt")
-    assert_true(speller.check_word(nfd_uppercase))
+    var decomposed_uppercase = String("O") + chr(0x308) + String("vrigt")
+    assert_true(speller.check_word(decomposed_uppercase))
     # NFD lowercase: o + combining diaeresis.
-    var nfd_lowercase = String("o") + chr(0x308) + String("vrigt")
-    assert_true(speller.check_word(nfd_lowercase))
+    var decomposed_lowercase = String("o") + chr(0x308) + String("vrigt")
+    assert_true(speller.check_word(decomposed_lowercase))
     # And acute (U+0301) on e: ``café`` decomposes to e + U+0301.
-    var cafe_nfd = String("cafe") + chr(0x301)
-    assert_true(speller.check_word(cafe_nfd))
+    var decomposed_cafe = String("cafe") + chr(0x301)
+    assert_true(speller.check_word(decomposed_cafe))
 
 
 def test_speller_load_default_layers_user_language_dictionaries() raises:
@@ -415,14 +415,14 @@ def test_speller_load_default_layers_user_language_dictionaries() raises:
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
-    var dict_path = dir + String("/de.txt")
-    assert_true(write_file(dict_path, String("Schmetterling\nKühlschrank\n")))
+    var dictionary_path = dir + String("/de.txt")
+    assert_true(write_file(dictionary_path, String("Schmetterling\nKühlschrank\n")))
     var speller = Speller()
     speller.load_default()
     assert_true(speller.is_loaded())
     assert_true(speller.check_word(String("Schmetterling")))
     assert_true(speller.check_word(String("Kühlschrank")))
-    _ = external_call["unlink", Int32]((dict_path + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((dictionary_path + String("\0")).unsafe_ptr())
 
 
 def test_speller_reload_drops_removed_dictionary() raises:
@@ -442,8 +442,8 @@ def test_speller_reload_drops_removed_dictionary() raises:
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
-    var dict_path = dir + String("/sv.txt")
-    assert_true(write_file(dict_path, String("kanelbullarna\n")))
+    var dictionary_path = dir + String("/sv.txt")
+    assert_true(write_file(dictionary_path, String("kanelbullarna\n")))
     var speller = Speller()
     speller.load_default()
     assert_true(speller.check_word(String("kanelbullarna")))
@@ -451,7 +451,7 @@ def test_speller_reload_drops_removed_dictionary() raises:
     # known. Other layers (OS dict, bundled programmer terms) keep
     # ``loaded`` True so ``check_word`` doesn't fall into the
     # everything-passes degraded mode.
-    _ = external_call["unlink", Int32]((dict_path + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((dictionary_path + String("\0")).unsafe_ptr())
     speller.reload()
     assert_true(speller.is_loaded())
     assert_false(speller.check_word(String("kanelbullarna")))
@@ -478,9 +478,9 @@ def test_speller_add_project_word_persists_in_project_dir() raises:
     speller.set_project(dir)
     assert_true(speller.add_project_word(String("turbokod")))
     assert_true(speller.check_word(String("turbokod")))
-    var dict_path = project_dict_path(dir)
-    assert_equal(dict_path, dir + String("/.turbokod/dictionary.txt"))
-    var info = stat_file(dict_path)
+    var dictionary_path = project_dict_path(dir)
+    assert_equal(dictionary_path, dir + String("/.turbokod/dictionary.txt"))
+    var info = stat_file(dictionary_path)
     assert_true(info.ok)
     # Switching to a different project clears the in-memory entry —
     # project words are per-project, never session-wide.
@@ -490,7 +490,7 @@ def test_speller_add_project_word_persists_in_project_dir() raises:
     speller.set_project(dir)
     assert_true(speller.check_word(String("turbokod")))
     _ = external_call["unlink", Int32](
-        (dict_path + String("\0")).unsafe_ptr(),
+        (dictionary_path + String("\0")).unsafe_ptr(),
     )
     _ = external_call["rmdir", Int32](
         ((dir + String("/.turbokod")) + String("\0")).unsafe_ptr(),
@@ -502,14 +502,14 @@ def test_a_dictionary_that_cant_be_read_isnt_written_over() raises:
     var dir = _temp_path(String("_proj_dict_unreadable"))
     _rm_rf(dir)
     _ensure_dir(dir + "/.turbokod")
-    var dict_path = project_dict_path(dir)
-    assert_true(write_file(dict_path, "alpha\nbeta\n"))
+    var dictionary_path = project_dict_path(dir)
+    assert_true(write_file(dictionary_path, "alpha\nbeta\n"))
     var speller = Speller()
     speller.set_project(dir)
-    _ = external_call["chmod", Int32]((dict_path + "\0").unsafe_ptr(), UInt16(0))
+    _ = external_call["chmod", Int32]((dictionary_path + "\0").unsafe_ptr(), UInt16(0))
     assert_false(speller.add_project_word(String("gamma")))
-    _ = external_call["chmod", Int32]((dict_path + "\0").unsafe_ptr(), UInt16(0o644))
-    assert_equal(read_file(dict_path), "alpha\nbeta\n")
+    _ = external_call["chmod", Int32]((dictionary_path + "\0").unsafe_ptr(), UInt16(0o644))
+    assert_equal(read_file(dictionary_path), "alpha\nbeta\n")
     _rm_rf(dir)
 
 
@@ -647,12 +647,12 @@ def _scan_fixture(root: String) raises -> List[String]:
 
 
 def _fixture_speller() -> Speller:
-    var dict_words = List[String]()
+    var dictionary_words = List[String]()
     for w in ["words", "here", "identifiers", "are", "never", "checked",
               "and", "noinspection", "is", "suppressed", "on", "this",
               "line", "SpellCheckingInspection"]:
-        dict_words.append(String(w))
-    return _spell_with_dict(dict_words)
+        dictionary_words.append(String(w))
+    return _spell_with_dict(dictionary_words)
 
 
 def test_project_spell_scan_counts_flagged_words() raises:
@@ -789,9 +789,9 @@ def test_spelling_dialog_multi_select_and_submit() raises:
     assert_true(top > 0)
     assert_equal(_row_of(canvas, String("quux")), top + 2)
     var x = -1
-    for cx in range(canvas.width - 6):
-        if _canvas_row(canvas, top, cx, cx + 6) == String("zorbly"):
-            x = cx
+    for cell_x in range(canvas.width - 6):
+        if _canvas_row(canvas, top, cell_x, cell_x + 6) == String("zorbly"):
+            x = cell_x
             break
     assert_true(x > 0)
     # Click row 0, Shift-click row 2: all three.
@@ -943,21 +943,21 @@ def test_spell_scan_keeps_occurrences_for_the_library_check() raises:
     var saw_zorbly = False
     var saw_quux = False
     for word_index in range(len(scan.words)):
-        ref occ = scan.occurrences[word_index]
+        ref occurrences = scan.occurrences[word_index]
         if scan.words[word_index].key == String("zorbly"):
             saw_zorbly = True
             # Four occurrences, two on the first line: rows 0, 1, 2.
-            assert_equal(len(occ), 3)
-            assert_equal(occ[0].row, 0)
-            assert_equal(occ[0].col, 2)
-            assert_equal(occ[1].row, 1)
-            assert_equal(occ[2].row, 2)
-            assert_equal(occ[2].col, 5)
+            assert_equal(len(occurrences), 3)
+            assert_equal(occurrences[0].row, 0)
+            assert_equal(occurrences[0].col, 2)
+            assert_equal(occurrences[1].row, 1)
+            assert_equal(occurrences[2].row, 2)
+            assert_equal(occurrences[2].col, 5)
         elif scan.words[word_index].key == String("quux"):
             saw_quux = True
-            assert_equal(len(occ), 1)
-            assert_equal(occ[0].path, root + String("/b.py"))
-            assert_equal(occ[0].col, 12)
+            assert_equal(len(occurrences), 1)
+            assert_equal(occurrences[0].path, root + String("/b.py"))
+            assert_equal(occurrences[0].col, 12)
     assert_true(saw_zorbly)
     assert_true(saw_quux)
     _rm_rf(root)

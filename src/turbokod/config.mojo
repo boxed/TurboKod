@@ -720,28 +720,28 @@ def _config_from_json(root: JsonValue) raises -> TurbokodConfig:
     config.project_dirs = json_get_string_array(
         root, String("project_dirs"),
     )
-    var osa = root.object_get(String("on_save_actions"))
-    if osa and osa.value().is_array():
-        var arr = osa.value().copy()
+    var on_save_json = root.object_get(String("on_save_actions"))
+    if on_save_json and on_save_json.value().is_array():
+        var arr = on_save_json.value().copy()
         for ref item in arr.arr_v:
             if item.is_object():
                 config.on_save_actions.append(OnSaveAction.from_json(item))
-    var lsv = root.object_get(String("language_servers"))
-    if lsv and lsv.value().is_array():
-        var arr = lsv.value().copy()
+    var language_servers_json = root.object_get(String("language_servers"))
+    if language_servers_json and language_servers_json.value().is_array():
+        var arr = language_servers_json.value().copy()
         for ref item in arr.arr_v:
             if not item.is_object():
                 continue
-            var ov = LanguageServerOverride()
-            ov.language_id = json_get_string(item, String("language_id"))
-            if len(ov.language_id.as_bytes()) == 0:
+            var override = LanguageServerOverride()
+            override.language_id = json_get_string(item, String("language_id"))
+            if len(override.language_id.as_bytes()) == 0:
                 continue
-            ov.file_types = json_get_string_array(
+            override.file_types = json_get_string_array(
                 item, String("file_types"),
             )
-            var argvs_v = item.object_get(String("argvs"))
-            if argvs_v and argvs_v.value().is_array():
-                var aa = argvs_v.value().copy()
+            var argvs_value = item.object_get(String("argvs"))
+            if argvs_value and argvs_value.value().is_array():
+                var aa = argvs_value.value().copy()
                 for ref inner in aa.arr_v:
                     if not inner.is_array():
                         continue
@@ -751,8 +751,8 @@ def _config_from_json(root: JsonValue) raises -> TurbokodConfig:
                         if s.is_string():
                             argv.append(s.as_str())
                     if len(argv) > 0:
-                        ov.argvs.append(argv^)
-            config.language_servers.append(ov^)
+                        override.argvs.append(argv^)
+            config.language_servers.append(override^)
     return config^
 
 
@@ -912,21 +912,21 @@ def _config_to_json(config: TurbokodConfig) -> JsonValue:
     root.put(String("recent_projects"), json_string_array(config.recent_projects))
     root.put(String("recent_files"), json_string_array(config.recent_files))
     root.put(String("project_dirs"), json_string_array(config.project_dirs))
-    var osa = json_array()
+    var on_save_json = json_array()
     for ref act in config.on_save_actions:
-        osa.append(act.to_json())
-    root.put(String("on_save_actions"), osa)
-    var lsv = json_array()
-    for ref ov in config.language_servers:
+        on_save_json.append(act.to_json())
+    root.put(String("on_save_actions"), on_save_json)
+    var language_servers_json = json_array()
+    for ref override in config.language_servers:
         var obj = json_object()
-        obj.put(String("language_id"), json_str(ov.language_id))
-        obj.put(String("file_types"), json_string_array(ov.file_types))
+        obj.put(String("language_id"), json_str(override.language_id))
+        obj.put(String("file_types"), json_string_array(override.file_types))
         var aa = json_array()
-        for ref argv in ov.argvs:
+        for ref argv in override.argvs:
             aa.append(json_string_array(argv))
         obj.put(String("argvs"), aa)
-        lsv.append(obj)
-    root.put(String("language_servers"), lsv)
+        language_servers_json.append(obj)
+    root.put(String("language_servers"), language_servers_json)
     return root^
 
 

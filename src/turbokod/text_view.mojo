@@ -89,11 +89,11 @@ def _string_spans(line: String) -> List[Tuple[Int, Int]]:
             var byte_offset = offset + 1
             var closed = False
             while byte_offset < length:
-                var cj = Int(bytes[byte_offset])
-                if cj == 0x5C:  # backslash escapes the next byte
+                var next_byte = Int(bytes[byte_offset])
+                if next_byte == 0x5C:  # backslash escapes the next byte
                     byte_offset += 2
                     continue
-                if cj == ch:
+                if next_byte == ch:
                     closed = True
                     byte_offset += 1
                     break
@@ -221,10 +221,10 @@ def _wrap_one_line_into(
         if word_aware and e_hard < hi:
             var p = e_hard
             while p > c + 1:
-                var pb = Int(bytes[p - 1])
+                var previous_byte = Int(bytes[p - 1])
                 if (
-                    pb < 0x80
-                    and not is_word_codepoint(pb)
+                    previous_byte < 0x80
+                    and not is_word_codepoint(previous_byte)
                     and not _splits_string(spans, p)
                 ):
                     e = p
@@ -495,8 +495,8 @@ def _scan_groups(line: String, line_comment: String) -> _Groups:
     var groups = _Groups()
     var bytes = line.as_bytes()
     var length = len(bytes)
-    var lc_bytes = line_comment.as_bytes()
-    var lc_n = len(lc_bytes)
+    var comment_bytes = line_comment.as_bytes()
+    var comment_length = len(comment_bytes)
     var stack = List[Int]()
     var quote = 0
     var offset = 0
@@ -510,10 +510,10 @@ def _scan_groups(line: String, line_comment: String) -> _Groups:
                 groups.in_str = False
             offset += 1
             continue
-        if lc_n > 0 and offset + lc_n <= length:
+        if comment_length > 0 and offset + comment_length <= length:
             var matched = True
-            for m in range(lc_n):
-                if Int(bytes[offset + m]) != Int(lc_bytes[m]):
+            for m in range(comment_length):
+                if Int(bytes[offset + m]) != Int(comment_bytes[m]):
                     matched = False
                     break
             if matched:
@@ -952,17 +952,17 @@ def paint_text_segments(
         var visual_index = first + visible_row
         if visual_index < 0 or visual_index >= len(layout):
             continue
-        var vrow = layout[visual_index]
-        if vrow.line_index < 0 or vrow.line_index >= len(lines):
+        var visual_row = layout[visual_index]
+        if visual_row.line_index < 0 or visual_row.line_index >= len(lines):
             continue
         var attr = default_attr
-        if vrow.line_index < len(line_attrs):
-            attr = line_attrs[vrow.line_index]
-        var line = lines[vrow.line_index]
+        if visual_row.line_index < len(line_attrs):
+            attr = line_attrs[visual_row.line_index]
+        var line = lines[visual_row.line_index]
         var bytes = line.as_bytes()
         var length = len(bytes)
-        var lo = vrow.byte_start
-        var hi = vrow.byte_end
+        var lo = visual_row.byte_start
+        var hi = visual_row.byte_end
         if hi > length:
             hi = length
         var seg = String("")
@@ -970,27 +970,27 @@ def paint_text_segments(
             seg = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(lo), length=hi - lo)))
         _ = painter.put_text(
             canvas,
-            Point(view.a.x + vrow.indent_cells, view.a.y + visible_row),
+            Point(view.a.x + visual_row.indent_cells, view.a.y + visible_row),
             seg, attr,
         )
         # Overlay SGR color runs falling on this row, on top of the base.
-        if vrow.line_index < len(line_runs) and lo < hi:
-            ref lr = line_runs[vrow.line_index]
-            for ri in range(len(lr)):
-                var rs = lr[ri].start
-                var rce = lr[ri].end
-                if rce <= lo or rs >= hi:
+        if visual_row.line_index < len(line_runs) and lo < hi:
+            ref runs = line_runs[visual_row.line_index]
+            for run_index in range(len(runs)):
+                var rs = runs[run_index].start
+                var run_col_end = runs[run_index].end
+                if run_col_end <= lo or rs >= hi:
                     continue
                 if rs < lo:
                     rs = lo
-                if rce > hi:
-                    rce = hi
-                var cellx = vrow.indent_cells + cells_between(line, lo, rs)
-                var sub = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(rs), length=rce - rs)))
+                if run_col_end > hi:
+                    run_col_end = hi
+                var cell_x = visual_row.indent_cells + cells_between(line, lo, rs)
+                var sub = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(rs), length=run_col_end - rs)))
                 _ = painter.put_text(
                     canvas,
-                    Point(view.a.x + cellx, view.a.y + visible_row),
-                    sub, lr[ri].attr,
+                    Point(view.a.x + cell_x, view.a.y + visible_row),
+                    sub, runs[run_index].attr,
                 )
 
 
@@ -1034,42 +1034,42 @@ def paint_selection_overlay(
         var visual_index = first + visible_row
         if visual_index < 0 or visual_index >= len(layout):
             continue
-        var vrow = layout[visual_index]
-        if vrow.line_index < s_line or vrow.line_index > e_line:
+        var visual_row = layout[visual_index]
+        if visual_row.line_index < s_line or visual_row.line_index > e_line:
             continue
-        if vrow.line_index < 0 or vrow.line_index >= len(lines):
+        if visual_row.line_index < 0 or visual_row.line_index >= len(lines):
             continue
-        var line = lines[vrow.line_index]
+        var line = lines[visual_row.line_index]
         var line_n = len(line.as_bytes())
-        var lo_byte = vrow.byte_start
-        var hi_byte = vrow.byte_end
-        if vrow.line_index == s_line and s_byte > lo_byte:
+        var lo_byte = visual_row.byte_start
+        var hi_byte = visual_row.byte_end
+        if visual_row.line_index == s_line and s_byte > lo_byte:
             lo_byte = s_byte
-        if vrow.line_index == e_line and e_byte < hi_byte:
+        if visual_row.line_index == e_line and e_byte < hi_byte:
             hi_byte = e_byte
         # Last visual segment of this buffer row in the painted
         # layout? Only the trailing segment gets the past-EOL marker.
         var is_last_seg = (visual_index + 1 >= len(layout)) or (
-            layout[visual_index + 1].line_index != vrow.line_index
+            layout[visual_index + 1].line_index != visual_row.line_index
         )
         var line_y = view.a.y + visible_row
         if hi_byte > lo_byte:
-            var lo_cell = _row_cell_offset(vrow, line, lo_byte)
-            var hi_cell = _row_cell_offset(vrow, line, hi_byte)
-            var x0 = view.a.x + vrow.indent_cells + lo_cell
-            var x1 = view.a.x + vrow.indent_cells + hi_cell
+            var lo_cell = _row_cell_offset(visual_row, line, lo_byte)
+            var hi_cell = _row_cell_offset(visual_row, line, hi_byte)
+            var x0 = view.a.x + visual_row.indent_cells + lo_cell
+            var x1 = view.a.x + visual_row.indent_cells + hi_cell
             if x1 > view.b.x:
                 x1 = view.b.x
             for x in range(x0, x1):
                 painter.set_attr(canvas, x, line_y, selected_attr)
         if extend_past_eol and is_last_seg \
-                and vrow.line_index < e_line:
+                and visual_row.line_index < e_line:
             # The selection continues onto a later line — show the
             # trailing newline as a one-cell marker. ``set`` rather
             # than ``set_attr`` because the byte was past EOL and
             # ``put_text`` left a space (or nothing) there.
-            var marker_cell = _row_cell_offset(vrow, line, line_n)
-            var x_marker = view.a.x + vrow.indent_cells + marker_cell
+            var marker_cell = _row_cell_offset(visual_row, line, line_n)
+            var x_marker = view.a.x + visual_row.indent_cells + marker_cell
             if x_marker < view.b.x:
                 painter.set(
                     canvas, x_marker, line_y,
@@ -1142,12 +1142,12 @@ struct TextLog(Copyable, Movable):
     var _drag_line: Bool
     """True while a triple-click drag is in flight: the selection grows
     by whole logical lines, anchored on the triple-clicked line."""
-    var _dc_anchor_line: Int
-    var _dc_anchor_lo: Int
-    var _dc_anchor_hi: Int
+    var _double_click_anchor_line: Int
+    var _double_click_anchor_lo: Int
+    var _double_click_anchor_hi: Int
     """``(line, lo, hi)`` byte bounds of the double-clicked word — the
     fixed end of a word-snapped drag."""
-    var _tc_anchor_line: Int
+    var _triple_click_anchor_line: Int
     """Line the triple-click landed on — the fixed end of a line drag."""
     var scroll: Int
     """Visual-row index of the bottom visible row when ``autoscroll``
@@ -1192,10 +1192,10 @@ struct TextLog(Copyable, Movable):
         self.selection = Selection.empty()
         self._drag_word = False
         self._drag_line = False
-        self._dc_anchor_line = 0
-        self._dc_anchor_lo = 0
-        self._dc_anchor_hi = 0
-        self._tc_anchor_line = 0
+        self._double_click_anchor_line = 0
+        self._double_click_anchor_lo = 0
+        self._double_click_anchor_hi = 0
+        self._triple_click_anchor_line = 0
         self.scroll = 0
         self.autoscroll = True
         self.last_visual = List[VisualLine]()
@@ -1296,12 +1296,12 @@ struct TextLog(Copyable, Movable):
             # hard with no indent, so a row's break depends only on where
             # the row starts, and the rows before it stand. Re-wrapping
             # the whole line per chunk was quadratic too.
-            var nv = len(self.last_visual)
+            var visual_count = len(self.last_visual)
             var lo = 0
             var cell0 = 0
-            if nv > 0 and self.last_visual[nv - 1].line_index == index:
-                lo = self.last_visual[nv - 1].byte_start
-                cell0 = self.last_visual[nv - 1].cell_start
+            if visual_count > 0 and self.last_visual[visual_count - 1].line_index == index:
+                lo = self.last_visual[visual_count - 1].byte_start
+                cell0 = self.last_visual[visual_count - 1].cell_start
                 _ = self.last_visual.pop()
             _ = _wrap_one_line_into(
                 self.last_visual, index, self.lines[index], lo,
@@ -1463,19 +1463,19 @@ struct TextLog(Copyable, Movable):
             visual_index = len(self.last_visual) - 1
         if visual_index < 0:
             visual_index = 0
-        var vrow = self.last_visual[visual_index]
-        var cell_in_seg = pos.x - self.last_x0 - vrow.indent_cells
+        var visual_row = self.last_visual[visual_index]
+        var cell_in_seg = pos.x - self.last_x0 - visual_row.indent_cells
         if cell_in_seg < 0:
             cell_in_seg = 0
-        if cell_in_seg > vrow.cell_count:
-            cell_in_seg = vrow.cell_count
+        if cell_in_seg > visual_row.cell_count:
+            cell_in_seg = visual_row.cell_count
         # A click on the right half of a wide glyph (or inside a tab's
         # expansion) snaps to its start.
         var b = byte_of_cell_in(
-            self.lines[vrow.line_index], vrow.byte_start, vrow.byte_end,
+            self.lines[visual_row.line_index], visual_row.byte_start, visual_row.byte_end,
             cell_in_seg,
         )
-        return (vrow.line_index, b)
+        return (visual_row.line_index, b)
 
     def handle_mouse(mut self, event: Event) -> Bool:
         """Consume mouse events that belong to this view: wheel for
@@ -1548,25 +1548,25 @@ struct TextLog(Copyable, Movable):
         """Select the word at ``(line_index, col)`` and arm a word-snapped
         drag so a following double-click-drag extends whole word at a
         time. Uses the editor's word definition (``word_range_at``)."""
-        var rng = word_range_at(self.lines[line_index], col)
+        var word_range = word_range_at(self.lines[line_index], col)
         self.selection = Selection(
-            True, True, line_index, rng[0], line_index, rng[1],
+            True, True, line_index, word_range[0], line_index, word_range[1],
         )
         self._drag_word = True
         self._drag_line = False
-        self._dc_anchor_line = line_index
-        self._dc_anchor_lo = rng[0]
-        self._dc_anchor_hi = rng[1]
+        self._double_click_anchor_line = line_index
+        self._double_click_anchor_lo = word_range[0]
+        self._double_click_anchor_hi = word_range[1]
 
     def _extend_word_drag(mut self, line_index: Int, col: Int):
         """Word-snapped extend: the double-clicked word stays anchored;
         the moving end snaps to whichever word the pointer is over.
         ``Selection.normalized`` sorts endpoints, so we just place the
         two outer edges on the correct sides."""
-        var rng = word_range_at(self.lines[line_index], col)
+        var word_range = word_range_at(self.lines[line_index], col)
         var span = word_drag_span(
-            self._dc_anchor_line, self._dc_anchor_lo, self._dc_anchor_hi,
-            line_index, rng[0], rng[1],
+            self._double_click_anchor_line, self._double_click_anchor_lo, self._double_click_anchor_hi,
+            line_index, word_range[0], word_range[1],
         )
         self.selection = Selection(True, True, span[0], span[1], span[2], span[3])
 
@@ -1577,12 +1577,12 @@ struct TextLog(Copyable, Movable):
         self.selection = Selection(True, True, line_index, 0, line_index, length)
         self._drag_line = True
         self._drag_word = False
-        self._tc_anchor_line = line_index
+        self._triple_click_anchor_line = line_index
 
     def _extend_line_drag(mut self, line_index: Int):
         """Line-snapped extend: whole logical lines from the triple-
         clicked anchor line to the line under the pointer."""
-        var al = self._tc_anchor_line
+        var al = self._triple_click_anchor_line
         if line_index >= al:
             var length = len(self.lines[line_index].as_bytes())
             self.selection = Selection(True, True, al, 0, line_index, length)
@@ -1679,10 +1679,10 @@ def ordered_span(
 
 
 def _row_cell_offset(
-    vrow: VisualLine, line: String, target_byte: Int,
+    visual_row: VisualLine, line: String, target_byte: Int,
 ) -> Int:
     """Cells from the row's painted left edge to byte ``target_byte``,
     clamped into the row's segment."""
-    return seg_cell_offset(line, vrow.byte_start, vrow.byte_end, target_byte)
+    return seg_cell_offset(line, visual_row.byte_start, visual_row.byte_end, target_byte)
 
 

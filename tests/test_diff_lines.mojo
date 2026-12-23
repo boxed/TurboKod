@@ -11,28 +11,28 @@ def _check(a: List[String], b: List[String]) raises -> Int:
     var ops = diff_lines(a, b)
     var out = List[String]()
     var ai = 0
-    var bi = 0
+    var b_index = 0
     var edits = 0
     for op in ops:
         if op.kind == OP_EQUAL:
             assert_equal(op.a_index, ai)
-            assert_equal(op.b_index, bi)
-            assert_equal(a[ai], b[bi])
+            assert_equal(op.b_index, b_index)
+            assert_equal(a[ai], b[b_index])
             out.append(a[ai])
             ai += 1
-            bi += 1
+            b_index += 1
         elif op.kind == OP_DELETE:
             assert_equal(op.a_index, ai)
             ai += 1
             edits += 1
         else:
             assert_equal(op.kind, OP_INSERT)
-            assert_equal(op.b_index, bi)
-            out.append(b[bi])
-            bi += 1
+            assert_equal(op.b_index, b_index)
+            out.append(b[b_index])
+            b_index += 1
             edits += 1
     assert_equal(ai, len(a))
-    assert_equal(bi, len(b))
+    assert_equal(b_index, len(b))
     assert_equal(len(out), len(b))
     for line_index in range(len(b)):
         assert_equal(out[line_index], b[line_index])
@@ -70,11 +70,11 @@ def test_many_mixed_cases_are_correct() raises:
         seed = (seed * 1103515245 + 12345) % 2147483648
         var na = seed % 12
         seed = (seed * 1103515245 + 12345) % 2147483648
-        var nb = seed % 12
+        var b_count = seed % 12
         for _ in range(na):
             seed = (seed * 1103515245 + 12345) % 2147483648
             a.append(String(chr(97 + seed % 3)))
-        for _ in range(nb):
+        for _ in range(b_count):
             seed = (seed * 1103515245 + 12345) % 2147483648
             b.append(String(chr(97 + seed % 3)))
         _ = _check(a, b)

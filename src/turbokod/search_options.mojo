@@ -200,7 +200,7 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
             self.regex = Optional[OnigRegex]()
         self.fast = False
 
-    def _fast_find(self, lb: Span[UInt8, _], start: Int) -> Int:
+    def _fast_find(self, line_bytes: Span[UInt8, _], start: Int) -> Int:
         """Fast-path result: a byte offset, ``-1`` for "no match here",
         or ``_NO_FAST_PATH`` when this line has to go to libonig.
 
@@ -210,8 +210,8 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
         if not self.fast:
             return _NO_FAST_PATH
         if not self.case_insensitive:
-            return find_exact(lb, self.needle.as_bytes(), start)
-        var scan = scan_folded(lb, self.needle.as_bytes(), start)
+            return find_exact(line_bytes, self.needle.as_bytes(), start)
+        var scan = scan_folded(line_bytes, self.needle.as_bytes(), start)
         if not scan.ascii_only:
             return _NO_FAST_PATH
         return scan.at
@@ -242,19 +242,19 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
             return self._span_of(at)
         return self._regex_span(line, start)
 
-    def search_span(self, lb: Span[UInt8, _], start: Int) -> Optional[MatchSpan]:
+    def search_span(self, line_bytes: Span[UInt8, _], start: Int) -> Optional[MatchSpan]:
         """``search`` for callers that already hold bytes — a line range
         inside a file buffer, say. Only the libonig fallback materializes
         a ``String``, so a whole-file walk allocates nothing per line on
-        the fast path. ``lb`` must start and end on UTF-8 boundaries."""
-        if start > len(lb):
+        the fast path. ``line_bytes`` must start and end on UTF-8 boundaries."""
+        if start > len(line_bytes):
             return Optional[MatchSpan]()
-        var at = self._fast_find(lb, start)
+        var at = self._fast_find(line_bytes, start)
         if at != _NO_FAST_PATH:
             return self._span_of(at)
         if not self.regex:
             return Optional[MatchSpan]()
-        return self._regex_span(String(StringSpan(unsafe_from_utf8=lb)), start)
+        return self._regex_span(String(StringSpan(unsafe_from_utf8=line_bytes)), start)
 
     def matches_whole(self, text: String) -> Bool:
         """True when ``text`` is *itself* a hit — a match anchored at byte

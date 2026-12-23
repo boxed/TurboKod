@@ -181,7 +181,7 @@ def _random_edits(
             editor.flush_highlights(registry, speller, need, 0, top)
             if editor.highlights_pending():
                 _assert_first_rows_match_full_pass(
-                    editor, ext, registry, editor._hl_cache.pending_row - 1, step,
+                    editor, ext, registry, editor._highlight_cache.pending_row - 1, step,
                 )
             else:
                 _assert_matches_full_pass(editor, ext, registry, step)
@@ -245,7 +245,7 @@ def test_a_window_far_down_a_big_file_is_colored_before_the_rows_above() raises:
     editor.file_path = String("big.py")
     editor.flush_highlights(registry, speller, 660, 0, 600)
     assert_true(editor.highlights_pending())
-    assert_true(editor._hl_cache.pending_row < 600)
+    assert_true(editor._highlight_cache.pending_row < 600)
     # The rows on screen have their colors already — here the right ones,
     # the guess having started at a ``def``…
     var cache = HighlightCache()
@@ -270,7 +270,7 @@ def test_a_window_far_down_a_big_file_is_colored_before_the_rows_above() raises:
     # …and the pass still gets to all of it.
     editor.flush_highlights(registry, speller)
     assert_true(not editor.highlights_pending())
-    assert_equal(editor._hl_cache.full_passes, 1)
+    assert_equal(editor._highlight_cache.full_passes, 1)
     _assert_matches_full_pass(editor, String("py"), registry, 0)
     registry.release()
 
@@ -287,23 +287,23 @@ def test_a_pass_stops_at_the_rows_asked_for_and_resumes() raises:
     editor.file_path = String("big.py")
     editor.flush_highlights(registry, speller, 40, 0)
     assert_true(editor.highlights_pending())
-    assert_equal(editor._hl_cache.pending_row, 41)
+    assert_equal(editor._highlight_cache.pending_row, 41)
     _assert_first_rows_match_full_pass(editor, String("py"), registry, 40, 0)
     # Nothing below has been touched yet.
     assert_true(editor.highlights.row(len(editor.highlights) - 1) <= 40)
     # The next paints carry on from there, a row at a time with no budget…
     editor.flush_highlights(registry, speller, 40, 0)
-    assert_equal(editor._hl_cache.pending_row, 42)
+    assert_equal(editor._highlight_cache.pending_row, 42)
     # …an edit above the frontier is redone without starting over…
     editor.move_to(10, 4, False)
     _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
     editor.flush_highlights(registry, speller, 40, 0)
-    assert_equal(editor._hl_cache.full_passes, 1)
+    assert_equal(editor._highlight_cache.full_passes, 1)
     _assert_first_rows_match_full_pass(editor, String("py"), registry, 40, 1)
     # …and a caller that asks for everything gets it.
     editor.flush_highlights(registry, speller)
     assert_true(not editor.highlights_pending())
-    assert_equal(editor._hl_cache.full_passes, 1)
+    assert_equal(editor._highlight_cache.full_passes, 1)
     _assert_matches_full_pass(editor, String("py"), registry, 2)
     registry.release()
 
@@ -317,7 +317,7 @@ def test_a_split_or_joined_line_is_not_a_full_pass() raises:
     var editor = Editor(_python_text())
     editor.file_path = String("a.py")
     editor.flush_highlights(registry, speller)
-    assert_equal(editor._hl_cache.full_passes, 1)
+    assert_equal(editor._highlight_cache.full_passes, 1)
     editor.move_to(9, 4, False)
     _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
     editor.flush_highlights(registry, speller)
@@ -325,14 +325,14 @@ def test_a_split_or_joined_line_is_not_a_full_pass() raises:
     editor.flush_highlights(registry, speller)
     editor.paste_text(String("first = 1\nsecond = 2\nthird = 3\n"))
     editor.flush_highlights(registry, speller)
-    assert_equal(editor._hl_cache.full_passes, 1)
+    assert_equal(editor._highlight_cache.full_passes, 1)
     _assert_matches_full_pass(editor, String("py"), registry, 0)
     # …and undoing and redoing it.
     assert_true(editor.undo())
     editor.flush_highlights(registry, speller)
     assert_true(editor.redo())
     editor.flush_highlights(registry, speller)
-    assert_equal(editor._hl_cache.full_passes, 1)
+    assert_equal(editor._highlight_cache.full_passes, 1)
     _assert_matches_full_pass(editor, String("py"), registry, 1)
     registry.release()
 

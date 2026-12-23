@@ -126,13 +126,13 @@ def _same_blame(a: BlameLine, b: BlameLine) -> Bool:
         and a.author_tz == b.author_tz and a.summary == b.summary
 
 
-def _blame_key(bl: BlameLine) -> String:
+def _blame_key(blame: BlameLine) -> String:
     """Every field, NUL-separated: two lines share a record only when all
     of it is the same."""
     var sep = String("\0")
-    return bl.sha + sep + bl.short_sha + sep + bl.author + sep \
-        + bl.author_mail + sep + String(bl.author_time) + sep \
-        + bl.author_tz + sep + bl.summary
+    return blame.sha + sep + blame.short_sha + sep + blame.author + sep \
+        + blame.author_mail + sep + String(blame.author_time) + sep \
+        + blame.author_tz + sep + blame.summary
 
 
 def _pad2(n: Int) -> String:
@@ -154,35 +154,35 @@ def _civil_from_days(days: Int) -> Tuple[Int, Int, Int]:
     var doe = z - era * 146097                     # day of era, [0, 146096]
     var yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
     var y = yoe + era * 400
-    var doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
-    var mp = (5 * doy + 2) // 153                  # month, March = 0
-    var d = doy - (153 * mp + 2) // 5 + 1
-    var m = (mp + 3) if mp < 10 else (mp - 9)
+    var day_of_year = doe - (365 * yoe + yoe // 4 - yoe // 100)
+    var month_index = (5 * day_of_year + 2) // 153                  # month, March = 0
+    var d = day_of_year - (153 * month_index + 2) // 5 + 1
+    var m = (month_index + 3) if month_index < 10 else (month_index - 9)
     if m <= 2:
         y += 1
     return (y, m, d)
 
 
-def tz_offset_seconds(tz: String) -> Int:
+def tz_offset_seconds(timezone: String) -> Int:
     """Parse a git ``+HHMM`` / ``-HHMM`` zone into signed seconds. An
     unparseable or empty zone reads as UTC."""
-    var bytes = tz.as_bytes()
+    var bytes = timezone.as_bytes()
     if len(bytes) < 5:
         return 0
     var sign = -1 if bytes[0] == 0x2D else 1
-    var hours = parse_int_all(byte_slice(tz, 1, 3))
-    var minutes = parse_int_all(byte_slice(tz, 3, 5))
+    var hours = parse_int_all(byte_slice(timezone, 1, 3))
+    var minutes = parse_int_all(byte_slice(timezone, 3, 5))
     return sign * (hours * 3600 + minutes * 60)
 
 
-def format_commit_time(unix_time: Int, tz: String) -> String:
+def format_commit_time(unix_time: Int, timezone: String) -> String:
     """``YYYY-MM-DD HH:MM +HHMM`` in the *author's* zone, which is what
     ``git blame`` / ``git log`` show by default — the wall-clock the commit
     was actually made at, not the reader's local rendering of it. Returns
     an empty string when there's no timestamp."""
     if unix_time <= 0:
         return String("")
-    var shifted = unix_time + tz_offset_seconds(tz)
+    var shifted = unix_time + tz_offset_seconds(timezone)
     var days = shifted // 86400
     var secs = shifted - days * 86400
     var ymd = _civil_from_days(days)
@@ -190,8 +190,8 @@ def format_commit_time(unix_time: Int, tz: String) -> String:
         + String("-") + _pad2(ymd[2]) \
         + String(" ") + _pad2(secs // 3600) \
         + String(":") + _pad2((secs // 60) % 60)
-    if len(tz.as_bytes()) > 0:
-        out += String(" ") + tz
+    if len(timezone.as_bytes()) > 0:
+        out += String(" ") + timezone
     return out^
 
 
@@ -247,21 +247,21 @@ def parse_blame_porcelain(text: String) -> List[BlameLine]:
     var in_header = False
 
     for li in range(len(lines)):
-        var ln = lines[li]
-        var bytes = ln.as_bytes()
+        var line = lines[li]
+        var bytes = line.as_bytes()
         if in_header and current >= 0 and len(bytes) > 0 and bytes[0] == 0x09:
             # ``\t<content>`` — flush a record for current_final.
-            var rec = metas[current]
-            if len(rec.author.as_bytes()) == 0:
-                rec.author = String("Not Committed Yet")
+            var entry = metas[current]
+            if len(entry.author.as_bytes()) == 0:
+                entry.author = String("Not Committed Yet")
             # Pad ``out`` so index = current_final - 1.
             while len(out) < current_final:
                 out.append(BlameLine())
             if current_final >= 1:
-                out[current_final - 1] = rec^
+                out[current_final - 1] = entry^
             in_header = False
             continue
-        if _looks_like_header(ln):
+        if _looks_like_header(line):
             var sha = String(StringSpan(unsafe_from_utf8=bytes[:40]))
             # Skip past sha + space, parse orig, then final.
             var space2 = 41
@@ -272,7 +272,7 @@ def parse_blame_porcelain(text: String) -> List[BlameLine]:
             var fin_end = fin_start
             while fin_end < len(bytes) and bytes[fin_end] != 0x20:
                 fin_end += 1
-            current_final = parse_int_prefix(ln, fin_start, fin_end)
+            current_final = parse_int_prefix(line, fin_start, fin_end)
             # Find-or-create this SHA's metadata slot. A repeated SHA
             # reuses the slot, which is what carries the metadata across
             # the header-only lines of a group.
@@ -291,23 +291,23 @@ def parse_blame_porcelain(text: String) -> List[BlameLine]:
             in_header = True
             continue
         if in_header and current >= 0:
-            var author = _metadata_value(ln, String("author"))
+            var author = _metadata_value(line, String("author"))
             if author:
                 metas[current].author = author.value()
                 continue
-            var mail = _metadata_value(ln, String("author-mail"))
+            var mail = _metadata_value(line, String("author-mail"))
             if mail:
                 metas[current].author_mail = mail.value()
                 continue
-            var when = _metadata_value(ln, String("author-time"))
+            var when = _metadata_value(line, String("author-time"))
             if when:
                 metas[current].author_time = parse_int_all(when.value())
                 continue
-            var tz = _metadata_value(ln, String("author-tz"))
-            if tz:
-                metas[current].author_tz = tz.value()
+            var timezone = _metadata_value(line, String("author-tz"))
+            if timezone:
+                metas[current].author_tz = timezone.value()
                 continue
-            var summary = _metadata_value(ln, String("summary"))
+            var summary = _metadata_value(line, String("summary"))
             if summary:
                 metas[current].summary = summary.value()
                 continue

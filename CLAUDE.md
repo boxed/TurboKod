@@ -553,16 +553,16 @@ Capture-group → scope mapping is implemented: a pattern with `captures: { "1":
 Cache layering splits process-wide and per-Editor state:
 
 * **`GrammarRegistry`** lives on `Desktop` as `grammar_registry`. Multi-grammar (parallel `keys`/`grammars` arrays). Loading a grammar happens *once per language per process*: closing one buffer and opening another in the same language reuses the already-compiled grammar instead of re-parsing the JSON and re-allocating ~125 KB-12 MB of libonig handles. The grammars themselves sit in a `GrammarStore`; in the native app every window's registry shares one (`tk_grammar_store_new` / `GrammarRegistry.share`, like the spelling base), so only `overrides` is per window and `release()` on a sharing registry is a no-op.
-* **`HighlightCache`** still lives on `Editor` as `_hl_cache`, now stripped down to per-buffer incremental state — last `highlights` and `post_stack_ids` for the splice-and-early-exit logic. No grammar field. The dirty-row marker (`_hl_dirty_row`) sits next to it.
+* **`HighlightCache`** still lives on `Editor` as `_highlight_cache`, now stripped down to per-buffer incremental state — last `highlights` and `post_stack_ids` for the splice-and-early-exit logic. No grammar field. The dirty-row marker (`_highlight_dirty_row`) sits next to it.
 
 Highlights that live as long as a buffer are a `HighlightList` (12 bytes each, against a 40-byte `Highlight`): it's what the tokenizers write, the cache keeps and `Editor.highlights` is. `Highlight` stays the value type — `hls[i]` gives one, `to_list()` is for rendering a short text once. A grammar's regexes compile on first use (`Grammar.regex(index)`, never `grammar.regexes[index]`), a `begin` with its `end`. Sizes, the measuring method and why footprint lies about single structures are in [docs/memory.md](docs/memory.md).
 
-Edit handlers don't tokenize inline anymore — they only update `_highlights_dirty` / `_hl_dirty_row` via `_mark_hl_dirty`. The actual tokenization happens in `Editor.flush_highlights(mut registry)`, which `Desktop.paint` calls on every editor before drawing. Tests that need synchronous highlights call `flush_highlights(local_registry)` directly. This keeps the registry parameter from invading every public Editor method (handle_key, paste_text, replace_all, …).
+Edit handlers don't tokenize inline anymore — they only update `_highlights_dirty` / `_highlight_dirty_row` via `_mark_highlight_dirty`. The actual tokenization happens in `Editor.flush_highlights(mut registry)`, which `Desktop.paint` calls on every editor before drawing. Tests that need synchronous highlights call `flush_highlights(local_registry)` directly. This keeps the registry parameter from invading every public Editor method (handle_key, paste_text, replace_all, …).
 
 The incremental path:
 
 1. The cache stores the tokenizer's post-stack at the end of each row (`post_stack_ids: List[Int32]`, ids into `HighlightCache.stacks`) plus the previous pass's `highlights`.
-2. `_mark_hl_dirty(row)` (called from edit handlers — `handle_key`, `cut_to_clipboard`, `cut_selection`, `toggle_comment`, `toggle_case`) lowers the dirty-row marker. The marker only ever moves up toward 0 between refreshes; full retokenize is signaled by passing 0.
+2. `_mark_highlight_dirty(row)` (called from edit handlers — `handle_key`, `cut_to_clipboard`, `cut_selection`, `toggle_comment`, `toggle_case`) lowers the dirty-row marker. The marker only ever moves up toward 0 between refreshes; full retokenize is signaled by passing 0.
 3. The tokenizer (`tokenize_lines_from`) starts at `dirty_row` using the cached post-stack at row `dirty_row - 1`. After each row, it compares the new post-stack against the cached one — when they match, the rest of the buffer is unchanged and we stop.
 4. `highlight_incremental` splices new highlights for `[dirty_row, stable_row)` onto cached highlights for `< dirty_row` and `>= stable_row`.
 

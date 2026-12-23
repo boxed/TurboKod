@@ -398,19 +398,19 @@ struct TestPane(Copyable, Movable):
         # The grid is the body's size in the terminal font's cells, which
         # may be another size than the screen's.
         var dims = grid_size(canvas, body)
-        var bw = dims[0]
-        var bh = dims[1]
-        if bw <= 0 or bh <= 0:
+        var body_width = dims[0]
+        var body_height = dims[1]
+        if body_width <= 0 or body_height <= 0:
             self.selection._last_body = Rect.empty()
             return
         # Sync grid size to the body. The emulator reflows the output on
         # resize, so the static post-exit text (nothing repaints it)
         # survives a shrink-then-grow.
-        if bw != self.vt.cols() or bh != self.vt.rows():
-            self.vt.resize(bw, bh)
+        if body_width != self.vt.cols() or body_height != self.vt.rows():
+            self.vt.resize(body_width, body_height)
             if self.pty.alive:
-                _ = self.pty.set_winsize(bw, bh)
-        self.selection.set_frame(canvas, body, bw, bh)
+                _ = self.pty.set_winsize(body_width, body_height)
+        self.selection.set_frame(canvas, body, body_width, body_height)
         if self.mirroring():
             self.scroll_bar.hide()
             ref r = self.results.report
@@ -430,7 +430,7 @@ struct TestPane(Copyable, Movable):
         # Grid + selection overlay + cursor caret (shared with the shell
         # terminal). The caret only shows while running so an exited
         # pane reads as static output.
-        var grid = new_grid(bw, bh, bg)
+        var grid = new_grid(body_width, body_height, bg)
         paint_grid(grid, self.vt, self.selection, self.focused and self.running())
         # Traceback-link overlay.
         paint_grid_links(grid, self.vt, self.selection._last_body.a, self._last_links)
@@ -475,11 +475,11 @@ struct TestPane(Copyable, Movable):
         if event.kind != EVENT_MOUSE:
             return False
         # Chrome wins first — close button, resize edge, title commands.
-        var cr = handle_dock_chrome_mouse(
+        var chrome_result = handle_dock_chrome_mouse(
             event, panel, self.dock, allow_resize,
         )
-        if cr.consumed:
-            if cr.focus_request:
+        if chrome_result.consumed:
+            if chrome_result.focus_request:
                 self.focused = True
             return True
         if not self._showing_results():

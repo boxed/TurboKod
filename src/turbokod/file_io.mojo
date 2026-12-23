@@ -329,9 +329,9 @@ def write_file_stamped(path: String, content: String) -> FileInfo:
     var before = stat_file(target)
 
     var failed = FileInfo(Int64(0), Int64(0), Int64(0), UInt32(0), False)
-    var tmp = target + String(".tk-tmp")
-    var c_tmp = tmp + String("\0")
-    var fd = external_call["creat", Int32](c_tmp.unsafe_ptr(), Int32(0o644))
+    var temporary = target + String(".tk-tmp")
+    var c_temporary = temporary + String("\0")
+    var fd = external_call["creat", Int32](c_temporary.unsafe_ptr(), Int32(0o644))
     var atomic = fd >= 0
     if atomic and before.ok:
         _ = external_call["fchmod", Int32](fd, before.mode & UInt32(0o7777))
@@ -366,12 +366,12 @@ def write_file_stamped(path: String, content: String) -> FileInfo:
 
     _ = external_call["fsync", Int32](fd)
     _ = external_call["close", Int32](fd)
-    var stamp = stat_file(tmp) if ok else failed
+    var stamp = stat_file(temporary) if ok else failed
     if stamp.ok and external_call["rename", Int32](
-        c_tmp.unsafe_ptr(), c_path.unsafe_ptr()
+        c_temporary.unsafe_ptr(), c_path.unsafe_ptr()
     ) == Int32(0):
         return stamp
-    _ = external_call["unlink", Int32](c_tmp.unsafe_ptr())
+    _ = external_call["unlink", Int32](c_temporary.unsafe_ptr())
     return failed
 
 
@@ -482,13 +482,13 @@ def list_directory_typed(path: String) -> List[Tuple[String, Bool]]:
         ))
         if got > 0:
             var name = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=name_buf.unsafe_ptr(), length=got)))
-            var dtype = Int(external_call["tk_listdir_get_type", Int32](
+            var entry_type = Int(external_call["tk_listdir_get_type", Int32](
                 Int32(entry_index),
             ))
             var is_dir: Bool
-            if dtype == 4:                    # DT_DIR
+            if entry_type == 4:                    # DT_DIR
                 is_dir = True
-            elif dtype == 0 or dtype == 10:   # DT_UNKNOWN / DT_LNK
+            elif entry_type == 0 or entry_type == 10:   # DT_UNKNOWN / DT_LNK
                 var info = stat_file(join_path(path, name))
                 is_dir = info.is_dir() if info.ok else False
             else:
@@ -501,10 +501,10 @@ def list_directory_typed(path: String) -> List[Tuple[String, Bool]]:
 def join_path(dir: String, name: String) -> String:
     """Join ``dir`` and ``name`` with a single ``/`` separator."""
     var d = dir
-    var dbytes = d.as_bytes()
-    if len(dbytes) == 0:
+    var dir_bytes = d.as_bytes()
+    if len(dir_bytes) == 0:
         return name
-    if dbytes[len(dbytes) - 1] == 0x2F:    # already ends in '/'
+    if dir_bytes[len(dir_bytes) - 1] == 0x2F:    # already ends in '/'
         return d + name
     return d + String("/") + name
 
@@ -532,17 +532,17 @@ def project_relative(
     Single source for what used to be ``_session_relative`` /
     ``_project_relative`` / ``_vs_relative`` / ``_strip_root`` /
     ``_strip_root_prefix`` / ``_relative_to_root``."""
-    var cmp_root = root
-    var cmp_full = full
+    var compared_root = root
+    var compared_full = full
     if canonicalize:
-        var rr = realpath(root)
-        if len(rr.as_bytes()) > 0:
-            cmp_root = rr
-        var rp = realpath(full)
-        if len(rp.as_bytes()) > 0:
-            cmp_full = rp
-    var root_bytes = cmp_root.as_bytes()
-    var full_bytes = cmp_full.as_bytes()
+        var real_root = realpath(root)
+        if len(real_root.as_bytes()) > 0:
+            compared_root = real_root
+        var real_path = realpath(full)
+        if len(real_path.as_bytes()) > 0:
+            compared_full = real_path
+    var root_bytes = compared_root.as_bytes()
+    var full_bytes = compared_full.as_bytes()
     if len(root_bytes) == 0 or len(full_bytes) < len(root_bytes):
         return full
     for offset in range(len(root_bytes)):
@@ -600,9 +600,9 @@ def ci_less(a: String, b: String) -> Bool:
     var length = len(a_bytes) if len(a_bytes) < len(b_bytes) else len(b_bytes)
     for offset in range(length):
         var ca = fold_byte(a_bytes[offset])
-        var cb = fold_byte(b_bytes[offset])
-        if ca != cb:
-            return ca < cb
+        var b_byte = fold_byte(b_bytes[offset])
+        if ca != b_byte:
+            return ca < b_byte
     return len(a_bytes) < len(b_bytes)
 
 

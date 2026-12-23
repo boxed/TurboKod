@@ -440,10 +440,10 @@ def reporting_env(report_path: String, pytest_plugin: String) -> List[String]:
         return out^
     out.append(TEST_REPORT_ENV + String("=") + report_path)
     if len(pytest_plugin.as_bytes()) > 0:
-        var pp = getenv_value(String("PYTHONPATH"))
+        var python_path = getenv_value(String("PYTHONPATH"))
         var path = pytest_plugin
-        if len(pp.as_bytes()) > 0:
-            path = path + String(":") + pp
+        if len(python_path.as_bytes()) > 0:
+            path = path + String(":") + python_path
         out.append(String("PYTHONPATH=") + path)
         var opts = getenv_value(String("PYTEST_ADDOPTS"))
         var p = String("-p turbokod_pytest")

@@ -64,8 +64,8 @@ func loadCellFont(size: CGFloat = 16, file: String = BUNDLED_FONT_FILE) -> NSFon
         let url = URL(fileURLWithPath: res + "/" + file)
         if FileManager.default.fileExists(atPath: url.path) {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
-            if let descs = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL)
-                as? [CTFontDescriptor], let description = descs.first {
+            if let descriptors = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL)
+                as? [CTFontDescriptor], let description = descriptors.first {
                 return CTFontCreateWithFontDescriptor(description, size, nil) as NSFont
             }
         }
@@ -301,9 +301,9 @@ private var areaGridKeys: [String] = ["", "", "", ""]
 /// Run `body` with CELL_W/CELL_H set to another cell's, so a face or glyph
 /// for an area's grid is fitted and drawn the way the cell font's are.
 func withCellMetrics<T>(_ w: CGFloat, _ h: CGFloat, _ body: () -> T) -> T {
-    let sw = CELL_W, sh = CELL_H
+    let savedWidth = CELL_W, savedHeight = CELL_H
     CELL_W = w; CELL_H = h
-    defer { CELL_W = sw; CELL_H = sh }
+    defer { CELL_W = savedWidth; CELL_H = savedHeight }
     return body()
 }
 
@@ -398,21 +398,21 @@ private func fontTableTag(_ text: String) -> CTFontTableTag {
 /// on ties.
 func bitmapStrikePPEM(_ font: NSFont) -> Int {
     var strikes: [Int] = []
-    let ct = font as CTFont
+    let ctFont = font as CTFont
     for tag in ["EBLC", "CBLC", "bloc"] {
-        guard let cfData = CTFontCopyTable(ct, fontTableTag(tag), []) else { continue }
-        let d = [UInt8](cfData as Data)
+        guard let table = CTFontCopyTable(ctFont, fontTableTag(tag), []) else { continue }
+        let d = [UInt8](table as Data)
         guard d.count >= 8 else { continue }
         let numSizes = Int(d[4]) << 24 | Int(d[5]) << 16 | Int(d[6]) << 8 | Int(d[7])
         for sizeIndex in 0..<numSizes {
-            let rec = 8 + sizeIndex * 48
-            guard rec + 48 <= d.count else { break }
-            let ppem = Int(d[rec + 45])   // ppemY
-            if ppem > 0 { strikes.append(ppem) }
+            let record = 8 + sizeIndex * 48
+            guard record + 48 <= d.count else { break }
+            let pixelsPerEm = Int(d[record + 45])   // ppemY
+            if pixelsPerEm > 0 { strikes.append(pixelsPerEm) }
         }
     }
-    if let cfData = CTFontCopyTable(ct, fontTableTag("sbix"), []) {
-        let d = [UInt8](cfData as Data)
+    if let table = CTFontCopyTable(ctFont, fontTableTag("sbix"), []) {
+        let d = [UInt8](table as Data)
         if d.count >= 8 {
             let numStrikes = Int(d[4]) << 24 | Int(d[5]) << 16 | Int(d[6]) << 8 | Int(d[7])
             for strikeIndex in 0..<numStrikes {
@@ -421,8 +421,8 @@ func bitmapStrikePPEM(_ font: NSFont) -> Int {
                 let off = Int(d[op]) << 24 | Int(d[op + 1]) << 16
                         | Int(d[op + 2]) << 8 | Int(d[op + 3])
                 guard off >= 0, off + 2 <= d.count else { continue }
-                let ppem = Int(d[off]) << 8 | Int(d[off + 1])
-                if ppem > 0 { strikes.append(ppem) }
+                let pixelsPerEm = Int(d[off]) << 8 | Int(d[off + 1])
+                if pixelsPerEm > 0 { strikes.append(pixelsPerEm) }
             }
         }
     }
@@ -722,10 +722,10 @@ final class CellView: NSView {
     // discrete wheel notches (3 lines each). We integrate the delta here
     // and emit one notch per notch-worth of travel so scroll speed tracks
     // the gesture, not the raw event rate. See scrollWheel.
-    private var scrollAccumY: CGFloat = 0
-    // Horizontal twin of scrollAccumY — a trackpad horizontal swipe or
+    private var scrollAccumulatorY: CGFloat = 0
+    // Horizontal twin of scrollAccumulatorY — a trackpad horizontal swipe or
     // Shift+wheel is integrated here and emitted as Shift+wheel notches.
-    private var scrollAccumX: CGFloat = 0
+    private var scrollAccumulatorX: CGFloat = 0
     // --- Native smooth (pixel-level) scrolling, main surface only --------
     // The host owns a continuous scroll position in fractional visual rows
     // for the focused editor; the Mojo core stores the integer split +
@@ -797,7 +797,7 @@ final class CellView: NSView {
     // in flight. The core owns the drag state; we just route motion through
     // the sub-cell `tk_desktop_vscroll_drag` so a long file scrolls
     // line-by-line instead of ~150 lines per (cell-quantized) thumb cell.
-    private var sbDragging = false
+    private var scrollBarDragging = false
     // Last-seen Option/Alt key state, so flagsChanged (which fires for any
     // modifier transition) can detect Option's own up/down edges and report
     // them as bare EVENT_MOD_KEY transitions for the Alt-tap gestures.
@@ -1507,9 +1507,9 @@ final class CellView: NSView {
                 }
             }
             if style & STYLE_UNDERLINE != 0 {
-                let uw = p[cell * CELL_WORDS + 2]
-                let uc = uw == 0xFFFFFFFF ? fg : palette[Int(uw & 0xFF)]
-                context.setFillColor(cgcolor(uc))
+                let underlineWord = p[cell * CELL_WORDS + 2]
+                let underlineColor = underlineWord == 0xFFFFFFFF ? fg : palette[Int(underlineWord & 0xFF)]
+                context.setFillColor(cgcolor(underlineColor))
                 context.fill(CGRect(x: x, y: -(y + CELL_H - 1), width: CELL_W, height: 1))
             }
         }
@@ -1568,30 +1568,30 @@ final class CellView: NSView {
         // Margins in whole pixels, so a pixel-aligned cell stays aligned.
         let padX = ceil(CELL_W * scale / 2) / scale
         let padY = ceil(CELL_H * scale / 4) / scale
-        let wPx = Int(ceil(((wide ? 2 : 1) * CELL_W + 2 * padX) * scale))
-        let hPx = Int(ceil((CELL_H + 2 * padY) * scale))
-        let size = CGSize(width: CGFloat(wPx) / scale, height: CGFloat(hPx) / scale)
+        let pixelWidth = Int(ceil(((wide ? 2 : 1) * CELL_W + 2 * padX) * scale))
+        let pixelHeight = Int(ceil((CELL_H + 2 * padY) * scale))
+        let size = CGSize(width: CGFloat(pixelWidth) / scale, height: CGFloat(pixelHeight) / scale)
         let pad = CGSize(width: padX, height: padY)
         var crisp = !aa
         if let face = forced ?? (slot < slotFaces.count ? slotFaces[slot] : nil), face.hasGlyph(cp) {
             crisp = face.crisp(backingScale: scale)
         }
-        guard let bctx = CGContext(
-            data: nil, width: wPx, height: hPx, bitsPerComponent: 8, bytesPerRow: 0,
+        guard let bitmapContext = CGContext(
+            data: nil, width: pixelWidth, height: pixelHeight, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpace(name: CGColorSpace.sRGB)!,
             bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
                 | CGBitmapInfo.byteOrder32Little.rawValue)
         else { return CachedGlyph(image: nil, size: size, pad: pad, crisp: crisp) }
-        bctx.scaleBy(x: scale, y: scale)
-        bctx.translateBy(x: 0, y: size.height)
-        bctx.scaleBy(x: 1, y: -1)
+        bitmapContext.scaleBy(x: scale, y: scale)
+        bitmapContext.translateBy(x: 0, y: size.height)
+        bitmapContext.scaleBy(x: 1, y: -1)
         NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: bctx, flipped: true)
-        setAntialias(bctx, aa)
-        drawGlyph(bctx, cp, slot: slot, wide: wide, fg: fg, x: padX, y: padY,
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: bitmapContext, flipped: true)
+        setAntialias(bitmapContext, aa)
+        drawGlyph(bitmapContext, cp, slot: slot, wide: wide, fg: fg, x: padX, y: padY,
                   scale: scale, aa: aa, face: forced)
         NSGraphicsContext.restoreGraphicsState()
-        return CachedGlyph(image: bctx.makeImage(), size: size, pad: pad, crisp: crisp)
+        return CachedGlyph(image: bitmapContext.makeImage(), size: size, pad: pad, crisp: crisp)
     }
 
     /// Draw one glyph with its cell's top-left at (`x`, `y`).
@@ -1646,17 +1646,17 @@ final class CellView: NSView {
     /// is open). Works for wrapped and non-wrapped editors alike.
     private func focusedSmoothRegion() -> SmoothRegion? {
         guard handle != 0, surface == .main else { return nil }
-        var rec = [Int32](repeating: 0, count: 9)
-        let n = rec.withUnsafeMutableBufferPointer { b in
+        var record = [Int32](repeating: 0, count: 9)
+        let n = record.withUnsafeMutableBufferPointer { b in
             Int(tk_editor_scroll_regions(handle, Int64(cols()), Int64(rows()),
                 Int64(Int(bitPattern: b.baseAddress)), 1))
         }
         guard n >= 1 else { return nil }
         return SmoothRegion(
-            windowIndex: Int(rec[0]), x: Int(rec[1]), y: Int(rec[2]),
-            w: Int(rec[3]), h: Int(rec[4]), sub: Int(rec[5]),
-            frac: CGFloat(rec[6]) / 1000.0, nSticky: Int(rec[7]),
-            rightGutter: Int(rec[8]))
+            windowIndex: Int(record[0]), x: Int(record[1]), y: Int(record[2]),
+            w: Int(record[3]), h: Int(record[4]), sub: Int(record[5]),
+            frac: CGFloat(record[6]) / 1000.0, nSticky: Int(record[7]),
+            rightGutter: Int(record[8]))
     }
 
     private func ensureRegionBuf(_ cells: Int) {
@@ -1703,12 +1703,12 @@ final class CellView: NSView {
         // drawPopupShadow paints it later as a translucent layer), so re-blit
         // just that box on top, untranslated. (Clip + redraw the whole main
         // buffer: only the overlay box cells land.)
-        if let ob = overlayBounds() {
-            let oclip = CGRect(x: CGFloat(ob[0]) * CELL_W, y: CGFloat(ob[1]) * CELL_H,
-                               width: CGFloat(ob[2]) * CELL_W,
-                               height: CGFloat(ob[3]) * CELL_H)
+        if let overlay = overlayBounds() {
+            let overlayClip = CGRect(x: CGFloat(overlay[0]) * CELL_W, y: CGFloat(overlay[1]) * CELL_H,
+                               width: CGFloat(overlay[2]) * CELL_W,
+                               height: CGFloat(overlay[3]) * CELL_H)
             context.saveGState()
-            context.clip(to: oclip)
+            context.clip(to: overlayClip)
             drawCells(context, buf, mainN, mainCols, originX: 0, originY: 0)
             context.restoreGState()
         }
@@ -1721,17 +1721,17 @@ final class CellView: NSView {
     private func drawSubGrids(_ context: CGContext, mainN: Int, mainCols: Int) {
         guard subGridCount > 0, mainCols > 0 else { return }
         for gridIndex in 0..<subGridCount {
-            let sg = subGrids[gridIndex]
-            guard sg.n > 0 else { continue }
-            let info = sg.info
+            let subGrid = subGrids[gridIndex]
+            guard subGrid.n > 0 else { continue }
+            let info = subGrid.info
             let slot = Int(info[0])
             guard slot >= 0, slot < areaGrids.count, let g = areaGrids[slot] else { continue }
-            let rx = Int(info[1]), ry = Int(info[2]), rw = Int(info[3]), rh = Int(info[4])
+            let gridX = Int(info[1]), gridY = Int(info[2]), gridWidth = Int(info[3]), gridHeight = Int(info[4])
             let cols = Int(info[5])
-            let n = sg.n, subBuf = sg.buf
+            let n = subGrid.n, subBuf = subGrid.buf
             let rect
- = CGRect(x: CGFloat(rx) * CELL_W, y: CGFloat(ry) * CELL_H,
-                              width: CGFloat(rw) * CELL_W, height: CGFloat(rh) * CELL_H)
+ = CGRect(x: CGFloat(gridX) * CELL_W, y: CGFloat(gridY) * CELL_H,
+                              width: CGFloat(gridWidth) * CELL_W, height: CGFloat(gridHeight) * CELL_H)
             context.saveGState()
             context.clip(to: rect)
             withCellMetrics(g.cw, g.ch) {
@@ -1742,7 +1742,7 @@ final class CellView: NSView {
             let p = buf
             drawCells(context, buf, mainN, mainCols, originX: 0, originY: 0, only: { cell in
                 let col = cell % mainCols, row = cell / mainCols
-                return col >= rx && col < rx + rw && row >= ry && row < ry + rh
+                return col >= gridX && col < gridX + gridWidth && row >= gridY && row < gridY + gridHeight
                     && ((p[cell * CELL_WORDS] >> 26) & 0x3F) != tag
             })
             context.restoreGState()
@@ -1752,12 +1752,12 @@ final class CellView: NSView {
     /// The focused editor's body popup box `[x, y, w, h]` in cells, or nil
     /// when no popup is up.
     private func overlayBounds() -> [Int32]? {
-        var ob = [Int32](repeating: 0, count: 4)
-        let has = ob.withUnsafeMutableBufferPointer { b in
+        var overlay = [Int32](repeating: 0, count: 4)
+        let has = overlay.withUnsafeMutableBufferPointer { b in
             Int(tk_editor_overlay_bounds(handle, Int64(cols()), Int64(rows()),
                 Int64(Int(bitPattern: b.baseAddress))))
         }
-        return has == 1 ? ob : nil
+        return has == 1 ? overlay : nil
     }
 
     /// Translucent drop shadow under the focused editor's body popup (minimap
@@ -1770,27 +1770,27 @@ final class CellView: NSView {
     /// The strips sit outside the box, so drawing last never covers it.
     private func drawPopupShadow(_ context: CGContext) {
         guard handle != 0, surface == .main else { return }
-        guard let ob = overlayBounds(), ob[2] > 0, ob[3] > 0 else { return }
+        guard let overlay = overlayBounds(), overlay[2] > 0, overlay[3] > 0 else { return }
         // Clip to the editor interior so the shadow can't bleed past the popup's
         // reserved right margin onto chrome / the next pane. No region (a rare
         // edge: completion popup open over a lingering minimap tooltip) → skip
         // the shadow rather than draw it unclipped.
         guard let r = focusedSmoothRegion() else { return }
-        let bx = CGFloat(ob[0]), by = CGFloat(ob[1])
-        let bw = CGFloat(ob[2]), bh = CGFloat(ob[3])
+        let boxX = CGFloat(overlay[0]), boxY = CGFloat(overlay[1])
+        let boxWidth = CGFloat(overlay[2]), boxHeight = CGFloat(overlay[3])
         context.saveGState()
         context.clip(to: CGRect(x: CGFloat(r.x) * CELL_W, y: CGFloat(r.y) * CELL_H,
                             width: CGFloat(r.w) * CELL_W,
                             height: CGFloat(r.h) * CELL_H))
         context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.5))
         // Right strip: 2 cells wide, from one row below the top to the bottom.
-        if bh > 1 {
-            context.fill(CGRect(x: (bx + bw) * CELL_W, y: (by + 1) * CELL_H,
-                            width: 2 * CELL_W, height: (bh - 1) * CELL_H))
+        if boxHeight > 1 {
+            context.fill(CGRect(x: (boxX + boxWidth) * CELL_W, y: (boxY + 1) * CELL_H,
+                            width: 2 * CELL_W, height: (boxHeight - 1) * CELL_H))
         }
         // Bottom strip: 1 row tall, shifted right by 2 for the diagonal lift.
-        context.fill(CGRect(x: (bx + 2) * CELL_W, y: (by + bh) * CELL_H,
-                        width: bw * CELL_W, height: CELL_H))
+        context.fill(CGRect(x: (boxX + 2) * CELL_W, y: (boxY + boxHeight) * CELL_H,
+                        width: boxWidth * CELL_W, height: CELL_H))
         context.restoreGState()
     }
 
@@ -1873,22 +1873,22 @@ final class CellView: NSView {
     @objc private func springFrame(_ link: CADisplayLink) {
         // Step to where the view should be when this frame hits the screen.
         let now = link.targetTimestamp
-        var dt = springLastTime == 0 ? link.duration : now - springLastTime
+        var elapsed = springLastTime == 0 ? link.duration : now - springLastTime
         springLastTime = now
         // A frame always advances: a target time that didn't move (or went
         // back, the link re-homed to another display) would step by zero —
         // and a zero step forever is a stuck ease that still looks alive to
         // `easeTo`'s stall check, so the wheel never moved again.
-        if !(dt > 0) { dt = link.duration > 0 ? link.duration : 1.0 / 120.0 }
-        springStep(min(dt, 0.1))
+        if !(elapsed > 0) { elapsed = link.duration > 0 ? link.duration : 1.0 / 120.0 }
+        springStep(min(elapsed, 0.1))
     }
 
     /// Advance the ease by `dt` seconds. `springSpeed` is tuned as the
     /// fraction of the remaining distance closed per 1/120 s, so the feel is
     /// the same at any refresh rate.
-    private func springStep(_ dt: CFTimeInterval) {
+    private func springStep(_ elapsed: CFTimeInterval) {
         springLastStep = CACurrentMediaTime()
-        let a = 1 - pow(1 - springSpeed, CGFloat(dt * 120))
+        let a = 1 - pow(1 - springSpeed, CGFloat(elapsed * 120))
         smoothVisualRow += (springTarget - smoothVisualRow) * a
         if abs(smoothVisualRow - springTarget) < 0.01 {
             smoothVisualRow = springTarget
@@ -2050,7 +2050,7 @@ final class CellView: NSView {
         // (started by the press hit-test in the core), route motion through
         // the sub-cell path with the raw pointer Y so a long file scrolls
         // line-by-line instead of ~150 lines per (cell-quantized) thumb cell.
-        if surface == .main && button == 1 && motion == 1 && sbDragging {
+        if surface == .main && button == 1 && motion == 1 && scrollBarDragging {
             _ = tk_desktop_vscroll_drag(handle, Int64((point.y / CELL_H) * 1000))
             needsDisplay = true
             return
@@ -2069,10 +2069,10 @@ final class CellView: NSView {
                 // gutter, but do NOT scroll yet — fall through so the core
                 // handles the click as a jump. Only later motion scrubs.
                 minimapDragging = false
-                if let sr = focusedSmoothRegion(), sr.rightGutter > 0 {
+                if let region = focusedSmoothRegion(), region.rightGutter > 0 {
                     let c = Int(max(0, point.x) / CELL_W), r = Int(max(0, point.y) / CELL_H)
-                    if c >= sr.x + sr.w - sr.rightGutter && c < sr.x + sr.w
-                        && r >= sr.y && r < sr.y + sr.h {
+                    if c >= region.x + region.w - region.rightGutter && c < region.x + region.w
+                        && r >= region.y && r < region.y + region.h {
                         minimapDragging = true
                     }
                 }
@@ -2082,15 +2082,15 @@ final class CellView: NSView {
                     minimapDragging = false      // released — fall through so
                     // the core sees the release and clears the drag latch its
                     // matching press armed (via _handle_press).
-                } else if let sr = focusedSmoothRegion() {
-                    let top = CGFloat(sr.y) * CELL_H
-                    let hgt = max(1, CGFloat(sr.h) * CELL_H)
-                    var f = (point.y - top) / hgt
+                } else if let region = focusedSmoothRegion() {
+                    let top = CGFloat(region.y) * CELL_H
+                    let height = max(1, CGFloat(region.h) * CELL_H)
+                    var f = (point.y - top) / height
                     if f < 0 { f = 0 }; if f > 1 { f = 1 }
                     // Micro precision: a 1000-step (milli) fraction quantizes
                     // a 10k-row file to ~10-row stops; micro maps at pointer
                     // (sub-pixel on Retina) resolution so the drag glides.
-                    tk_editor_minimap_to(handle, Int64(sr.windowIndex),
+                    tk_editor_minimap_to(handle, Int64(region.windowIndex),
                                          Int64(f * 1_000_000))
                     needsDisplay = true
                     return
@@ -2100,23 +2100,23 @@ final class CellView: NSView {
             }
         }
         let col = Int64(max(0, point.x) / CELL_W)
-        var py = max(0, point.y)
+        var pointerY = max(0, point.y)
         // When the focused editor rests at a smooth-scroll offset its body is
         // drawn shifted up by (sub + frac)*CELL_H; nudge a click/drag's
         // pixel-Y by the same amount so the cell row maps to the line that's
         // visually under the pointer (passive hover doesn't need precision).
-        if !passive && surface == .main, let sr = focusedSmoothRegion(),
-           sr.sub != 0 || sr.frac != 0 {
-            let cc0 = Int(max(0, point.x) / CELL_W), rr0 = Int(py / CELL_H)
+        if !passive && surface == .main, let region = focusedSmoothRegion(),
+           region.sub != 0 || region.frac != 0 {
+            let pressedCol = Int(max(0, point.x) / CELL_W), pressedRow = Int(pointerY / CELL_H)
             // Only within the scrolling body — not the fixed sticky band
             // (top) or minimap gutter (right), where a click maps straight
             // through (jump to header / scroll-to-here).
-            if cc0 >= sr.x && cc0 < sr.x + sr.w - sr.rightGutter
-                && rr0 >= sr.y + sr.nSticky && rr0 < sr.y + sr.h {
-                py = max(0, py + (CGFloat(sr.sub) + sr.frac) * CELL_H)
+            if pressedCol >= region.x && pressedCol < region.x + region.w - region.rightGutter
+                && pressedRow >= region.y + region.nSticky && pressedRow < region.y + region.h {
+                pointerY = max(0, pointerY + (CGFloat(region.sub) + region.frac) * CELL_H)
             }
         }
-        let row = Int64(py / CELL_H)
+        let row = Int64(pointerY / CELL_H)
         if passive {
             // Coalesce bare motion to cell granularity — see lastPassiveCol.
             if col == lastPassiveCol && row == lastPassiveRow { return }
@@ -2133,25 +2133,25 @@ final class CellView: NSView {
         // release / wheel), matching the terminal frontend's contract. Read
         // e.clickCount only for real mouse buttons (1–3) — AppKit raises if
         // it's read on a scroll-wheel event (which reaches here as button 4/5).
-        let cc: UInt8 = (pressed == 1 && motion == 0 && button >= 1 && button <= 3)
+        let clickCount: UInt8 = (pressed == 1 && motion == 0 && button >= 1 && button <= 3)
             ? UInt8(min(255, max(0, event.clickCount))) : 0
         // Where in its cell the pointer is, for a pane on a grid of another
         // cell size (an area font with a size of its own).
         if surface == .main || surface == .panels {
             tk_desktop_set_mouse_fine(handle, Int64(max(0, point.x) / CELL_W * 1000),
-                                      Int64(py / CELL_H * 1000))
+                                      Int64(pointerY / CELL_H * 1000))
         }
         let action = mouseSurface(col, row, button, pressed, motion,
-                                  mods(event), cols(), rows(), cc)
+                                  mods(event), cols(), rows(), clickCount)
         handleAction(action)
         // A left press that landed on the v-scrollbar thumb starts a drag in
         // the core; latch it so subsequent motion takes the sub-cell path
         // above. Any release ends it.
         if surface == .main && button == 1 {
             if pressed == 1 && motion == 0 {
-                sbDragging = tk_desktop_vscroll_active(handle) != 0
+                scrollBarDragging = tk_desktop_vscroll_active(handle) != 0
             } else if pressed == 0 {
-                sbDragging = false
+                scrollBarDragging = false
             }
         }
         if quiet { return }
@@ -2346,11 +2346,11 @@ final class CellView: NSView {
     private func legacyNotchScroll(_ event: NSEvent) {
         // Drop the fractional carry at the start of a fresh gesture so
         // leftover momentum from a previous flick can't bleed into this one.
-        if event.phase == .began { scrollAccumY = 0 }
+        if event.phase == .began { scrollAccumulatorY = 0 }
         let dy = event.scrollingDeltaY
         if dy == 0 { return }
         let perNotch: CGFloat = event.hasPreciseScrollingDeltas ? CELL_H * 2 : 1
-        scrollAccumY += dy
+        scrollAccumulatorY += dy
         // One trackpad event carries enough delta for several notches, and a
         // flick's momentum keeps them coming at the display rate. Each notch
         // used to go through the full `sendMouse` tail — cursor-shape query
@@ -2361,10 +2361,10 @@ final class CellView: NSView {
         // while it drained long after the fingers were off the glass. The
         // notches go in quiet and the surface is settled once, here.
         var sent = 0
-        while abs(scrollAccumY) >= perNotch {
-            let up = scrollAccumY > 0
+        while abs(scrollAccumulatorY) >= perNotch {
+            let up = scrollAccumulatorY > 0
             sendMouse(event, button: up ? 4 : 5, pressed: 1, motion: 0, quiet: true)
-            scrollAccumY += up ? -perNotch : perNotch
+            scrollAccumulatorY += up ? -perNotch : perNotch
             sent += 1
         }
         if sent == 0 { return }
@@ -2384,14 +2384,14 @@ final class CellView: NSView {
     /// columns (1 column per cell-width of travel); a legacy wheel moves a few
     /// columns per line detent.
     private func horizontalScroll(_ event: NSEvent, delta: CGFloat) {
-        if event.phase == .began { scrollAccumX = 0 }
+        if event.phase == .began { scrollAccumulatorX = 0 }
         var cols = 0
         if event.hasPreciseScrollingDeltas {
-            scrollAccumX += delta
+            scrollAccumulatorX += delta
             let perCol = max(1, CELL_W)
-            while abs(scrollAccumX) >= perCol {
-                cols += scrollAccumX > 0 ? -1 : 1   // delta>0 → scroll left
-                scrollAccumX += scrollAccumX > 0 ? -perCol : perCol
+            while abs(scrollAccumulatorX) >= perCol {
+                cols += scrollAccumulatorX > 0 ? -1 : 1   // delta>0 → scroll left
+                scrollAccumulatorX += scrollAccumulatorX > 0 ? -perCol : perCol
             }
         } else {
             // Legacy wheel: each line detent is ~3 columns, like the 3-line
@@ -2528,9 +2528,9 @@ final class CellView: NSView {
     /// point (the core moves the caret there first).
     private func dropOnEditor(_ urls: [URL], _ col: Int64, _ row: Int64,
                               at location: NSPoint) -> Bool {
-        let fmt = choosePathFormat(at: convert(location, from: nil))
-        guard fmt >= 0 else { return false }   // dismissed without choosing
-        let text = urls.map { formatPath($0, fmt) }.joined(separator: " ")
+        let format = choosePathFormat(at: convert(location, from: nil))
+        guard format >= 0 else { return false }   // dismissed without choosing
+        let text = urls.map { formatPath($0, format) }.joined(separator: " ")
         let r = withUTF8Arg(text) { ptr, len in
             tk_desktop_insert_text(handle, col, row, ptr, len,
                                    Int64(cols()), Int64(rows()))
@@ -2553,9 +2553,9 @@ final class CellView: NSView {
         // No caret rect is exposed, so anchor the menu at the pointer.
         let anchor: NSPoint = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) }
             ?? NSPoint(x: bounds.midX, y: bounds.midY)
-        let fmt = choosePathFormat(at: anchor)
-        guard fmt >= 0 else { return true }   // cancelled — swallow, don't text-paste
-        let text = urls.map { formatPath($0, fmt) }.joined(separator: " ")
+        let format = choosePathFormat(at: anchor)
+        guard format >= 0 else { return true }   // cancelled — swallow, don't text-paste
+        let text = urls.map { formatPath($0, format) }.joined(separator: " ")
         _ = withUTF8Arg(text) { ptr, len in tk_desktop_paste_text(handle, ptr, len) }
         redraw()
         return true
@@ -2579,8 +2579,8 @@ final class CellView: NSView {
         return consumed != 0
     }
 
-    private func formatPath(_ url: URL, _ fmt: Int32) -> String {
-        switch fmt {
+    private func formatPath(_ url: URL, _ format: Int32) -> String {
+        switch format {
         case 1: return url.lastPathComponent
         case 2:
             if let p = project {
@@ -2607,10 +2607,10 @@ final class CellView: NSView {
         // The input may have closed the dialog this window shows: hide the
         // window now, before it draws the core's just-closed blank surface
         // (a flash of light gray) for a frame.
-        if surface == .dialog || surface == .settings, let mv = mainPeer {
-            AppController.shared?.syncDialogWindows(mv)
-        } else if surface == .git, let mv = mainPeer, mv.handle != 0 {
-            _ = AppController.shared?.pollGit(mv)
+        if surface == .dialog || surface == .settings, let main = mainPeer {
+            AppController.shared?.syncDialogWindows(main)
+        } else if surface == .git, let main = mainPeer, main.handle != 0 {
+            _ = AppController.shared?.pollGit(main)
         }
     }
 
@@ -2624,29 +2624,29 @@ final class CellView: NSView {
         // pixel boundaries and each glyph pixel becomes a crisp scale×scale block.
         let scale = max(1, Int(ProcessInfo.processInfo.environment["TK_CAPTURE_SCALE"]
                                 ?? "2") ?? 2)
-        let pw = Int((bounds.width * CGFloat(scale)).rounded())
-        let ph = Int((bounds.height * CGFloat(scale)).rounded())
-        guard pw > 0, ph > 0,
+        let pixelWidth = Int((bounds.width * CGFloat(scale)).rounded())
+        let pixelHeight = Int((bounds.height * CGFloat(scale)).rounded())
+        guard pixelWidth > 0, pixelHeight > 0,
               let rep = NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: pw, pixelsHigh: ph,
+                bitmapDataPlanes: nil, pixelsWide: pixelWidth, pixelsHigh: pixelHeight,
                 bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
                 isPlanar: false, colorSpaceName: .deviceRGB,
                 bytesPerRow: 0, bitsPerPixel: 0),
               let base = NSGraphicsContext(bitmapImageRep: rep) else { return }
         // 1 unit == 1 pixel in the rep's context; our CTM does points→pixels.
-        rep.size = NSSize(width: pw, height: ph)
-        let cg = base.cgContext
-        cg.scaleBy(x: CGFloat(scale), y: CGFloat(scale))   // points → pixels
-        cg.translateBy(x: 0, y: bounds.height)             // flip y to match
-        cg.scaleBy(x: 1, y: -1)                            // the flipped view
+        rep.size = NSSize(width: pixelWidth, height: pixelHeight)
+        let cgContext = base.cgContext
+        cgContext.scaleBy(x: CGFloat(scale), y: CGFloat(scale))   // points → pixels
+        cgContext.translateBy(x: 0, y: bounds.height)             // flip y to match
+        cgContext.scaleBy(x: 1, y: -1)                            // the flipped view
         // Wrap the y-flipped CG context as a *flipped* NSGraphicsContext so
         // NSString.draw() lays glyphs out right-side-up (text honors the NS
         // context's flippedness, not just the raw CTM).
-        let nsctx = NSGraphicsContext(cgContext: cg, flipped: true)
+        let graphics = NSGraphicsContext(cgContext: cgContext, flipped: true)
         NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = nsctx
+        NSGraphicsContext.current = graphics
         draw(bounds)
-        nsctx.flushGraphics()
+        graphics.flushGraphics()
         NSGraphicsContext.restoreGraphicsState()
         if let data = rep.representation(using: .png, properties: [:]) {
             try? data.write(to: URL(fileURLWithPath: path))
@@ -2803,8 +2803,8 @@ final class ViewChrome {
         tvPanelShadow?.detach()
         tvDialog?.dismiss()
         gitSurface?.dismiss()
-        for dc in (declarativeWindows ?? []).reversed() { dc.dismiss() }
-        for dc in (declarative ?? []).reversed() { dc.dismiss() }
+        for controller in (declarativeWindows ?? []).reversed() { controller.dismiss() }
+        for controller in (declarative ?? []).reversed() { controller.dismiss() }
         platinumAlert?.dismiss()
         platinumFind?.dismiss()
     }
@@ -2971,8 +2971,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             tk_desktop_attention_seen(v.handle, 1)
             idleTicks = 0   // full rate while the outline fades
             v.redraw()
-            if let pv = panels[ObjectIdentifier(v)]?.view {
-                pv.redraw()
+            if let panelView = panels[ObjectIdentifier(v)]?.view {
+                panelView.redraw()
             }
         }
         drainAttention()
@@ -3084,8 +3084,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                     v.tickOnly()
                 }
                 // Floating panels share the Desktop the main view just ticked.
-                if panelShown, let pv = pair?.view, pv.pollFrame() {
-                    pv.needsDisplay = true; idleTicks = 0
+                if panelShown, let panelView = pair?.view, panelView.pollFrame() {
+                    panelView.needsDisplay = true; idleTicks = 0
                 }
                 if tk_desktop_pty_pending(v.handle) != 0 { more = true }
             }
@@ -3165,15 +3165,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         if let img = menuIconCache[name] { return img }
         let box = NSSize(width: 18, height: 16)
         let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
-        let sym = name.isEmpty ? nil
+        let symbolImage = name.isEmpty ? nil
             : NSImage(systemSymbolName: name, accessibilityDescription: nil)?
                 .withSymbolConfiguration(config)
         let img = NSImage(size: box, flipped: false) { rect in
-            guard let sym = sym else { return true }
-            let s = sym.size
+            guard let symbolImage = symbolImage else { return true }
+            let s = symbolImage.size
             let k = min(1, rect.width / s.width, rect.height / s.height)
             let w = s.width * k, h = s.height * k
-            sym.draw(in: NSRect(x: (rect.width - w) / 2, y: (rect.height - h) / 2,
+            symbolImage.draw(in: NSRect(x: (rect.width - w) / 2, y: (rect.height - h) / 2,
                                 width: w, height: h))
             return true
         }
@@ -3466,10 +3466,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             // above already advanced the shared state — here we just detect
             // whether the panel surface needs a repaint.
             for (key, pair) in self.panels {
-                let pv = pair.view
+                let panelView = pair.view
                 // A task window stepped out of the way takes its floating
                 // panels with it.
-                if let mv = self.mainViewByObjectId(key), self.isHiddenTask(mv) {
+                if let main = self.mainViewByObjectId(key), self.isHiddenTask(main) {
                     if pair.window.isVisible { pair.window.orderOut(nil) }
                     continue
                 }
@@ -3478,24 +3478,24 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 // — floating mode is still on). Show it again the moment a
                 // panel reopens. orderFront, not makeKey, to avoid yanking
                 // focus off the editor. See docs/floating-panels.md.
-                let hasPanels = pv.handle != 0
-                    && tk_desktop_panels_visible_count(pv.handle) > 0
+                let hasPanels = panelView.handle != 0
+                    && tk_desktop_panels_visible_count(panelView.handle) > 0
                 if hasPanels {
                     if !pair.window.isVisible { pair.window.orderFront(nil); changed = true }
                 } else if pair.window.isVisible {
                     pair.window.orderOut(nil); changed = true; continue
                 }
-                if self.pollTVPanelChrome(pair.window, pv) { changed = true }
-                if self.pollPlatinumPanelChrome(pair.window, pv) { changed = true }
+                if self.pollTVPanelChrome(pair.window, panelView) { changed = true }
+                if self.pollPlatinumPanelChrome(pair.window, panelView) { changed = true }
                 // The native header and debug tables track the core even
                 // while the window is covered.
-                if self.pollPaneHeaders(pv, panels: true) { changed = true }
-                if self.pollHostItems(pv, panels: true) { changed = true }
-                if self.pollDebugInspect(pv, panels: true) { changed = true }
-                if self.pollAttentionFlashes(pv, panels: true) { changed = true }
-                guard let w = pv.window, w.isVisible,
+                if self.pollPaneHeaders(panelView, panels: true) { changed = true }
+                if self.pollHostItems(panelView, panels: true) { changed = true }
+                if self.pollDebugInspect(panelView, panels: true) { changed = true }
+                if self.pollAttentionFlashes(panelView, panels: true) { changed = true }
+                guard let w = panelView.window, w.isVisible,
                       w.occlusionState.contains(.visible) else { continue }
-                if pv.pollFrame() { pv.needsDisplay = true; changed = true }
+                if panelView.pollFrame() { panelView.needsDisplay = true; changed = true }
             }
             // Dialog-window lifecycle (Settings): poll each
             // surface's active flag and open/close the NSWindow on transitions.
@@ -3506,11 +3506,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 // Like the panel views, dialog views share the main Desktop and
                 // don't tick — just detect whether the surface needs a repaint.
                 for pair in (self.dialogWins[d.surface] ?? [:]).values {
-                    let sv = pair.view
-                    guard let w = sv.window, w.isVisible,
+                    let settingsView = pair.view
+                    guard let w = settingsView.window, w.isVisible,
                           w.occlusionState.contains(.visible) else { continue }
-                    if sv.pollFrame() { sv.needsDisplay = true; changed = true }
-                    if self.pollHostItems(sv) { changed = true }
+                    if settingsView.pollFrame() { settingsView.needsDisplay = true; changed = true }
+                    if self.pollHostItems(settingsView) { changed = true }
                 }
             }
             for v in self.views where v.handle != 0 {
@@ -3546,14 +3546,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // refresh immediately rather than waiting up to 50 ms for the
         // next tick. Without this the menu / cursor briefly show stale
         // state on Cmd+Tab back to TurboKod.
-        let nc = NotificationCenter.default
-        nc.addObserver(forName: NSWindow.didBecomeKeyNotification,
+        let center = NotificationCenter.default
+        center.addObserver(forName: NSWindow.didBecomeKeyNotification,
                        object: nil, queue: .main) { [weak self] n in
             guard let self, let w = n.object as? NSWindow else { return }
             self.attentionWindowBecameKey(w)
             self.sendOtherProjectsBehind(panels: w)
         }
-        nc.addObserver(forName: NSApplication.didBecomeActiveNotification,
+        center.addObserver(forName: NSApplication.didBecomeActiveNotification,
                        object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
             self.idleTicks = 0   // run full-rate after refocus
@@ -3580,7 +3580,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             for v in self.views { tk_desktop_refresh_git(v.handle) }
             for v in self.views { v.redraw() }
         }
-        nc.addObserver(forName: NSWindow.didChangeOcclusionStateNotification,
+        center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification,
                        object: nil, queue: .main) { [weak self] note in
             guard let self,
                   let w = note.object as? NSWindow,
@@ -3593,7 +3593,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // open project against the now-current configuration, floating or
         // docking its panels per the saved per-config layout. This is what
         // makes unplugging the external display fall back to docked.
-        nc.addObserver(self, selector: #selector(screenParametersChanged(_:)),
+        center.addObserver(self, selector: #selector(screenParametersChanged(_:)),
                        name: NSApplication.didChangeScreenParametersNotification,
                        object: nil)
 
@@ -3907,16 +3907,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 // and our AppController-as-NSObject isn't on it). Mouse
                 // clicks happen to work either way, but a uniform path
                 // for both is cleaner.
-                let nativeSel: Selector?
+                let nativeSelector: Selector?
                 switch action {
-                case "quit":           nativeSel = #selector(NSApplication.terminate(_:))
-                case "app.new_window": nativeSel = #selector(newWindowAction)
-                case "project:open":   nativeSel = #selector(openProjectAction)
-                case "file:open":      nativeSel = #selector(openAction)
-                default:               nativeSel = nil
+                case "quit":           nativeSelector = #selector(NSApplication.terminate(_:))
+                case "app.new_window": nativeSelector = #selector(newWindowAction)
+                case "project:open":   nativeSelector = #selector(openProjectAction)
+                case "file:open":      nativeSelector = #selector(openAction)
+                default:               nativeSelector = nil
                 }
                 let item: NSMenuItem
-                if let selected = nativeSel {
+                if let selected = nativeSelector {
                     item = NSMenuItem(title: label, action: selected, keyEquivalent: "")
                     // Native selectors go to the application via the
                     // responder chain (target=nil) so AppKit's standard
@@ -4022,41 +4022,41 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             }
         }
         let key = toks.last!
-        let equiv: String
+        let equivalent: String
         switch key {
-        case "Up":    equiv = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
-        case "Down":  equiv = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
-        case "Left":  equiv = String(Character(UnicodeScalar(NSLeftArrowFunctionKey)!))
-        case "Right": equiv = String(Character(UnicodeScalar(NSRightArrowFunctionKey)!))
-        case "Home":  equiv = String(Character(UnicodeScalar(NSHomeFunctionKey)!))
-        case "End":   equiv = String(Character(UnicodeScalar(NSEndFunctionKey)!))
-        case "PgUp":  equiv = String(Character(UnicodeScalar(NSPageUpFunctionKey)!))
-        case "PgDn":  equiv = String(Character(UnicodeScalar(NSPageDownFunctionKey)!))
-        case "Tab":   equiv = "\t"
-        case "Enter": equiv = "\r"
-        case "Esc":   equiv = "\u{1b}"
-        case "Space": equiv = " "
-        case "BkSp":  equiv = String(Character(UnicodeScalar(NSBackspaceCharacter)!))
-        case "Del":   equiv = String(Character(UnicodeScalar(NSDeleteCharacter)!))
-        case "F1":    equiv = String(Character(UnicodeScalar(NSF1FunctionKey)!))
-        case "F2":    equiv = String(Character(UnicodeScalar(NSF2FunctionKey)!))
-        case "F3":    equiv = String(Character(UnicodeScalar(NSF3FunctionKey)!))
-        case "F4":    equiv = String(Character(UnicodeScalar(NSF4FunctionKey)!))
-        case "F5":    equiv = String(Character(UnicodeScalar(NSF5FunctionKey)!))
-        case "F6":    equiv = String(Character(UnicodeScalar(NSF6FunctionKey)!))
-        case "F7":    equiv = String(Character(UnicodeScalar(NSF7FunctionKey)!))
-        case "F8":    equiv = String(Character(UnicodeScalar(NSF8FunctionKey)!))
-        case "F9":    equiv = String(Character(UnicodeScalar(NSF9FunctionKey)!))
-        case "F10":   equiv = String(Character(UnicodeScalar(NSF10FunctionKey)!))
-        case "F11":   equiv = String(Character(UnicodeScalar(NSF11FunctionKey)!))
-        case "F12":   equiv = String(Character(UnicodeScalar(NSF12FunctionKey)!))
+        case "Up":    equivalent = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
+        case "Down":  equivalent = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
+        case "Left":  equivalent = String(Character(UnicodeScalar(NSLeftArrowFunctionKey)!))
+        case "Right": equivalent = String(Character(UnicodeScalar(NSRightArrowFunctionKey)!))
+        case "Home":  equivalent = String(Character(UnicodeScalar(NSHomeFunctionKey)!))
+        case "End":   equivalent = String(Character(UnicodeScalar(NSEndFunctionKey)!))
+        case "PgUp":  equivalent = String(Character(UnicodeScalar(NSPageUpFunctionKey)!))
+        case "PgDn":  equivalent = String(Character(UnicodeScalar(NSPageDownFunctionKey)!))
+        case "Tab":   equivalent = "\t"
+        case "Enter": equivalent = "\r"
+        case "Esc":   equivalent = "\u{1b}"
+        case "Space": equivalent = " "
+        case "BkSp":  equivalent = String(Character(UnicodeScalar(NSBackspaceCharacter)!))
+        case "Del":   equivalent = String(Character(UnicodeScalar(NSDeleteCharacter)!))
+        case "F1":    equivalent = String(Character(UnicodeScalar(NSF1FunctionKey)!))
+        case "F2":    equivalent = String(Character(UnicodeScalar(NSF2FunctionKey)!))
+        case "F3":    equivalent = String(Character(UnicodeScalar(NSF3FunctionKey)!))
+        case "F4":    equivalent = String(Character(UnicodeScalar(NSF4FunctionKey)!))
+        case "F5":    equivalent = String(Character(UnicodeScalar(NSF5FunctionKey)!))
+        case "F6":    equivalent = String(Character(UnicodeScalar(NSF6FunctionKey)!))
+        case "F7":    equivalent = String(Character(UnicodeScalar(NSF7FunctionKey)!))
+        case "F8":    equivalent = String(Character(UnicodeScalar(NSF8FunctionKey)!))
+        case "F9":    equivalent = String(Character(UnicodeScalar(NSF9FunctionKey)!))
+        case "F10":   equivalent = String(Character(UnicodeScalar(NSF10FunctionKey)!))
+        case "F11":   equivalent = String(Character(UnicodeScalar(NSF11FunctionKey)!))
+        case "F12":   equivalent = String(Character(UnicodeScalar(NSF12FunctionKey)!))
         default:
             // Mojo emits letters as uppercase. NSMenuItem expects lowercase
             // (with .shift in the modifier mask to mean "with Shift") — so
             // lowercase the letter unless Shift was explicitly present.
-            equiv = mask.contains(.shift) ? key : key.lowercased()
+            equivalent = mask.contains(.shift) ? key : key.lowercased()
         }
-        item.keyEquivalent = equiv
+        item.keyEquivalent = equivalent
         item.keyEquivalentModifierMask = mask
     }
 
@@ -4143,7 +4143,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // failures log to stderr and are otherwise ignored. We never clobber a `tk`
     // the user wrote themselves (only one carrying our marker line is replaced).
     private func installCliHelperIfNeeded() {
-        let fm = FileManager.default
+        let files = FileManager.default
         let home = NSHomeDirectory()
         let binDir = home + "/.local/bin"
         let tkPath = binDir + "/tk"
@@ -4171,7 +4171,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         }
 
         do {
-            try fm.createDirectory(atPath: binDir, withIntermediateDirectories: true)
+            try files.createDirectory(atPath: binDir, withIntermediateDirectories: true)
         } catch {
             log("cannot create \(binDir): \(error.localizedDescription); skipping install")
             return
@@ -4180,7 +4180,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let script = Self.tkScript(bundlePath: bundlePath)
         do {
             try script.write(toFile: tkPath, atomically: true, encoding: .utf8)
-            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tkPath)
+            try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tkPath)
         } catch {
             log("failed to write \(tkPath): \(error.localizedDescription)")
             return
@@ -4189,7 +4189,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // Record the bundle path last, so an interrupted write isn't recorded
         // as "installed for this path".
         do {
-            try fm.createDirectory(atPath: markerDir, withIntermediateDirectories: true)
+            try files.createDirectory(atPath: markerDir, withIntermediateDirectories: true)
             try bundlePath.write(toFile: markerPath, atomically: true, encoding: .utf8)
         } catch {
             log("installed tk but failed to write marker \(markerPath): \(error.localizedDescription)")
@@ -4517,13 +4517,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard userActivity.activityType == Handoff.type,
               let file = userActivity.userInfo?["file"] as? String,
               FileManager.default.fileExists(atPath: file),
-              var comps = URLComponents(string: "turbokod://open")
+              var components = URLComponents(string: "turbokod://open")
         else { return false }
-        comps.queryItems = [URLQueryItem(name: "file", value: file)]
+        components.queryItems = [URLQueryItem(name: "file", value: file)]
         if let line = userActivity.userInfo?["line"] as? Int {
-            comps.queryItems?.append(URLQueryItem(name: "line", value: String(line)))
+            components.queryItems?.append(URLQueryItem(name: "line", value: String(line)))
         }
-        guard let url = comps.url else { return false }
+        guard let url = components.url else { return false }
         if didFinishLaunchingDone { openTurbokodURL(url) } else { pendingOpenURLs.append(url) }
         return true
     }
@@ -4535,16 +4535,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // than spawning a bare file window.
     func openTurbokodURL(_ url: URL) {
         guard url.host == "open" || url.path == "open" || url.host == nil,
-              let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let items = comps.queryItems,
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let items = components.queryItems,
               let file = items.first(where: { $0.name == "file" })?.value,
               !file.isEmpty
         else { return }
         // URL line is 1-based (matching editor line numbers); the Mojo
         // side wants 0-based. Absent/malformed → open at the top.
         var line0 = 0
-        if let lv = items.first(where: { $0.name == "line" })?.value,
-           let n = Int(lv), n > 0 { line0 = n - 1 }
+        if let lineValue = items.first(where: { $0.name == "line" })?.value,
+           let n = Int(lineValue), n > 0 { line0 = n - 1 }
 
         let host = projectWindow(containing: file)
         let v = host ?? newWindow()
@@ -4560,10 +4560,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         var bestLen = -1
         for v in views where v.surface == .main {
             guard let p = v.project else { continue }
-            let proj = canonicalPath(p)
-            if (target == proj || target.hasPrefix(proj + "/")) && proj.count > bestLen {
+            let project = canonicalPath(p)
+            if (target == project || target.hasPrefix(project + "/")) && project.count > bestLen {
                 best = v
-                bestLen = proj.count
+                bestLen = project.count
             }
         }
         return best
@@ -4656,9 +4656,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     func drainTaskRequests() -> Bool {
         var changed = false
         while let req = coreText({ tk_task_registry_take(SharedTasks.registry, $0, $1) }) {
-            guard let nl = req.firstIndex(of: "\n") else { continue }
-            let op = String(req[..<nl])
-            let path = String(req[req.index(after: nl)...])
+            guard let newline = req.firstIndex(of: "\n") else { continue }
+            let op = String(req[..<newline])
+            let path = String(req[req.index(after: newline)...])
             if op == "show" {
                 showTask(path)
             } else if op == "close", let v = viewForTask(path) {
@@ -5084,9 +5084,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // before the debug / test panes hide), and as the kinds still
         // float, the next panel opened brings it back where it was.
         if let entry = panels.first(where: { $0.value.window === sender }) {
-            if let mv = mainViewByObjectId(entry.key) {
-                tk_desktop_close_floating_panels(mv.handle)
-                mv.redraw()
+            if let main = mainViewByObjectId(entry.key) {
+                tk_desktop_close_floating_panels(main.handle)
+                main.redraw()
             }
             return false
         }
@@ -5095,9 +5095,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // active-flag poll that opened the window).
         for d in dialogSurfaces {
             if let entry = dialogWins[d.surface]?.first(where: { $0.value.window === sender }) {
-                if let mv = mainViewByObjectId(entry.key) {
-                    d.close(mv.handle)
-                    closeDialogWindow(d.surface, for: mv)
+                if let main = mainViewByObjectId(entry.key) {
+                    d.close(main.handle)
+                    closeDialogWindow(d.surface, for: main)
                 }
                 return false
             }
@@ -5148,9 +5148,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let next = unified
             ? mostRecentHidden(preferring: tabKey)
             : group.flatMap { g in views.first(where: { isHiddenTask($0) && taskGroup($0) == g }) }
-        if let next = next, let nw = next.window {
-            nw.setFrame(sender.frame, display: false)
-            nw.makeKeyAndOrderFront(nil)
+        if let next = next, let nextWindow = next.window {
+            nextWindow.setFrame(sender.frame, display: false)
+            nextWindow.makeKeyAndOrderFront(nil)
             saveSession()
         }
         return false
@@ -5248,16 +5248,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         var out: [(String, NSRect?, Bool)] = []
         for line in content.split(separator: "\n") {
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
-            let proj = String(parts[0])
-            if proj.isEmpty { continue }
+            let project = String(parts[0])
+            if project.isEmpty { continue }
             if parts.count >= 5,
                let x = Double(parts[1]), let y = Double(parts[2]),
                let w = Double(parts[3]), let h = Double(parts[4]),
                w > 0, h > 0 {
                 let hidden = parts.count >= 6 && parts[5] == "hidden"
-                out.append((proj, NSRect(x: x, y: y, width: w, height: h), hidden))
+                out.append((project, NSRect(x: x, y: y, width: w, height: h), hidden))
             } else {
-                out.append((proj, nil, false))
+                out.append((project, nil, false))
             }
         }
         return out
@@ -5326,18 +5326,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     func displayConfigKey() -> String {
         var parts: [String] = []
         for screen in NSScreen.screens {
-            var ident = "?"
+            var identity = "?"
             if let num = (screen.deviceDescription[
                 NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value {
                 let did = CGDirectDisplayID(num)
-                if let cf = CGDisplayCreateUUIDFromDisplayID(did) {
-                    ident = CFUUIDCreateString(nil, cf.takeRetainedValue()) as String
+                if let uuid = CGDisplayCreateUUIDFromDisplayID(did) {
+                    identity = CFUUIDCreateString(nil, uuid.takeRetainedValue()) as String
                 } else {
-                    ident = String(num)
+                    identity = String(num)
                 }
             }
             let f = screen.frame, s = screen.backingScaleFactor
-            parts.append("\(ident)@\(Int(f.width * s))x\(Int(f.height * s))")
+            parts.append("\(identity)@\(Int(f.width * s))x\(Int(f.height * s))")
         }
         return parts.isEmpty ? "none" : parts.sorted().joined(separator: "|")
     }
@@ -5363,8 +5363,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // per-config state from there.
         if let legacy = rectFromJSON(obj["frame"]) { geom.last = legacy }
         if let last = rectFromJSON(obj["last"]) { geom.last = last }
-        if let cfgs = obj["configs"] as? [String: Any] {
-            for (k, v) in cfgs {
+        if let savedConfigs = obj["configs"] as? [String: Any] {
+            for (k, v) in savedConfigs {
                 guard let d = v as? [String: Any] else { continue }
                 geom.configs[k] = PanelConfigEntry(
                     main: rectFromJSON(d["main"]),
@@ -5382,16 +5382,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             atPath: nativeWindowDir(project), withIntermediateDirectories: true)
         var obj: [String: Any] = [:]
         if let last = geom.last { obj["last"] = jsonFromRect(last) }
-        var cfgs: [String: Any] = [:]
+        var savedConfigs: [String: Any] = [:]
         for (k, e) in geom.configs {
             var d: [String: Any] = ["floating": e.floating]
             if let m = e.main { d["main"] = jsonFromRect(m) }
             if let p = e.panel { d["panel"] = jsonFromRect(p) }
             if let g = e.git { d["git"] = jsonFromRect(g) }
             if let g = e.gitDocked { d["gitDocked"] = g }
-            cfgs[k] = d
+            savedConfigs[k] = d
         }
-        obj["configs"] = cfgs
+        obj["configs"] = savedConfigs
         guard let data = try? JSONSerialization.data(
             withJSONObject: obj, options: [.prettyPrinted, .sortedKeys]) else { return }
         try? data.write(to: URL(fileURLWithPath: nativeWindowPath(project)), options: .atomic)
@@ -5478,9 +5478,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // chrome) is excluded; all our windows are CellView grids and share this
     // delegate, so every window snaps uniformly.
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
-        let cr = sender.contentRect(forFrameRect: sender.frame)
-        let chromeW = sender.frame.width - cr.width
-        let chromeH = sender.frame.height - cr.height
+        let content = sender.contentRect(forFrameRect: sender.frame)
+        let chromeW = sender.frame.width - content.width
+        let chromeH = sender.frame.height - content.height
         let contentW = frameSize.width - chromeW
         let contentH = frameSize.height - chromeH
         let snapW = snapCells(contentW, CELL_W, min: 1)
@@ -5509,12 +5509,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 mainView = mainViewByObjectId(id)
             }
         }
-        guard let mv = mainView, mv.project != nil else { return }
+        guard let main = mainView, main.project != nil else { return }
         let key = ObjectIdentifier(window)
         frameSaveTimers[key]?.invalidate()
         let timer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: false) {
-            [weak self, weak mv] _ in
-            if let mv = mv { self?.saveGeometryFor(mv) }
+            [weak self, weak main] _ in
+            if let main = main { self?.saveGeometryFor(main) }
             self?.frameSaveTimers.removeValue(forKey: key)
         }
         frameSaveTimers[key] = timer
@@ -5536,11 +5536,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // overflowing onto an external display when there is one, since that's the
     // common roaming target. Used only when no per-config panel frame is saved.
     private func defaultPanelFrame(beside mainWin: NSWindow) -> NSRect {
-        let mf = mainWin.frame
+        let mainFrame = mainWin.frame
         let screen = mainWin.screen ?? NSScreen.main
-        let w: CGFloat = 720, h = mf.height
-        var x = mf.maxX + 20
-        var y = mf.origin.y
+        let w: CGFloat = 720, h = mainFrame.height
+        var x = mainFrame.maxX + 20
+        var y = mainFrame.origin.y
         if let other = NSScreen.screens.first(where: { $0 !== screen }) {
             // Prefer the secondary display's left edge.
             x = other.frame.origin.x + 40
@@ -5575,29 +5575,29 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private func showPanelWindow(for mainView: CellView, frame: NSRect?) {
         guard let mainWin = mainView.window else { return }
         let id = ObjectIdentifier(mainView)
-        let pv: CellView
+        let panelView: CellView
         let window: NSWindow
         if let existing = panels[id] {
-            pv = existing.view; window = existing.window
+            panelView = existing.view; window = existing.window
         } else {
-            pv = makeSurfaceView(for: mainView, surface: .panels)
+            panelView = makeSurfaceView(for: mainView, surface: .panels)
             window = UnconstrainedWindow(
                 contentRect: frame ?? defaultPanelFrame(beside: mainWin),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered, defer: false)
             window.delegate = self
-            window.contentView = pv
-            window.makeFirstResponder(pv)
+            window.contentView = panelView
+            window.makeFirstResponder(panelView)
             window.acceptsMouseMovedEvents = true
             window.title = (mainView.project.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "TurboKod") + " — Panels"
-            panels[id] = (window: window, view: pv)
+            panels[id] = (window: window, view: panelView)
         }
         if let f = frame { window.setFrame(f, display: false) }
         fitWindowToScreen(window, fallback: mainWin.screen)
         tk_desktop_set_float_allowed(mainView.handle, 1)
         // In its look's frame before it shows, not a tick after.
-        _ = pollTVPanelChrome(window, pv)
-        _ = pollPlatinumPanelChrome(window, pv)
+        _ = pollTVPanelChrome(window, panelView)
+        _ = pollPlatinumPanelChrome(window, panelView)
         // orderFront (not makeKey): toggling panels on shouldn't yank keyboard
         // focus off the editor. The user clicks into the panel window when
         // they want to drive the terminal/debugger there. Skip the show when
@@ -5607,7 +5607,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             window.orderFront(nil)
         }
         mainView.redraw()
-        pv.redraw()
+        panelView.redraw()
     }
 
     // Tear the panel window down. Its floating panels dock on their home
@@ -5685,24 +5685,24 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private func showDialogWindow(_ d: DialogSurface, for mainView: CellView) {
         guard let mainWin = mainView.window else { return }
         let id = ObjectIdentifier(mainView)
-        let sv: CellView
+        let dialogView: CellView
         let window: NSWindow
         if let existing = dialogWins[d.surface]?[id] {
-            sv = existing.view; window = existing.window
+            dialogView = existing.view; window = existing.window
         } else {
-            sv = makeSurfaceView(for: mainView, surface: d.surface)
+            dialogView = makeSurfaceView(for: mainView, surface: d.surface)
             // Centered over the project window.
             let w = d.cols * CELL_W, h = d.rows * CELL_H
-            let mf = mainWin.frame
-            let rect = NSRect(x: mf.midX - w / 2, y: mf.midY - h / 2, width: w, height: h)
+            let mainFrame = mainWin.frame
+            let rect = NSRect(x: mainFrame.midX - w / 2, y: mainFrame.midY - h / 2, width: w, height: h)
             if tk_desktop_tv_frame(mainView.handle) != 0 {
                 // The Turbo Vision look: no macOS title bar. The core paints
                 // the frame, title and close box in the cells, like the
                 // look's dialog windows (`TVDialogWindow`).
-                window = TVCellWindow.make(rect, .resizable, view: sv, deferred: false)
-                sv.onChromeMouse = { [weak sv] e in
-                    guard let sv = sv else { return false }
-                    return TVDialogWindow.chromeMouse(e, view: sv, resizable: true)
+                window = TVCellWindow.make(rect, .resizable, view: dialogView, deferred: false)
+                dialogView.onChromeMouse = { [weak dialogView] e in
+                    guard let dialogView = dialogView else { return false }
+                    return TVDialogWindow.chromeMouse(e, view: dialogView, resizable: true)
                 }
                 tvSettingsShadows[ObjectIdentifier(window)] = RetroShadow(under: window)
             } else {
@@ -5711,14 +5711,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                     backing: .buffered, defer: false)
             }
             window.delegate = self
-            window.contentView = sv
-            window.makeFirstResponder(sv)
+            window.contentView = dialogView
+            window.makeFirstResponder(dialogView)
             window.acceptsMouseMovedEvents = true
             window.title = d.title
-            dialogWins[d.surface, default: [:]][id] = (window: window, view: sv)
+            dialogWins[d.surface, default: [:]][id] = (window: window, view: dialogView)
         }
         window.makeKeyAndOrderFront(nil)
-        sv.redraw()
+        dialogView.redraw()
     }
 
     /// The view's window is going: take down everything laid over it. The
@@ -5828,33 +5828,33 @@ extension AppController {
         // The Mac OS 9 look: a Platinum scroll bar in the editor's gutter,
         // there (disabled) even when there's nothing to scroll.
         if tk_desktop_platinum_ui(view.handle) != 0, let o = o {
-            if let sc = chromes[id]?.take(\.scroller) { sc.removeFromSuperview() }
-            let sc = chromes[id]?.platinumScroller ?? {
+            if let scroller = chromes[id]?.take(\.scroller) { scroller.removeFromSuperview() }
+            let scroller = chromes[id]?.platinumScroller ?? {
                 let s = PlatinumScroller(view: view)
                 view.addSubview(s)
                 chrome(id).platinumScroller = s
                 return s
             }()
-            let changed = sc.update(o)
-            chromes[id]?.platinumFrame?.growUnder = sc.frame
+            let changed = scroller.update(o)
+            chromes[id]?.platinumFrame?.growUnder = scroller.frame
             return changed
         }
         chromes[id]?.platinumFrame?.growUnder = nil
-        if let sc = chromes[id]?.take(\.platinumScroller) {
-            sc.removeFromSuperview()
+        if let scroller = chromes[id]?.take(\.platinumScroller) {
+            scroller.removeFromSuperview()
             return true
         }
         guard let o = o, (o["max"] as? Int ?? 0) > 0 else {
-            if let sc = chromes[id]?.take(\.scroller) { sc.removeFromSuperview(); return true }
+            if let scroller = chromes[id]?.take(\.scroller) { scroller.removeFromSuperview(); return true }
             return false
         }
-        let sc = chromes[id]?.scroller ?? {
+        let scroller = chromes[id]?.scroller ?? {
             let s = EditorScroller(view: view)
             view.addSubview(s)
             chrome(id).scroller = s
             return s
         }()
-        return sc.update(o)
+        return scroller.update(o)
     }
 
     /// Lay the look's views over the framework chrome the core left to the
@@ -6010,19 +6010,19 @@ extension AppController {
         // Picker sheet. It steps aside while the core asks a question of
         // its own (check out the branch?) — a window shows one sheet.
         let asking = tk_desktop_native_dialog_up(view.handle) != 0
-        if let pc = chromes[id]?.reviewPicker, mode != "picker" || asking {
+        if let picker = chromes[id]?.reviewPicker, mode != "picker" || asking {
             chromes[id]?.reviewPicker = nil
-            pc.dismiss()
+            picker.dismiss()
             changed = true
         }
         if mode == "picker", !asking, let o = o {
-            if let pc = chromes[id]?.reviewPicker {
-                pc.update(o)
+            if let picker = chromes[id]?.reviewPicker {
+                picker.update(o)
             } else if let window = view.window, window.isVisible, window.attachedSheet == nil {
-                let pc = ReviewPickerController(view: view)
-                chrome(id).reviewPicker = pc
-                pc.update(o)
-                pc.present(in: window)
+                let picker = ReviewPickerController(view: view)
+                chrome(id).reviewPicker = picker
+                picker.update(o)
+                picker.present(in: window)
                 changed = true
                 // Scripted screenshots: pick a row to show the review bar.
                 if isCapturing, let n = Int(ProcessInfo.processInfo.environment["TK_CAPTURE_REVIEW_PICK"] ?? "") {
@@ -6123,8 +6123,8 @@ extension AppController {
             f.dismiss()
             changed = true
         }
-        if !native, let fb = chromes[id]?.findBar, !fb.accessory.isHidden {
-            fb.accessory.isHidden = true
+        if !native, let findBar = chromes[id]?.findBar, !findBar.accessory.isHidden {
+            findBar.accessory.isHidden = true
             changed = true
         }
         guard native || platinum,
@@ -6148,15 +6148,15 @@ extension AppController {
             }
             bar.onClose = { [weak view] in
                 guard let view else { return }
-                if let fb = self.chromes[ObjectIdentifier(view)]?.findBar { fb.accessory.isHidden = true }
+                if let findBar = self.chromes[ObjectIdentifier(view)]?.findBar { findBar.accessory.isHidden = true }
                 view.window?.makeFirstResponder(view)
             }
             window.addTitlebarAccessoryViewController(acc)
             chrome(id).findBar = (acc, bar)
         }
-        guard let fb = chromes[id]?.findBar else { return false }
-        fb.accessory.isHidden = false
-        fb.bar.show(req)
+        guard let findBar = chromes[id]?.findBar else { return false }
+        findBar.accessory.isHidden = false
+        findBar.bar.show(req)
         return true
     }
 
@@ -6241,35 +6241,35 @@ extension AppController {
         }
         // Git ▸ Local changes while it's up: bring its window forward.
         let raise = tk_desktop_take_window_requests(view.handle, Int64(WindowRequest.gitFront)) != 0
-        if let gc = chromes[id]?.gitSurface {
+        if let gitSurface = chromes[id]?.gitSurface {
             guard let data = data else {
                 chromes[id]?.gitSurface = nil
-                let wasKey = gc.gitWindow.isKeyWindow
-                gc.dismiss()
+                let wasKey = gitSurface.gitWindow.isKeyWindow
+                gitSurface.dismiss()
                 tk_desktop_set_git_window_key(view.handle, 0)
                 if wasKey { view.window?.makeKeyAndOrderFront(nil) }
                 return true
             }
-            if gc.look == look {
-                if raise { gc.raise() }
-                tk_desktop_set_git_window_key(view.handle, gc.gitWindow.isKeyWindow ? 1 : 0)
-                let changed = gc.update(data)
-                return gc.pollTests() || changed
+            if gitSurface.look == look {
+                if raise { gitSurface.raise() }
+                tk_desktop_set_git_window_key(view.handle, gitSurface.gitWindow.isKeyWindow ? 1 : 0)
+                let changed = gitSurface.update(data)
+                return gitSurface.pollTests() || changed
             }
             // The look changed under it: show it in the other projector.
             chromes[id]?.gitSurface = nil
-            gc.dismiss()
+            gitSurface.dismiss()
         }
         guard let data = data, let window = view.window, window.isVisible else { return false }
-        let gc: GitSurface = look == "platinum" ? PlatinumGitView(view: view)
+        let gitSurface: GitSurface = look == "platinum" ? PlatinumGitView(view: view)
             : look == "tv" ? TVGitWindow(mainView: view, view: makeSurfaceView(for: view, surface: .git))
             : GitController(view: view)
-        gc.onAfterAction = { [weak view] in
+        gitSurface.onAfterAction = { [weak view] in
             view?.redraw()
         }
-        chrome(id).gitSurface = gc
-        _ = gc.update(data)
-        gc.present(in: window)
+        chrome(id).gitSurface = gitSurface
+        _ = gitSurface.update(data)
+        gitSurface.present(in: window)
         return true
     }
 
@@ -6289,14 +6289,14 @@ extension AppController {
         let host = o?["surface"] as? String == "panels" ? (panels[id]?.view ?? view) : view
         guard let window = host.window, window.isVisible, window.attachedSheet == nil
         else { return false }
-        let pm = PopupMenu(view: host)
-        chrome(id).popup = pm
-        pm.refresh(data)
+        let popup = PopupMenu(view: host)
+        chrome(id).popup = popup
+        popup.refresh(data)
         // Pop up outside the timer callback: NSMenu tracking is a nested
         // run loop, and the tick has to keep running (common modes) under it.
         DispatchQueue.main.async { [weak self, weak view, weak host] in
             guard let self = self, let view else { return }
-            let code = pm.track()
+            let code = popup.track()
             self.chromes[id]?.popup = nil
             guard view.handle != 0 else { return }
             let act = tk_desktop_popup_choose(view.handle, Int64(code))
@@ -6330,41 +6330,41 @@ extension AppController {
         guard let window = view.window as? MainWindow else { return false }
         let id = ObjectIdentifier(view)
         let on = tk_desktop_platinum_ui(view.handle) != 0
-        if let pf = chromes[id]?.platinumFrame {
+        if let lookFrame = chromes[id]?.platinumFrame {
             if !on {
                 chromes[id]?.platinumFrame = nil
-                removeLookFrame(window, pf, cell: view, at: pf.restingFrame ?? window.frame)
+                removeLookFrame(window, lookFrame, cell: view, at: lookFrame.restingFrame ?? window.frame)
                 return true
             }
-            pf.retroShadow?.ensureAttached()
-            pf.title = window.title
+            lookFrame.retroShadow?.ensureAttached()
+            lookFrame.title = window.title
             let data = readCoreData(&tabsBuf, { tk_desktop_tabs(view.handle, $0, $1) })
-            var changed = data.map { pf.tabs.update(from: $0) } ?? false
+            var changed = data.map { lookFrame.tabs.update(from: $0) } ?? false
             // No payload means "no strip" (e.g. during review).
-            if pf.showTabs(data != nil && !pf.tabs.tabs.isEmpty) { changed = true }
+            if lookFrame.showTabs(data != nil && !lookFrame.tabs.tabs.isEmpty) { changed = true }
             let projects = readCoreData(&projectTabsBuf, { tk_desktop_project_tabs(view.handle, $0, $1) })
-            if let p = projects, pf.projectTabs.update(from: p) { changed = true }
-            if pf.showProjectTabs(projects != nil && !pf.projectTabs.tabs.isEmpty) { changed = true }
+            if let p = projects, lookFrame.projectTabs.update(from: p) { changed = true }
+            if lookFrame.showProjectTabs(projects != nil && !lookFrame.projectTabs.tabs.isEmpty) { changed = true }
             return changed
         }
         // Wait for the Turbo Vision frame to come off first.
         guard on, chromes[id]?.tvFrame == nil else { return false }
         let frame = window.frame
-        let pf = PlatinumMainFrame(cell: view)
-        pf.title = window.title
-        pf.onClose = { [weak window] in window?.performClose(nil) }
-        pf.onZoom = { [weak window] in window?.performZoom(nil) }
-        pf.onCollapse = { [weak pf] in pf?.toggleShade() }
-        pf.tabs.onSelect = { [weak self, weak view] i in if let view { self?.selectTab(view, i) } }
-        pf.tabs.onClose = { [weak self, weak view] i in if let view { self?.closeTab(view, i) } }
-        pf.projectTabs.onSelect = { [weak self, weak view] i in if let view { self?.selectProjectTab(view, i) } }
-        pf.projectTabs.onClose = { [weak self, weak pf] i in
-            guard let pf = pf, i < pf.projectTabs.tabs.count else { return }
-            self?.closeProjectTab(pf.projectTabs.tabs[i].path)
+        let lookFrame = PlatinumMainFrame(cell: view)
+        lookFrame.title = window.title
+        lookFrame.onClose = { [weak window] in window?.performClose(nil) }
+        lookFrame.onZoom = { [weak window] in window?.performZoom(nil) }
+        lookFrame.onCollapse = { [weak lookFrame] in lookFrame?.toggleShade() }
+        lookFrame.tabs.onSelect = { [weak self, weak view] i in if let view { self?.selectTab(view, i) } }
+        lookFrame.tabs.onClose = { [weak self, weak view] i in if let view { self?.closeTab(view, i) } }
+        lookFrame.projectTabs.onSelect = { [weak self, weak view] i in if let view { self?.selectProjectTab(view, i) } }
+        lookFrame.projectTabs.onClose = { [weak self, weak lookFrame] i in
+            guard let lookFrame = lookFrame, i < lookFrame.projectTabs.tabs.count else { return }
+            self?.closeProjectTab(lookFrame.projectTabs.tabs[i].path)
         }
-        installLookFrame(window, pf, cell: view, at: frame, background: Platinum.face,
+        installLookFrame(window, lookFrame, cell: view, at: frame, background: Platinum.face,
                          shadow: Platinum.castShadow(under:))
-        chrome(id).platinumFrame = pf
+        chrome(id).platinumFrame = lookFrame
         _ = pollPlatinumChrome(view)
         return true
     }
@@ -6372,37 +6372,37 @@ extension AppController {
     /// The floating-panels window in the Mac OS 9 look: borderless in a
     /// Platinum frame, as the project window is; back in the system's when
     /// the look changes. True when anything changed.
-    func pollPlatinumPanelChrome(_ window: NSWindow, _ pv: CellView) -> Bool {
-        let id = ObjectIdentifier(pv)
-        let on = pv.handle != 0 && tk_desktop_platinum_ui(pv.handle) != 0
-        if let pf = chromes[id]?.platinumPanelFrame {
+    func pollPlatinumPanelChrome(_ window: NSWindow, _ panelView: CellView) -> Bool {
+        let id = ObjectIdentifier(panelView)
+        let on = panelView.handle != 0 && tk_desktop_platinum_ui(panelView.handle) != 0
+        if let lookFrame = chromes[id]?.platinumPanelFrame {
             if on {
-                pf.retroShadow?.ensureAttached()
-                pf.title = window.title
+                lookFrame.retroShadow?.ensureAttached()
+                lookFrame.title = window.title
                 return false
             }
             chromes[id]?.platinumPanelFrame = nil
-            removeLookFrame(window, pf, cell: pv, at: pf.restingFrame ?? window.frame)
+            removeLookFrame(window, lookFrame, cell: panelView, at: lookFrame.restingFrame ?? window.frame)
             return true
         }
         // Wait for the Turbo Vision frame to come off first.
         guard on, chromes[id]?.tvPanelShadow == nil else { return false }
         let frame = window.frame
-        let pf = PlatinumMainFrame(cell: pv)
-        pf.title = window.title
+        let lookFrame = PlatinumMainFrame(cell: panelView)
+        lookFrame.title = window.title
         // The close box closes the panels, as the red button does.
-        pf.onClose = { [weak self, weak window] in
+        lookFrame.onClose = { [weak self, weak window] in
             if let self = self, let window { _ = self.windowShouldClose(window) }
         }
         // Zoom fills the screen and back, as `MainWindow.performZoom` does.
         var unzoomed: NSRect?
-        pf.onZoom = { [weak window] in
+        lookFrame.onZoom = { [weak window] in
             if let window { MainWindow.toggleFill(window, &unzoomed) }
         }
-        pf.onCollapse = { [weak pf] in pf?.toggleShade() }
-        installLookFrame(window, pf, cell: pv, at: frame, background: Platinum.face,
+        lookFrame.onCollapse = { [weak lookFrame] in lookFrame?.toggleShade() }
+        installLookFrame(window, lookFrame, cell: panelView, at: frame, background: Platinum.face,
                          shadow: Platinum.castShadow(under:))
-        chrome(id).platinumPanelFrame = pf
+        chrome(id).platinumPanelFrame = lookFrame
         return true
     }
 
@@ -6415,9 +6415,9 @@ extension AppController {
     /// screen and back, the title row drags the window, and the sides and
     /// bottom corners resize it in whole cells. Back in the system's frame
     /// when the look changes. True when anything changed.
-    func pollTVPanelChrome(_ window: NSWindow, _ pv: CellView) -> Bool {
-        let id = ObjectIdentifier(pv)
-        let on = pv.handle != 0 && tk_desktop_tv_frame(pv.handle) != 0
+    func pollTVPanelChrome(_ window: NSWindow, _ panelView: CellView) -> Bool {
+        let id = ObjectIdentifier(panelView)
+        let on = panelView.handle != 0 && tk_desktop_tv_frame(panelView.handle) != 0
         if let shadow = chromes[id]?.tvPanelShadow {
             if on {
                 shadow.ensureAttached()
@@ -6425,12 +6425,12 @@ extension AppController {
             }
             chromes[id]?.tvPanelShadow = nil
             shadow.detach(restoreSystemShadow: true)
-            pv.onChromeMouse = nil
+            panelView.onChromeMouse = nil
             let frame = window.frame
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.setFrame(frame, display: true)
-            window.makeFirstResponder(pv)
-            pv.redraw()
+            window.makeFirstResponder(panelView)
+            panelView.redraw()
             return true
         }
         // Wait for the Mac OS 9 frame to come off first.
@@ -6443,19 +6443,19 @@ extension AppController {
         window.setFrame(NSRect(x: f0.minX, y: f0.maxY - h, width: w, height: h), display: false)
         chrome(id).tvPanelShadow = RetroShadow(under: window)
         var unzoomed: NSRect?
-        pv.onChromeMouse = { [weak self, weak pv] e in
-            guard let self = self, let pv = pv, let window = pv.window else { return false }
-            let p = pv.convert(e.locationInWindow, from: nil)
+        panelView.onChromeMouse = { [weak self, weak panelView] e in
+            guard let self = self, let panelView = panelView, let window = panelView.window else { return false }
+            let p = panelView.convert(e.locationInWindow, from: nil)
             let x = Int(p.x / CELL_W), y = Int(p.y / CELL_H)
-            let c = pv.cols(), r = pv.rows()
+            let c = panelView.cols(), r = panelView.rows()
             // Too small for a frame: the core paints none.
             guard c >= 12 && r >= 6 else { return false }
             if y == 0 {
                 if (1...3).contains(x) {
                     // The close box closes the panels, as the red button does.
-                    if AppController.pressReleased(in: pv, cellsFrom: 1, to: 3) { _ = self.windowShouldClose(window) }
+                    if AppController.pressReleased(in: panelView, cellsFrom: 1, to: 3) { _ = self.windowShouldClose(window) }
                 } else if (c - 4...c - 2).contains(x) {
-                    if AppController.pressReleased(in: pv, cellsFrom: c - 4, to: c - 2) {
+                    if AppController.pressReleased(in: panelView, cellsFrom: c - 4, to: c - 2) {
                         MainWindow.toggleFill(window, &unzoomed)
                     }
                 } else if e.clickCount == 2 {
@@ -6466,11 +6466,11 @@ extension AppController {
                 return true
             }
             guard x == 0 || x >= c - 1 else { return false }
-            trackCellResize(window, left: x == 0, down: y >= r - 1, minCols: 20, minRows: 6) { pv.redraw() }
+            trackCellResize(window, left: x == 0, down: y >= r - 1, minCols: 20, minRows: 6) { panelView.redraw() }
             return true
         }
-        window.makeFirstResponder(pv)
-        pv.redraw()
+        window.makeFirstResponder(panelView)
+        panelView.redraw()
         return true
     }
 
@@ -6492,14 +6492,14 @@ extension AppController {
         guard let window = view.window as? MainWindow else { return false }
         let id = ObjectIdentifier(view)
         let on = tk_desktop_tv_frame(view.handle) != 0
-        if let tf = chromes[id]?.tvFrame {
+        if let lookFrame = chromes[id]?.tvFrame {
             if on {
-                tf.retroShadow?.ensureAttached()
-                let info = readCoreData(&frameInfoBuf, { tk_desktop_frame_info(view.handle, Int64(tf.cols), $0, $1) })
-                return tf.poll(info: info)
+                lookFrame.retroShadow?.ensureAttached()
+                let info = readCoreData(&frameInfoBuf, { tk_desktop_frame_info(view.handle, Int64(lookFrame.cols), $0, $1) })
+                return lookFrame.poll(info: info)
             }
             chromes[id]?.tvFrame = nil
-            removeLookFrame(window, tf, cell: view, at: window.frame)
+            removeLookFrame(window, lookFrame, cell: view, at: window.frame)
             return true
         }
         // Wait for the Mac OS 9 frame to come off first.
@@ -6511,11 +6511,11 @@ extension AppController {
             let h = (frame.height / CELL_H).rounded(.down) * CELL_H
             frame = NSRect(x: frame.minX, y: frame.maxY - h, width: w, height: h)
         }
-        let tf = TVMainFrame(cell: view)
+        let lookFrame = TVMainFrame(cell: view)
         window.collectionBehavior.insert(.fullScreenPrimary)
-        installLookFrame(window, tf, cell: view, at: frame, background: .black,
+        installLookFrame(window, lookFrame, cell: view, at: frame, background: .black,
                          shadow: { RetroShadow(under: $0) })
-        chrome(id).tvFrame = tf
+        chrome(id).tvFrame = lookFrame
         _ = pollTVChrome(view)
         return true
     }
@@ -6529,17 +6529,17 @@ extension AppController {
         })
         let spec = jsonObject(data)
         guard let spec = spec else {
-            guard let dw = chromes[id]?.take(\.tvDialog) else { return false }
-            dw.dismiss()
+            guard let dialog = chromes[id]?.take(\.tvDialog) else { return false }
+            dialog.dismiss()
             view.window?.makeKeyAndOrderFront(nil)
             return true
         }
-        if let dw = chromes[id]?.tvDialog { return dw.update(spec) }
+        if let dialog = chromes[id]?.tvDialog { return dialog.update(spec) }
         guard let window = view.window, window.isVisible else { return false }
-        let dw = TVDialogWindow(mainView: view, view: makeSurfaceView(for: view, surface: .dialog))
-        chrome(id).tvDialog = dw
-        _ = dw.update(spec)
-        dw.present(in: window)
+        let dialog = TVDialogWindow(mainView: view, view: makeSurfaceView(for: view, surface: .dialog))
+        chrome(id).tvDialog = dialog
+        _ = dialog.update(spec)
+        dialog.present(in: window)
         return true
     }
 
@@ -6644,7 +6644,7 @@ extension AppController {
               live[keep].name == stack[keep]["name"] as? String,
               live[keep].look == look { keep += 1 }
         if keep < live.count {
-            for dc in live[keep...].reversed() { dc.dismiss() }
+            for controller in live[keep...].reversed() { controller.dismiss() }
             live.removeSubrange(keep...)
             changed = true
         }
@@ -6655,10 +6655,10 @@ extension AppController {
                 if live[level].update(tree) { changed = true }
                 continue
             }
-            let dc: DeclarativeSurface = look == "platinum"
+            let controller: DeclarativeSurface = look == "platinum"
                 ? PlatinumDialog(name: name, view: view, asWindow: asWindow && level == 0)
                 : DeclarativeController(name: name, view: view, asWindow: asWindow && level == 0)
-            dc.onAction = { [weak self, weak view] code in
+            controller.onAction = { [weak self, weak view] code in
                 guard let self = self, let view, view.handle != 0 else { return }
                 self.handleHostAction(code, sourceHandle: view.handle, view: view)
             }
@@ -6678,16 +6678,16 @@ extension AppController {
                 }
             }
             if asWindow && level == 0 {
-                _ = dc.update(tree)
-                dc.show()
+                _ = controller.update(tree)
+                controller.show()
             } else {
                 // A dialog opened by another goes on top of that one's sheet.
                 guard let window = level == 0 ? view.window : live[level - 1].window,
                       window.isVisible, window.attachedSheet == nil else { break }
-                _ = dc.update(tree)
-                dc.present(in: window)
+                _ = controller.update(tree)
+                controller.present(in: window)
             }
-            live.append(dc)
+            live.append(controller)
             changed = true
         }
         return changed
@@ -7379,15 +7379,15 @@ func captureWindowPNG(_ window: NSWindow, to path: String) {
     var parent = window
     var midX = size.width / 2
     var top = size.height - (window.frame.height - window.contentLayoutRect.height)
-    while let sheet = parent.attachedSheet, let sv = sheet.contentView?.superview,
-          let srep = sv.bitmapImageRepForCachingDisplay(in: sv.bounds) {
-        sv.cacheDisplay(in: sv.bounds, to: srep)
-        let sz = sv.bounds.size
-        let rect = NSRect(x: midX - sz.width / 2, y: top - sz.height,
-                       width: sz.width, height: sz.height)
+    while let sheet = parent.attachedSheet, let sheetView = sheet.contentView?.superview,
+          let sheetImage = sheetView.bitmapImageRepForCachingDisplay(in: sheetView.bounds) {
+        sheetView.cacheDisplay(in: sheetView.bounds, to: sheetImage)
+        let sheetSize = sheetView.bounds.size
+        let rect = NSRect(x: midX - sheetSize.width / 2, y: top - sheetSize.height,
+                       width: sheetSize.width, height: sheetSize.height)
         NSColor.black.withAlphaComponent(0.25).setFill()
         NSBezierPath(rect: rect.insetBy(dx: -1, dy: -1)).fill()
-        srep.draw(in: rect)
+        sheetImage.draw(in: rect)
         parent = sheet
         midX = rect.midX
         top = rect.maxY
@@ -7398,30 +7398,30 @@ func captureWindowPNG(_ window: NSWindow, to path: String) {
         // A retro drop shadow goes under its owner, and drawn, not cached:
         // its cached bitmap comes out opaque.
         for c in w.childWindows ?? [] where c.isVisible {
-            guard let sv = c.contentView as? RetroShadowView else { continue }
+            guard let sheetView = c.contentView as? RetroShadowView else { continue }
             NSGraphicsContext.saveGraphicsState()
             let transform = NSAffineTransform()
             transform.translateX(by: c.frame.minX - window.frame.minX, yBy: c.frame.minY - window.frame.minY)
             transform.concat()
-            sv.draw(sv.bounds)
+            sheetView.draw(sheetView.bounds)
             NSGraphicsContext.restoreGraphicsState()
         }
     }
     func children(of w: NSWindow) {
         for c in w.childWindows ?? [] where c.isVisible && !(c.contentView is RetroShadowView) {
-            guard let cv = c.contentView,
-                  let crep = cv.bitmapImageRepForCachingDisplay(in: cv.bounds) else { continue }
+            guard let childView = c.contentView,
+                  let childImage = childView.bitmapImageRepForCachingDisplay(in: childView.bounds) else { continue }
             shadows(of: c)
-            cv.cacheDisplay(in: cv.bounds, to: crep)
-            crep.draw(in: NSRect(x: c.frame.minX - window.frame.minX, y: c.frame.minY - window.frame.minY,
+            childView.cacheDisplay(in: childView.bounds, to: childImage)
+            childImage.draw(in: NSRect(x: c.frame.minX - window.frame.minX, y: c.frame.minY - window.frame.minY,
                                  width: c.frame.width, height: c.frame.height))
             children(of: c)
         }
     }
     children(of: window)
     out.unlockFocus()
-    guard let tiff = out.tiffRepresentation, let bmp = NSBitmapImageRep(data: tiff),
-          let png = bmp.representation(using: .png, properties: [:]) else { return }
+    guard let tiff = out.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
+          let png = bitmap.representation(using: .png, properties: [:]) else { return }
     try? png.write(to: URL(fileURLWithPath: path))
 }
 
@@ -7787,11 +7787,11 @@ final class LookCard: NSView {
                                    NSColor(srgbRed: 0.1, green: 0.3, blue: 0.7, alpha: 0.7),
                                    NSColor(white: 0.55, alpha: 1)],
                   step: 11, height: 4)
-        let sb = NSRect(x: editor.maxX, y: editor.minY, width: 10, height: editor.height)
-        P.fill(sb, P.mid)
-        P.fill(NSRect(x: sb.minX, y: sb.minY, width: 1, height: sb.height), .black)
-        P.fill(NSRect(x: sb.minX, y: sb.minY + 22, width: 10, height: 10), P.lavender)
-        P.outline(NSRect(x: sb.minX, y: sb.minY + 22, width: 10, height: 10), .black)
+        let scrollBar = NSRect(x: editor.maxX, y: editor.minY, width: 10, height: editor.height)
+        P.fill(scrollBar, P.mid)
+        P.fill(NSRect(x: scrollBar.minX, y: scrollBar.minY, width: 1, height: scrollBar.height), .black)
+        P.fill(NSRect(x: scrollBar.minX, y: scrollBar.minY + 22, width: 10, height: 10), P.lavender)
+        P.outline(NSRect(x: scrollBar.minX, y: scrollBar.minY + 22, width: 10, height: 10), .black)
         // A movable modal dialog with its default button.
         let dialog = NSRect(x: rect.midX - rect.width * 0.28, y: rect.midY - 10, width: rect.width * 0.56, height: 50)
         P.fill(dialog, P.face)
@@ -7907,9 +7907,9 @@ final class PopupMenu: NSObject {
         chosen = 0
         if view.handle != 0, tk_desktop_platinum_ui(view.handle) != 0, let window = view.window, !items.isEmpty {
             let p = window.convertPoint(toScreen: view.convert(anchor, to: nil))
-            let pm = items.map { PMItem(title: $0.0, enabled: $0.2, separator: $0.3) }
+            let popup = items.map { PMItem(title: $0.0, enabled: $0.2, separator: $0.3) }
             let first = items.firstIndex { $0.2 } ?? 0
-            guard let i = PlatinumMenuSession.popUp(pm, selected: first,
+            guard let i = PlatinumMenuSession.popUp(popup, selected: first,
                                                    over: NSRect(x: p.x, y: p.y - 18, width: 1, height: 18)),
                   i >= 0, i < items.count, items[i].2 else { return 0 }
             return items[i].1
@@ -8014,12 +8014,12 @@ final class GitDiffPane {
     }
 
     func markCursor() {
-        guard let lm = view.layoutManager else { return }
-        lm.removeTemporaryAttribute(.underlineStyle,
+        guard let layoutManager = view.layoutManager else { return }
+        layoutManager.removeTemporaryAttribute(.underlineStyle,
                                     forCharacterRange: NSRange(location: 0, length: view.textStorage?.length ?? 0))
         guard cursorLine >= 0, cursorLine < lineStarts.count else { return }
         let end = cursorLine + 1 < lineStarts.count ? lineStarts[cursorLine + 1] - 1 : (view.textStorage?.length ?? 0)
-        lm.addTemporaryAttribute(.underlineStyle, value: NSUnderlineStyle.thick.rawValue,
+        layoutManager.addTemporaryAttribute(.underlineStyle, value: NSUnderlineStyle.thick.rawValue,
                                  forCharacterRange: NSRange(location: lineStarts[cursorLine],
                                                             length: max(0, end - lineStarts[cursorLine])))
     }
@@ -8244,11 +8244,11 @@ class GitViewBase: NSObject {
     }
 
     /// The alert for overlay `ov`, or nil when none is open.
-    fileprivate static func alertSpec(_ ov: [String: Any]) -> (kind: String, spec: AlertSpec)? {
-        let kind = ov["kind"] as? String ?? ""
+    fileprivate static func alertSpec(_ overlay: [String: Any]) -> (kind: String, spec: AlertSpec)? {
+        let kind = overlay["kind"] as? String ?? ""
         if kind.isEmpty { return nil }
-        let message = (ov["message"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let action = (ov["action"] as? String ?? "").capitalized
+        let message = (overlay["message"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let action = (overlay["action"] as? String ?? "").capitalized
         let cancel = AlertSpec.Button(key: "cancel", title: "Cancel")
         var s = AlertSpec()
         switch kind {
@@ -8260,9 +8260,9 @@ class GitViewBase: NSObject {
         case "output":
             s.title = "Git output"
             s.icon = .none
-            s.field = .output(ov["output"] as? String ?? "")
+            s.field = .output(overlay["output"] as? String ?? "")
             s.buttons = [.init(key: "ok", title: "Close")]
-            if ov["tests"] as? Bool ?? false {
+            if overlay["tests"] as? Bool ?? false {
                 // Back to the hooks' test results (the tests layer).
                 s.buttons = [.init(key: "tests", title: "Test Results"), .init(key: "ok", title: "Close")]
             }
@@ -8273,14 +8273,14 @@ class GitViewBase: NSObject {
         case "edit_message", "commit":
             s.title = kind == "commit" ? "Commit" : "Reword commit"
             s.icon = .none
-            s.field = .message(ov["text"] as? String ?? "")
+            s.field = .message(overlay["text"] as? String ?? "")
             s.buttons = [.init(key: "ok", title: kind == "commit" ? "Commit" : "Reword"), cancel]
         case "remote_pick":
             s.title = "Push to which remote?"
-            s.field = .choice(ov["remotes"] as? [String] ?? [], ov["remote_sel"] as? Int ?? 0)
+            s.field = .choice(overlay["remotes"] as? [String] ?? [], overlay["remote_sel"] as? Int ?? 0)
             s.buttons = [.init(key: "ok", title: "Push"), cancel]
         case "delete_remote_typed":
-            let prefix = ov["prefix"] as? String ?? ""
+            let prefix = overlay["prefix"] as? String ?? ""
             s.message = message
             s.detail = "Its work isn't on the main line. Type “\(prefix)” to delete it on the remote."
             s.icon = .caution
@@ -8478,10 +8478,10 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
             guard let self = self, let t = t else { return false }
             return self.tableKey(k, t)
         }
-        let sv = NSScrollView()
-        sv.documentView = t
-        sv.hasVerticalScroller = true
-        return sv
+        let scrollView = NSScrollView()
+        scrollView.documentView = t
+        scrollView.hasVerticalScroller = true
+        return scrollView
     }
 
     /// A titled section: a header row over `body`, like the grid's pane
@@ -8573,9 +8573,9 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
         top.heightAnchor.constraint(equalToConstant: 24).isActive = true
         // NSSplitView's arranged subviews hold their size at this priority;
         // stay under it so the split, not the chrome, takes the height.
-        for sv in [split, left, right] {
-            sv.setContentHuggingPriority(.defaultLow, for: .vertical)
-            sv.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        for pane in [split, left, right] {
+            pane.setContentHuggingPriority(.defaultLow, for: .vertical)
+            pane.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         }
 
         let content = NSView()
@@ -8606,8 +8606,8 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
             let room = pw.contentLayoutRect.size
             let content = NSSize(width: max(760, room.width - 40), height: max(480, room.height - 30))
             let size = window?.frameRect(forContentRect: NSRect(origin: .zero, size: content)).size ?? content
-            let pf = pw.frame
-            return NSRect(x: floor(pf.midX - size.width / 2), y: pf.maxY - 30 - size.height,
+            let parentFrame = pw.frame
+            return NSRect(x: floor(parentFrame.midX - size.width / 2), y: parentFrame.maxY - 30 - size.height,
                           width: size.width, height: size.height)
         }
         p.onDockChange = { [weak self] docked in self?.showDockButton(docked) }
@@ -8879,7 +8879,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
         dp.lineMap = []
         dp.lineStarts = []
         let addBg = NSColor.systemGreen.withAlphaComponent(0.22)
-        let remBg = NSColor.systemRed.withAlphaComponent(0.22)
+        let removedBg = NSColor.systemRed.withAlphaComponent(0.22)
         let reindentBg = NSColor.systemTeal.withAlphaComponent(0.12)
         func line(_ text: String, _ attrs: [NSAttributedString.Key: Any], _ row: Int?) -> Int {
             dp.lineStarts.append(out.length)
@@ -8901,7 +8901,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
             var shown = text
             switch kind {
             case GitLine.add: attrs[.backgroundColor] = addBg; shown = "+ " + text
-            case GitLine.rem: attrs[.backgroundColor] = remBg; shown = "- " + text
+            case GitLine.rem: attrs[.backgroundColor] = removedBg; shown = "- " + text
             case GitLine.ctx: shown = "  " + text
             case GitLine.reindent: attrs[.backgroundColor] = reindentBg; shown = "~ " + text
             case GitLine.fileHeader:
@@ -8942,43 +8942,43 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
     }
 
     /// The core pane a diff view shows (the top one doubles as the info pane).
-    private func corePane(_ dp: GitDiffPane) -> Int {
-        dp === unstaged && stagedSection.isHidden ? GitPane.info : dp.pane
+    private func corePane(_ pane: GitDiffPane) -> Int {
+        pane === unstaged && stagedSection.isHidden ? GitPane.info : pane.pane
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
         // Only the user's clicks move the cursor — not a re-render.
-        guard !syncing, let tv = notification.object as? NSTextView, let dp = diffPane(tv),
+        guard !syncing, let tv = notification.object as? NSTextView, let pane = diffPane(tv),
               let view = view, view.handle != 0 else { return }
-        let li = dp.lineIndex(at: tv.selectedRange().location)
-        guard li >= 0, li < dp.lineMap.count, let row = dp.lineMap[li] else { return }
-        dp.cursorLine = li
-        dp.markCursor()
-        moveCursor(corePane(dp), row)
+        let li = pane.lineIndex(at: tv.selectedRange().location)
+        guard li >= 0, li < pane.lineMap.count, let row = pane.lineMap[li] else { return }
+        pane.cursorLine = li
+        pane.markCursor()
+        moveCursor(corePane(pane), row)
     }
 
-    private func diffKey(_ k: String, _ dp: GitDiffPane) -> Bool {
+    private func diffKey(_ k: String, _ pane: GitDiffPane) -> Bool {
         switch k {
         case "esc": closeClicked(); return true
         case "space":
-            guard dp.cursorRow != nil, corePane(dp) != GitPane.info else { return false }
-            key(corePane(dp), 0x20); return true
+            guard pane.cursorRow != nil, corePane(pane) != GitPane.info else { return false }
+            key(corePane(pane), 0x20); return true
         case "enter":
-            openCursor(dp); return true
+            openCursor(pane); return true
         default: return false
         }
     }
 
-    private func openCursor(_ dp: GitDiffPane) {
-        if let row = dp.cursorRow { openRow(corePane(dp), row) }
+    private func openCursor(_ pane: GitDiffPane) {
+        if let row = pane.cursorRow { openRow(corePane(pane), row) }
     }
 
 
     // MARK: overlays → alerts
 
-    private func showOverlayIfNeeded(_ ov: [String: Any]) {
+    private func showOverlayIfNeeded(_ overlay: [String: Any]) {
         if overlayIsTests { overlayShown = ""; return }
-        guard let spec = Self.alertSpec(ov) else { overlayShown = ""; return }
+        guard let spec = Self.alertSpec(overlay) else { overlayShown = ""; return }
         let kind = spec.kind, s = spec.spec
         guard kind != overlayShown, window.attachedSheet == nil else { return }
         overlayShown = kind
@@ -8996,10 +8996,10 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
             alert.accessoryView = sv
             alert.window.initialFirstResponder = tv
             text = { tv.string }
-        case .choice(let opts, let sel):
+        case .choice(let opts, let selectedIndex):
             let pop = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 260, height: 26))
             pop.addItems(withTitles: opts)
-            pop.selectItem(at: sel)
+            pop.selectItem(at: selectedIndex)
             alert.accessoryView = pop
             text = { "\(pop.indexOfSelectedItem)" }
         case .typed:
@@ -9023,18 +9023,18 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
     }
 
     private func scrollingText(_ text: String, height: CGFloat, editable: Bool) -> (NSScrollView, NSTextView) {
-        let sv = NSScrollView(frame: NSRect(x: 0, y: 0, width: 460, height: height))
-        let tv = NSTextView(frame: sv.bounds)
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 460, height: height))
+        let tv = NSTextView(frame: scrollView.bounds)
         tv.isEditable = editable
         tv.isRichText = false
         tv.font = editable ? .systemFont(ofSize: 13) : .monospacedSystemFont(ofSize: 11, weight: .regular)
         tv.string = text
         tv.autoresizingMask = [.width]
-        sv.documentView = tv
-        sv.hasVerticalScroller = true
-        sv.borderType = .bezelBorder
+        scrollView.documentView = tv
+        scrollView.hasVerticalScroller = true
+        scrollView.borderType = .bezelBorder
         if !editable { tv.scrollToEndOfDocument(nil) }
-        return (sv, tv)
+        return (scrollView, tv)
     }
 }
 
@@ -9048,10 +9048,10 @@ extension GitController: NSMenuDelegate {
             guard let index = coreIndex(t.tag, t.clickedRow) else { return }
             select(t.tag, index)
             items = listMenuItems(t.tag, index) { [weak self, weak t] in self?.tableDoubleClicked(t) }
-        } else if let dp = [unstaged, staged].first(where: { $0.view.menu === menu }) {
-            guard dp.cursorRow != nil else { return }
-            items = diffMenuItems(corePane(dp)) { [weak self, weak dp] in
-                if let dp = dp { self?.openCursor(dp) }
+        } else if let pane = [unstaged, staged].first(where: { $0.view.menu === menu }) {
+            guard pane.cursorRow != nil else { return }
+            items = diffMenuItems(corePane(pane)) { [weak self, weak pane] in
+                if let pane = pane { self?.openCursor(pane) }
             }
         }
         for item in items {
@@ -9515,8 +9515,8 @@ extension FileTreeOverlay: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let row = table.clickedRow
-        guard row >= 0, let view = cellView, let ev = NSApp.currentEvent else { return }
-        let p = view.convert(ev.locationInWindow, from: nil)
+        guard row >= 0, let view = cellView, let event = NSApp.currentEvent else { return }
+        let p = view.convert(event.locationInWindow, from: nil)
         DispatchQueue.main.async { [weak self] in self?.act(3, row, p) }
     }
 }
@@ -9994,20 +9994,20 @@ final class MergeController: NSObject, NSTextViewDelegate {
             sides.distribution = .fillEqually
             sides.alignment = .top
             sides.spacing = 12
-            let ev = NSTextView()
-            ev.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
-            ev.isRichText = false
-            ev.delegate = self
+            let editor = NSTextView()
+            editor.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+            editor.isRichText = false
+            editor.delegate = self
             let edited = c["edited"] as? [String] ?? []
-            ev.string = (edited.isEmpty ? (c["ours"] as? [String] ?? []) : edited).joined(separator: "\n")
+            editor.string = (edited.isEmpty ? (c["ours"] as? [String] ?? []) : edited).joined(separator: "\n")
             let es = NSScrollView()
-            es.documentView = ev
+            es.documentView = editor
             es.hasVerticalScroller = true
             es.borderType = .bezelBorder
             es.heightAnchor.constraint(equalToConstant: 110).isActive = true
             es.isHidden = true
             editors.append(es)
-            editViews.append(ev)
+            editViews.append(editor)
             var parts: [NSView] = [NSStackView(views: [head, NSView(), seg])]
             let before = c["before"] as? [String] ?? []
             let after = c["after"] as? [String] ?? []
@@ -10279,8 +10279,8 @@ final class ReviewBar: NSVisualEffectView {
                            height: CGFloat(bar["h"] as? Int ?? 1) * CELL_H)
             if frame != f { frame = f }
         }
-        let fl = o["files"] as? [[Any]] ?? []
-        let titles = fl.map { f -> String in
+        let fileRows = o["files"] as? [[Any]] ?? []
+        let titles = fileRows.map { f -> String in
             let path = f.first as? String ?? ""
             let added = f.count > 1 && (f[1] as? Bool ?? false)
             let deleted = f.count > 2 && (f[2] as? Bool ?? false)
@@ -10292,9 +10292,9 @@ final class ReviewBar: NSVisualEffectView {
         }
         let current = o["cur_file"] as? Int ?? 0
         if current >= 0 && current < titles.count { files.selectItem(at: current) }
-        let ci = o["change_index"] as? Int ?? 0, ct = o["change_total"] as? Int ?? 0
+        let changeIndex = o["change_index"] as? Int ?? 0, changeCount = o["change_total"] as? Int ?? 0
         // ``change_index`` is already 1-based (0 = before the first).
-        counter.stringValue = "File \(min(current + 1, fl.count)) of \(fl.count) · change \(min(ci, ct)) of \(ct)"
+        counter.stringValue = "File \(min(current + 1, fileRows.count)) of \(fileRows.count) · change \(min(changeIndex, changeCount)) of \(changeCount)"
         let num = o["num"] as? Int ?? 0, den = o["den"] as? Int ?? 0
         progress.maxValue = Double(max(den, 1))
         progress.doubleValue = Double(num)
@@ -10620,23 +10620,23 @@ final class TestResultsHost {
         let before = rows.count
         if rows.count > count { rows.removeLast(rows.count - count) }
         while rows.count < count { rows.append((6, "")) }
-        var selChanged = false
-        let sel = o["selected"] as? Int ?? -1
+        var selectionChanged = false
+        let selectedIndex = o["selected"] as? Int ?? -1
         for r in o["rows"] as? [[Any]] ?? [] {
             guard r.count >= 3, let i = r[0] as? Int, i >= 0, i < rows.count else { continue }
             rows[i] = (r[1] as? Int ?? 6, r[2] as? String ?? "")
-            if i == sel { selChanged = true }
+            if i == selectedIndex { selectionChanged = true }
         }
         generation = gen
         version = o["version"] as? Int ?? 0
         header.show(o)
         // Follow the run while nothing is picked, as the grid does.
-        list.show(rows: rows, selected: sel, followNewest: rows.count > before && sel < 0)
-        if sel != selected || selChanged || newRun {
-            selected = sel
+        list.show(rows: rows, selected: selectedIndex, followNewest: rows.count > before && selectedIndex < 0)
+        if selectedIndex != selected || selectionChanged || newRun {
+            selected = selectedIndex
             if let dd = readCoreData(&buf, { tk_desktop_test_detail(v.handle, Int64(tag), $0, $1) }),
-               let det = (try? JSONSerialization.jsonObject(with: dd)) as? [String: Any] {
-                detail.show(det)
+               let detailFields = (try? JSONSerialization.jsonObject(with: dd)) as? [String: Any] {
+                detail.show(detailFields)
             }
         }
         return true
@@ -10709,15 +10709,15 @@ private func detailLinks(_ text: String, _ links: [[Any]]) -> [(NSRange, URL)] {
     for l in lines { starts.append(at); at += (l as NSString).length + 1 }
     var out: [(NSRange, URL)] = []
     for l in links {
-        guard l.count >= 6, let ln = l[0] as? Int, ln < lines.count,
+        guard l.count >= 6, let lineNumber = l[0] as? Int, lineNumber < lines.count,
               let a = l[1] as? Int, let b = l[2] as? Int, b > a,
               let path = l[3] as? String else { continue }
-        let line = lines[ln]
+        let line = lines[lineNumber]
         let scalars = Array(line.unicodeScalars)
         guard b <= scalars.count else { continue }
         let pre = String(String.UnicodeScalarView(scalars[0..<a]))
         let mid = String(String.UnicodeScalarView(scalars[a..<b]))
-        let loc = starts[ln] + (pre as NSString).length
+        let loc = starts[lineNumber] + (pre as NSString).length
         var c = URLComponents()
         c.scheme = "turbokod-test"
         c.host = (l[5] as? Bool ?? false) ? "url" : "file"
@@ -10762,7 +10762,7 @@ final class MacTestHeader: NSView, TestHeaderView {
         let label = total >= 0 ? "\(done) of \(total)" : "\(done)"
         let la: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold),
                                                  .foregroundColor: NSColor.labelColor]
-        let lw = (label as NSString).size(withAttributes: la).width
+        let labelWidth = (label as NSString).size(withAttributes: la).width
         (label as NSString).draw(at: NSPoint(x: 10, y: (row - 14) / 2 + 1), withAttributes: la)
         // The counts, right-aligned, then the bar between.
         var x = bounds.width - 10
@@ -10781,7 +10781,7 @@ final class MacTestHeader: NSView, TestHeaderView {
             }
             x -= 10
         }
-        let barX = 10 + lw + 10
+        let barX = 10 + labelWidth + 10
         if total > 0, x - barX > 20 {
             let track = NSRect(x: barX, y: (row - 6) / 2, width: x - barX - 4, height: 6)
             NSColor.quaternaryLabelColor.setFill()
@@ -10865,19 +10865,19 @@ final class MacTestList: NSView, TestListView, NSTableViewDataSource, NSTableVie
             let c = NSTableCellView()
             c.identifier = id
             let img = NSImageView()
-            let tf = NSTextField(labelWithString: "")
-            tf.lineBreakMode = .byTruncatingMiddle
-            tf.font = .systemFont(ofSize: 12)
-            for v in [img, tf] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; c.addSubview(v) }
+            let nameField = NSTextField(labelWithString: "")
+            nameField.lineBreakMode = .byTruncatingMiddle
+            nameField.font = .systemFont(ofSize: 12)
+            for v in [img, nameField] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; c.addSubview(v) }
             c.imageView = img
-            c.textField = tf
+            c.textField = nameField
             NSLayoutConstraint.activate([
                 img.leadingAnchor.constraint(equalTo: c.leadingAnchor, constant: 6),
                 img.centerYAnchor.constraint(equalTo: c.centerYAnchor),
                 img.widthAnchor.constraint(equalToConstant: 14), img.heightAnchor.constraint(equalToConstant: 14),
-                tf.leadingAnchor.constraint(equalTo: img.trailingAnchor, constant: 6),
-                tf.trailingAnchor.constraint(equalTo: c.trailingAnchor, constant: -4),
-                tf.centerYAnchor.constraint(equalTo: c.centerYAnchor),
+                nameField.leadingAnchor.constraint(equalTo: img.trailingAnchor, constant: 6),
+                nameField.trailingAnchor.constraint(equalTo: c.trailingAnchor, constant: -4),
+                nameField.centerYAnchor.constraint(equalTo: c.centerYAnchor),
             ])
             return c
         }()
@@ -10999,8 +10999,8 @@ final class PlatinumTestHeader: NSView, TestHeaderView {
         }
         let done = state["done"] as? Int ?? 0, total = state["total"] as? Int ?? -1
         let label = total >= 0 ? "\(done) of \(total)" : "\(done)"
-        let lw = Platinum.width(label, Platinum.app)
-        Platinum.text(label, in: NSRect(x: 8, y: 0, width: lw + 2, height: row), font: Platinum.app)
+        let labelWidth = Platinum.width(label, Platinum.app)
+        Platinum.text(label, in: NSRect(x: 8, y: 0, width: labelWidth + 2, height: row), font: Platinum.app)
         var x = bounds.width - 8
         let counts = state["counts"] as? [Int] ?? []
         for o in (0..<counts.count).reversed() where counts[o] > 0 {
@@ -11011,7 +11011,7 @@ final class PlatinumTestHeader: NSView, TestHeaderView {
             Platinum.text(s, in: NSRect(x: x, y: 0, width: w + 2, height: row), font: Platinum.app, color: c)
             x -= 10
         }
-        let barX = 8 + lw + 10
+        let barX = 8 + labelWidth + 10
         if total > 0, x - barX > 24 {
             let bar = NSRect(x: barX, y: (row - 12) / 2, width: x - barX - 6, height: 12)
             Platinum.well(bar)
@@ -11129,12 +11129,12 @@ final class PlatinumTestDetail: NSView, TestDetailView {
         targets.append(nil)
         // Hard-wrapped to the well, a line's link going with each piece.
         let charW = max(1, Platinum.width("M", PlatinumGitView.mono))
-        let cols = max(8, Int((bounds.width - PlatinumRows.sbW - 12) / charW))
+        let cols = max(8, Int((bounds.width - PlatinumRows.scrollBarWidth - 12) / charW))
         var byLine: [Int: (Int, Int, String)] = [:]
         for l in d["links"] as? [[Any]] ?? [] where l.count >= 6 {
-            guard let ln = l[0] as? Int, byLine[ln] == nil else { continue }
+            guard let lineNumber = l[0] as? Int, byLine[lineNumber] == nil else { continue }
             let url = l[5] as? Bool ?? false
-            byLine[ln] = (url ? 3 : 2, l[4] as? Int ?? 0, l[3] as? String ?? "")
+            byLine[lineNumber] = (url ? 3 : 2, l[4] as? Int ?? 0, l[3] as? String ?? "")
         }
         let lines = (d["text"] as? String ?? "").components(separatedBy: "\n")
         for (lineIndex, line) in lines.enumerated() {
@@ -11293,12 +11293,12 @@ final class PlatinumHostScrollBar: HostItemBase {
     /// A Mac OS 9 look bar is two cells — 16 points, Platinum's own width —
     /// so it's the editor's pixel-for-pixel bar, its arrow boxes the end
     /// cells; anything thinner (a sub-grid of smaller cells) the narrow one.
-    private static func vertical(_ sb: NSRect, box: CGFloat, knob: (CGFloat, CGFloat), active: Bool) {
-        if sb.width >= 16 && box >= sb.width {
-            let t = NSRect(x: sb.minX, y: sb.minY + knob.0, width: sb.width, height: knob.1 - knob.0)
-            Platinum.scrollBar(sb, thumb: t.height > 0 ? t : nil, pressed: 0, active: active)
+    private static func vertical(_ track: NSRect, box: CGFloat, knob: (CGFloat, CGFloat), active: Bool) {
+        if track.width >= 16 && box >= track.width {
+            let t = NSRect(x: track.minX, y: track.minY + knob.0, width: track.width, height: knob.1 - knob.0)
+            Platinum.scrollBar(track, thumb: t.height > 0 ? t : nil, pressed: 0, active: active)
         } else {
-            Platinum.narrowScrollBar(sb, box: box, knob: knob, active: active)
+            Platinum.narrowScrollBar(track, box: box, knob: knob, active: active)
         }
     }
 }
@@ -11307,19 +11307,19 @@ extension Platinum {
     /// A vertical Platinum scroll bar narrower than the 16-point original
     /// (`scrollBar`): black sides, `box`-long arrow boxes at the ends, a
     /// sunken track and a lavender thumb over `knob` (its span down `sb`).
-    static func narrowScrollBar(_ sb: NSRect, box: CGFloat, knob: (CGFloat, CGFloat), active: Bool) {
-        fill(sb, .black)
-        let inner = sb.insetBy(dx: 1, dy: 0)
+    static func narrowScrollBar(_ track: NSRect, box: CGFloat, knob: (CGFloat, CGFloat), active: Bool) {
+        fill(track, .black)
+        let inner = track.insetBy(dx: 1, dy: 0)
         guard active else {
-            fill(sb.insetBy(dx: 1, dy: 1), face)
+            fill(track.insetBy(dx: 1, dy: 1), face)
             return
         }
-        let b = min(box, sb.height / 2)
+        let b = min(box, track.height / 2)
         for isDown in [false, true] {
-            let rect = NSRect(x: inner.minX, y: isDown ? sb.maxY - b + 1 : sb.minY + 1,
+            let rect = NSRect(x: inner.minX, y: isDown ? track.maxY - b + 1 : track.minY + 1,
                            width: inner.width, height: b - 2)
             fill(rect, face)
-            bevel(rect, light, sbShadow)
+            bevel(rect, light, scrollBarShadow)
             // The arrow: 2, 4, 6 points wide (as wide as fits).
             let steps = min(3, Int(inner.width) / 2)
             let mid = rect.midY - CGFloat(steps) / 2
@@ -11329,31 +11329,31 @@ extension Platinum {
                             width: width, height: 1), .black)
             }
         }
-        let trackTop = sb.minY + b, trackBottom = sb.maxY - b
+        let trackTop = track.minY + b, trackBottom = track.maxY - b
         guard trackBottom > trackTop else { return }
         func sunken(_ y0: CGFloat, _ y1: CGFloat) {
             guard y1 > y0 else { return }
             let rect = NSRect(x: inner.minX, y: y0, width: inner.width, height: y1 - y0)
-            fill(rect, sbTrack)
-            fill(NSRect(x: rect.minX, y: y0, width: 1, height: rect.height), sbTrackDark)
-            fill(NSRect(x: rect.maxX - 1, y: y0, width: 1, height: rect.height), sbTrackLight)
-            fill(NSRect(x: rect.minX, y: y0, width: rect.width, height: 1), sbTrackDark)
+            fill(rect, scrollBarTrack)
+            fill(NSRect(x: rect.minX, y: y0, width: 1, height: rect.height), scrollBarTrackDark)
+            fill(NSRect(x: rect.maxX - 1, y: y0, width: 1, height: rect.height), scrollBarTrackLight)
+            fill(NSRect(x: rect.minX, y: y0, width: rect.width, height: 1), scrollBarTrackDark)
         }
-        let t0 = max(trackTop, sb.minY + knob.0), t1 = min(trackBottom, sb.minY + knob.1)
+        let t0 = max(trackTop, track.minY + knob.0), t1 = min(trackBottom, track.minY + knob.1)
         guard t1 - t0 >= 3 else { sunken(trackTop, trackBottom); return }
         sunken(trackTop, t0)
         sunken(t1, trackBottom)
         fill(NSRect(x: inner.minX, y: t0, width: inner.width, height: 1), .black)
         fill(NSRect(x: inner.minX, y: t1 - 1, width: inner.width, height: 1), .black)
         let th = NSRect(x: inner.minX, y: t0 + 1, width: inner.width, height: t1 - t0 - 2)
-        fill(th, sbThumb)
-        bevel(th, sbThumbLight, sbThumbDark)
+        fill(th, scrollBarThumb)
+        bevel(th, scrollBarThumbLight, scrollBarThumbDark)
         if th.height >= 10 && th.width >= 4 {
             let g = (th.midY - 4).rounded(.down)
             for ridge in 0..<4 {
                 let y = g + CGFloat(2 * ridge)
-                fill(NSRect(x: th.minX + 1, y: y, width: th.width - 2, height: 1), sbThumbLight)
-                fill(NSRect(x: th.minX + 1, y: y + 1, width: th.width - 2, height: 1), sbGrip)
+                fill(NSRect(x: th.minX + 1, y: y, width: th.width - 2, height: 1), scrollBarThumbLight)
+                fill(NSRect(x: th.minX + 1, y: y + 1, width: th.width - 2, height: 1), scrollBarGrip)
             }
         }
     }
@@ -11524,9 +11524,9 @@ final class PaneHeader: PaneHeaderBase {
         title.lineBreakMode = .byTruncatingTail
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         commands.spacing = 4
-        for (b, sym, tip, op) in [(minimize, "minus", "Minimize", 2), (maximize, "arrow.up.left.and.arrow.down.right", "Maximize", 3),
+        for (b, symbolName, tip, op) in [(minimize, "minus", "Minimize", 2), (maximize, "arrow.up.left.and.arrow.down.right", "Maximize", 3),
                                   (close, "xmark", "Close", 1)] {
-            b.image = PaneHeader.symbol(sym, tip)
+            b.image = PaneHeader.symbol(symbolName, tip)
             b.bezelStyle = .recessed
             b.showsBorderOnlyWhileMouseInside = true
             b.imagePosition = .imageOnly
@@ -11721,7 +11721,7 @@ final class PlatinumPaneHeader: PaneHeaderBase {
     /// Only the controls are ours; the rest of the row is the core's
     /// resize handle and focus target.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard let sv = superview, control(at: convert(point, from: sv)) != nil else { return nil }
+        guard let container = superview, control(at: convert(point, from: container)) != nil else { return nil }
         return self
     }
 
@@ -11803,12 +11803,12 @@ final class DebugInspectOverlay: NSView, NSTableViewDataSource, NSTableViewDeleg
             t.dataSource = self
             t.delegate = self
             t.target = self
-            let sc = NSScrollView()
-            sc.documentView = t
-            sc.hasVerticalScroller = true
-            sc.autohidesScrollers = true
-            sc.borderType = .noBorder
-            split.addSubview(sc)
+            let scrollView = NSScrollView()
+            scrollView.documentView = t
+            scrollView.hasVerticalScroller = true
+            scrollView.autohidesScrollers = true
+            scrollView.borderType = .noBorder
+            split.addSubview(scrollView)
         }
         stackTable.action = #selector(stackClicked)
         varsTable.action = #selector(varsClicked)
@@ -11988,13 +11988,13 @@ final class DebugInspectOverlay: NSView, NSTableViewDataSource, NSTableViewDeleg
     /// Resizing keeps the stack's share of the width; dragging the
     /// divider changes it.
     func splitView(_ splitView: NSSplitView, resizeSubviewsWithOldSize oldSize: NSSize) {
-        let sv = splitView.subviews
-        guard sv.count == 2 else { return }
+        let panes = splitView.subviews
+        guard panes.count == 2 else { return }
         let w = splitView.bounds.width, h = splitView.bounds.height, d = splitView.dividerThickness
         let left = min(max(120, (w * stackShare).rounded()), max(0, w - d - 120))
         positioning = true
-        sv[0].frame = NSRect(x: 0, y: 0, width: left, height: h)
-        sv[1].frame = NSRect(x: left + d, y: 0, width: max(0, w - left - d), height: h)
+        panes[0].frame = NSRect(x: 0, y: 0, width: left, height: h)
+        panes[1].frame = NSRect(x: left + d, y: 0, width: max(0, w - left - d), height: h)
         positioning = false
     }
 
@@ -12133,10 +12133,10 @@ final class EditorScroller: NSView {
 
     private var knob: NSRect {
         let h = bounds.height
-        let kh = max(28, h * CGFloat(rows / (maxv + rows)))
-        let ky = maxv > 0 ? (h - kh) * CGFloat(current / maxv) : 0
+        let knobHeight = max(28, h * CGFloat(rows / (maxv + rows)))
+        let knobY = maxv > 0 ? (h - knobHeight) * CGFloat(current / maxv) : 0
         let w: CGFloat = hovering || dragOffset != nil ? 8 : 5
-        return NSRect(x: bounds.width - w - 2, y: ky + 2, width: w, height: kh - 4)
+        return NSRect(x: bounds.width - w - 2, y: knobY + 2, width: w, height: knobHeight - 4)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -12441,16 +12441,16 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
                 let item = NSTabViewItem(identifier: "\(pageIndex)")
                 item.label = page["text"] as? String ?? ""
                 labels.append(item.label)
-                let pv = build(page, path: "\(path).\(pageIndex)")
-                pv.translatesAutoresizingMaskIntoConstraints = false
+                let pageView = build(page, path: "\(path).\(pageIndex)")
+                pageView.translatesAutoresizingMaskIntoConstraints = false
                 let holder = NSView()
-                holder.addSubview(pv)
+                holder.addSubview(pageView)
                 NSLayoutConstraint.activate([
-                    pv.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 16),
-                    pv.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -16),
-                    pv.topAnchor.constraint(equalTo: holder.topAnchor, constant: 22),
+                    pageView.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 16),
+                    pageView.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -16),
+                    pageView.topAnchor.constraint(equalTo: holder.topAnchor, constant: 22),
                 ])
-                let size = pv.fittingSize
+                let size = pageView.fittingSize
                 fit = NSSize(width: max(fit.width, size.width), height: max(fit.height, size.height))
                 item.view = holder
                 tv.addTabViewItem(item)
@@ -12549,17 +12549,17 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             t.delegate = self
             t.target = self
             t.doubleAction = #selector(tableActivated(_:))
-            let sv = NSScrollView()
-            sv.documentView = t
-            sv.hasVerticalScroller = true
-            sv.borderType = .bezelBorder
+            let scrollView = NSScrollView()
+            scrollView.documentView = t
+            scrollView.hasVerticalScroller = true
+            scrollView.borderType = .bezelBorder
             let rows = max(n["h"] as? Int ?? 6, 3)
-            sv.heightAnchor.constraint(greaterThanOrEqualToConstant: CGFloat(rows) * 22 + 24).isActive = true
-            sv.widthAnchor.constraint(greaterThanOrEqualToConstant: 360).isActive = true
+            scrollView.heightAnchor.constraint(greaterThanOrEqualToConstant: CGFloat(rows) * 22 + 24).isActive = true
+            scrollView.widthAnchor.constraint(greaterThanOrEqualToConstant: 360).isActive = true
             tables[ObjectIdentifier(t)] = (key, n)
             views[path + ".table"] = t
             fitColumns(t, n)
-            out = sv
+            out = scrollView
         case "button":
             let b = NSButton(title: n["text"] as? String ?? "", target: self, action: #selector(buttonPressed(_:)))
             b.identifier = NSUserInterfaceItemIdentifier(key)
@@ -12582,9 +12582,9 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             p.widthAnchor.constraint(equalToConstant: 200).isActive = true
             out = p
         default:
-            let sp = NSView()
-            sp.setContentHuggingPriority(.defaultLow, for: .vertical)
-            out = sp
+            let spacer = NSView()
+            spacer.setContentHuggingPriority(.defaultLow, for: .vertical)
+            out = spacer
         }
         views[path] = bound ?? out
         return out
@@ -12925,7 +12925,7 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
         first = n["first"] as? Int ?? 0
         rows = n["rows"] as? [[String]] ?? []
         spans = [:]
-        for sp in n["spans"] as? [[Int]] ?? [] where sp.count == 6 { spans[sp[0], default: []].append(sp) }
+        for span in n["spans"] as? [[Int]] ?? [] where span.count == 6 { spans[span[0], default: []].append(span) }
         activate = n["value"] as? String ?? ""
         clickActs = ((n["f"] as? Int ?? 0) & UIFlag.CLICK) != 0
         if !code {
@@ -13007,14 +13007,14 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
     private func styled(_ text: String, row: Int, col: Int, font: NSFont, color fg: NSColor) -> NSAttributedString {
         let out = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: fg])
         let u = Array(text.utf8)
-        for sp in spans[row] ?? [] where sp[1] == col {
-            let a = min(max(sp[2], 0), u.count), b = min(max(sp[3], a), u.count)
+        for span in spans[row] ?? [] where span[1] == col {
+            let a = min(max(span[2], 0), u.count), b = min(max(span[3], a), u.count)
             let pre = String(decoding: u[0..<a], as: UTF8.self).utf16.count
             let len = String(decoding: u[a..<b], as: UTF8.self).utf16.count
             guard len > 0 else { continue }
             let r = NSRange(location: pre, length: len)
-            if let c = color(sp[4]) { out.addAttribute(.foregroundColor, value: c, range: r) }
-            if let c = color(sp[5]) { out.addAttribute(.backgroundColor, value: c, range: r) }
+            if let c = color(span[4]) { out.addAttribute(.foregroundColor, value: c, range: r) }
+            if let c = color(span[5]) { out.addAttribute(.backgroundColor, value: c, range: r) }
         }
         return out
     }
@@ -13202,11 +13202,11 @@ enum Platinum {
 
     /// A one-point bevel just inside `r`: `tl` along the top and left, `br`
     /// along the bottom and right (views are flipped: minY is the top).
-    static func bevel(_ rect: NSRect, _ tl: NSColor, _ br: NSColor) {
-        fill(NSRect(x: rect.minX, y: rect.minY, width: rect.width - 1, height: 1), tl)
-        fill(NSRect(x: rect.minX, y: rect.minY, width: 1, height: rect.height - 1), tl)
-        fill(NSRect(x: rect.minX + 1, y: rect.maxY - 1, width: rect.width - 1, height: 1), br)
-        fill(NSRect(x: rect.maxX - 1, y: rect.minY + 1, width: 1, height: rect.height - 1), br)
+    static func bevel(_ rect: NSRect, _ topLeft: NSColor, _ bottomRight: NSColor) {
+        fill(NSRect(x: rect.minX, y: rect.minY, width: rect.width - 1, height: 1), topLeft)
+        fill(NSRect(x: rect.minX, y: rect.minY, width: 1, height: rect.height - 1), topLeft)
+        fill(NSRect(x: rect.minX + 1, y: rect.maxY - 1, width: rect.width - 1, height: 1), bottomRight)
+        fill(NSRect(x: rect.maxX - 1, y: rect.minY + 1, width: 1, height: rect.height - 1), bottomRight)
     }
 
     /// A closed one-point frame just inside `r`. Not `bevel(r, c, c)`: a
@@ -13278,14 +13278,14 @@ enum Platinum {
             var adv = [CGSize](repeating: .zero, count: n)
             CTRunGetGlyphs(run, CFRange(location: 0, length: n), &glyphs)
             CTRunGetAdvances(run, CFRange(location: 0, length: n), &adv)
-            let rf = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as! CTFont
-            let fixed = CTFontGetSymbolicTraits(rf).contains(.traitMonoSpace)
+            let runFont = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as! CTFont
+            let fixed = CTFontGetSymbolicTraits(runFont).contains(.traitMonoSpace)
             var bounds = [CGRect](repeating: .zero, count: n)
-            CTFontGetBoundingRectsForGlyphs(rf, .horizontal, glyphs, &bounds, n)
+            CTFontGetBoundingRectsForGlyphs(runFont, .horizontal, glyphs, &bounds, n)
             var xs: [CGFloat] = []
             for glyphIndex in 0..<n {
                 let a = max(0, adv[glyphIndex].width.rounded())
-                guard !fixed, let k = ink(rf, glyphs[glyphIndex]) else {
+                guard !fixed, let k = ink(runFont, glyphs[glyphIndex]) else {
                     xs.append(x)
                     x += a
                     previous = nil
@@ -13299,7 +13299,7 @@ enum Platinum {
                 previous = (origin + CGFloat(k.hi), adv[glyphIndex].width - bounds[glyphIndex].maxX)
                 x = origin + a
             }
-            out.append(Run(font: rf, glyphs: glyphs, xs: xs))
+            out.append(Run(font: runFont, glyphs: glyphs, xs: xs))
         }
         return (out, x)
     }
@@ -13356,22 +13356,22 @@ enum Platinum {
     /// Every Platinum view is flipped, which the text matrix undoes.
     static func text(_ text: String, in rect: NSRect, font: NSFont = system, color: NSColor = .black,
                      center: Bool = false) {
-        guard let cg = NSGraphicsContext.current?.cgContext, rect.width > 0 else { return }
+        guard let cgContext = NSGraphicsContext.current?.cgContext, rect.width > 0 else { return }
         let t = fitting(text, rect.width, font)
         let (runs, w) = layout(t, font)
         let x = center ? floor(rect.minX + (rect.width - w) / 2) : floor(rect.minX)
         let base = baseline(in: rect, font)
-        cg.saveGState()
-        cg.setShouldAntialias(false)
+        cgContext.saveGState()
+        cgContext.setShouldAntialias(false)
         // The text matrix maps the glyph positions too, so the baseline goes
         // in negated to come out at `base`.
-        cg.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-        cg.setFillColor(color.cgColor)
+        cgContext.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        cgContext.setFillColor(color.cgColor)
         for run in runs {
             CTFontDrawGlyphs(run.font, run.glyphs, run.xs.map { CGPoint(x: x + $0, y: -base) },
-                             run.glyphs.count, cg)
+                             run.glyphs.count, cgContext)
         }
-        cg.restoreGState()
+        cgContext.restoreGState()
     }
 
     /// Where `text` puts the baseline of a line centered in `r`.
@@ -13683,15 +13683,15 @@ enum Platinum {
         for isDown in [false, true] {
             let top = isDown ? sb.maxY - w + 1 : sb.minY + 1
             let down = pressed == (isDown ? 2 : 1)
-            fill(NSRect(x: x0, y: top, width: CGFloat(inner), height: w - 2), down ? sbPressed : face)
+            fill(NSRect(x: x0, y: top, width: CGFloat(inner), height: w - 2), down ? scrollBarPressed : face)
             if down {
-                row(top, 0, inner - 1, sbTrackDark)
-                col(0, top, w - 2, sbTrackDark)
+                row(top, 0, inner - 1, scrollBarTrackDark)
+                col(0, top, w - 2, scrollBarTrackDark)
             } else {
                 row(top, 0, inner - 2, light)              // top highlight, not the last column
                 col(0, top, w - 3, light)                  // left highlight, not the last row
-                col(inner - 1, top + 1, w - 3, sbShadow)   // right shadow
-                row(top + w - 3, 1, inner - 1, sbShadow)   // bottom shadow
+                col(inner - 1, top + 1, w - 3, scrollBarShadow)   // right shadow
+                row(top + w - 3, 1, inner - 1, scrollBarShadow)   // bottom shadow
             }
             // The arrow: 2, 4, 6, 8 points wide.
             let color = live ? NSColor.black : disabled
@@ -13712,13 +13712,13 @@ enum Platinum {
         /// the top and the left, two light ones on the right.
         func sunken(_ y0: CGFloat, _ y1: CGFloat) {
             guard y1 > y0 else { return }
-            fill(NSRect(x: x0, y: y0, width: CGFloat(inner), height: y1 - y0), sbTrack)
-            col(0, y0, y1 - y0, sbTrackDark)
-            col(1, y0 + 1, y1 - y0 - 1, sbTrackMid)
-            col(inner - 2, y0 + 1, y1 - y0 - 1, sbShadow)
-            col(inner - 1, y0, y1 - y0, sbTrackLight)
-            row(y0, 0, inner - 2, sbTrackDark)
-            if y1 - y0 > 1 { row(y0 + 1, 1, inner - 3, sbTrackMid) }
+            fill(NSRect(x: x0, y: y0, width: CGFloat(inner), height: y1 - y0), scrollBarTrack)
+            col(0, y0, y1 - y0, scrollBarTrackDark)
+            col(1, y0 + 1, y1 - y0 - 1, scrollBarTrackMid)
+            col(inner - 2, y0 + 1, y1 - y0 - 1, scrollBarShadow)
+            col(inner - 1, y0, y1 - y0, scrollBarTrackLight)
+            row(y0, 0, inner - 2, scrollBarTrackDark)
+            if y1 - y0 > 1 { row(y0 + 1, 1, inner - 3, scrollBarTrackMid) }
         }
         sunken(trackTop, t.minY)
         sunken(t.maxY, trackBottom)
@@ -13727,31 +13727,31 @@ enum Platinum {
         row(t.maxY - 1, -1, inner, .black)
         let y0 = t.minY + 1, h = t.height - 2
         guard h > 0 else { return }
-        fill(NSRect(x: x0, y: y0, width: CGFloat(inner), height: h), sbThumb)
-        row(y0, 0, inner - 2, sbThumbLight)
-        col(0, y0, h - 1, sbThumbLight)
-        col(inner - 1, y0 + 1, h - 1, sbThumbDark)
-        row(y0 + h - 1, 1, inner - 1, sbThumbDark)
-        row(y0, 0, 0, sbThumbCorner)
-        row(y0 + h - 1, 0, 0, sbThumb)
-        row(y0, inner - 1, inner - 1, sbThumb)
+        fill(NSRect(x: x0, y: y0, width: CGFloat(inner), height: h), scrollBarThumb)
+        row(y0, 0, inner - 2, scrollBarThumbLight)
+        col(0, y0, h - 1, scrollBarThumbLight)
+        col(inner - 1, y0 + 1, h - 1, scrollBarThumbDark)
+        row(y0 + h - 1, 1, inner - 1, scrollBarThumbDark)
+        row(y0, 0, 0, scrollBarThumbCorner)
+        row(y0 + h - 1, 0, 0, scrollBarThumb)
+        row(y0, inner - 1, inner - 1, scrollBarThumb)
         // The grip, centered: four light / dark pairs.
         if h >= 10 {
             let g = y0 + floor((h - 8) / 2)
             for ridge in 0..<4 {
                 let y = g + CGFloat(2 * ridge)
-                row(y, 3, 3, sbThumbCorner)
-                row(y, 4, 9, sbThumbLight)
-                row(y + 1, 4, 10, sbGrip)
+                row(y, 3, 3, scrollBarThumbCorner)
+                row(y, 4, 9, scrollBarThumbLight)
+                row(y + 1, 4, 10, scrollBarGrip)
             }
         }
     }
 
     // The scroll bar's own grays and lavenders, read off Mac OS 9.
-    private static let sbShadow = gray(0xC7), sbTrack = gray(0xB8), sbTrackDark = gray(0x89)
-    private static let sbTrackMid = gray(0x99), sbTrackLight = gray(0xD5), sbPressed = gray(0xA8)
-    private static let sbThumb = NSColor.rgb(0xADA5FE), sbThumbLight = NSColor.rgb(0xD6D4FE)
-    private static let sbThumbDark = NSColor.rgb(0x7D73D7), sbThumbCorner = gray(0xF1), sbGrip = NSColor.rgb(0x4A38AB)
+    private static let scrollBarShadow = gray(0xC7), scrollBarTrack = gray(0xB8), scrollBarTrackDark = gray(0x89)
+    private static let scrollBarTrackMid = gray(0x99), scrollBarTrackLight = gray(0xD5), scrollBarPressed = gray(0xA8)
+    private static let scrollBarThumb = NSColor.rgb(0xADA5FE), scrollBarThumbLight = NSColor.rgb(0xD6D4FE)
+    private static let scrollBarThumbDark = NSColor.rgb(0x7D73D7), scrollBarThumbCorner = gray(0xF1), scrollBarGrip = NSColor.rgb(0x4A38AB)
 
     /// Follow a press until the button is released: `inside` reports
     /// whether the pointer is over the control; true when it was released
@@ -14003,16 +14003,16 @@ final class PForm: PNode {
 
     override func fit() -> NSSize {
         let fs = kids.map { $0.fit() }
-        let lw = labelW
+        let labelWidth = labelW
         let h = fs.indices.map { rowHeight($0, fs[$0]) + gapAbove($0) }.reduce(0, +)
-        return NSSize(width: (lw > 0 ? lw + Self.labelGap : 0) + (fs.map(\.width).max() ?? 0), height: h)
+        return NSSize(width: (labelWidth > 0 ? labelWidth + Self.labelGap : 0) + (fs.map(\.width).max() ?? 0), height: h)
     }
 
     override func place(_ rect: NSRect) {
         super.place(rect)
         let o = outset
-        let lw = labelW
-        let x0: CGFloat = lw > 0 ? lw + Self.labelGap : 0
+        let labelWidth = labelW
+        let x0: CGFloat = labelWidth > 0 ? labelWidth + Self.labelGap : 0
         var y: CGFloat = 0
         for (kidIndex, k) in kids.enumerated() {
             y += gapAbove(kidIndex)
@@ -14034,16 +14034,16 @@ final class PForm: PNode {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let lw = labelW
+        let labelWidth = labelW
         let o = outset
         for (kidIndex, k) in kids.enumerated() {
             let l = label(kidIndex)
             if l.isEmpty { continue }
             // Centered on the control's first line.
-            let kv = k.frame.insetBy(dx: k.outset, dy: k.outset)
-            let line = NSRect(x: o, y: kv.minY, width: lw, height: min(kv.height, 22))
+            let keyFrame = k.frame.insetBy(dx: k.outset, dy: k.outset)
+            let line = NSRect(x: o, y: keyFrame.minY, width: labelWidth, height: min(keyFrame.height, 22))
             let w = Platinum.width(l)
-            Platinum.text(l, in: NSRect(x: o + lw - w, y: line.minY, width: w + 1, height: line.height),
+            Platinum.text(l, in: NSRect(x: o + labelWidth - w, y: line.minY, width: w + 1, height: line.height),
                           color: k.live ? .black : Platinum.disabled)
         }
     }
@@ -14081,9 +14081,9 @@ final class PLabel: PNode {
             }
             return
         }
-        let lh = Platinum.lineHeight(font)
+        let lineHeight = Platinum.lineHeight(font)
         for (lineIndex, l) in Platinum.wrap(text, bounds.width, font).enumerated() {
-            Platinum.text(l, in: NSRect(x: 0, y: CGFloat(lineIndex) * lh, width: bounds.width, height: lh),
+            Platinum.text(l, in: NSRect(x: 0, y: CGFloat(lineIndex) * lineHeight, width: bounds.width, height: lineHeight),
                           font: font, color: color)
         }
     }
@@ -14449,7 +14449,7 @@ final class PTabs: PNode {
 /// A list: rows under optional column headers in a well, with a Platinum
 /// scroll bar.
 final class PList: PNode {
-    private static let rowH: CGFloat = 18, headH: CGFloat = 18, sbW: CGFloat = 16
+    private static let rowH: CGFloat = 18, headH: CGFloat = 18, scrollBarWidth: CGFloat = 16
     private var top = 0
     private var rows: [[String]] { node["rows"] as? [[String]] ?? [] }
     private var columns: [String] { node["opts"] as? [String] ?? [] }
@@ -14482,11 +14482,11 @@ final class PList: PNode {
         return max(1, Int(max(0, h) / Self.rowH))
     }
     private var maxTop: Int { max(0, rows.count - visible) }
-    private var sbRect: NSRect { NSRect(x: inner.maxX - Self.sbW, y: inner.minY, width: Self.sbW, height: inner.height) }
+    private var scrollBarRect: NSRect { NSRect(x: inner.maxX - Self.scrollBarWidth, y: inner.minY, width: Self.scrollBarWidth, height: inner.height) }
 
     private var colWidths: [CGFloat] {
         let n = max(1, columns.count)
-        let avail = inner.width - Self.sbW
+        let avail = inner.width - Self.scrollBarWidth
         var natural = (0..<n).map { c -> CGFloat in
             if c == 0 && checkable { return 22 }
             var w = Platinum.width(c < columns.count ? columns[c] : "", Platinum.app) + 12
@@ -14505,10 +14505,10 @@ final class PList: PNode {
     }
 
     override func apply(_ n: [String: Any]) {
-        let oldSel = selected
+        let previousSelected = selected
         node = n
         top = min(top, maxTop)
-        if selected != oldSel { reveal(selected) }
+        if selected != previousSelected { reveal(selected) }
         needsDisplay = true
     }
 
@@ -14540,27 +14540,27 @@ final class PList: PNode {
             }
         }
         NSGraphicsContext.saveGraphicsState()
-        NSBezierPath(rect: NSRect(x: inner.minX, y: rowsTop, width: inner.width - Self.sbW,
+        NSBezierPath(rect: NSRect(x: inner.minX, y: rowsTop, width: inner.width - Self.scrollBarWidth,
                                   height: inner.maxY - rowsTop)).addClip()
         let focused = window?.firstResponder === self
         for visibleRow in 0...(visible) {
             let r = top + visibleRow
             guard r < rows.count else { break }
             let y = rowsTop + CGFloat(visibleRow) * Self.rowH
-            let rowRect = NSRect(x: inner.minX, y: y, width: inner.width - Self.sbW, height: Self.rowH)
+            let rowRect = NSRect(x: inner.minX, y: y, width: inner.width - Self.scrollBarWidth, height: Self.rowH)
             // An inactive window's selection is an outline.
             if r == selected && active { Platinum.fill(rowRect, focused ? Platinum.lavender : Platinum.face) }
             var x = inner.minX
             for (c, w) in widths.enumerated() {
                 let cell = c < rows[r].count ? rows[r][c] : ""
-                let cr = NSRect(x: x, y: y, width: w, height: Self.rowH)
+                let cellRect = NSRect(x: x, y: y, width: w, height: Self.rowH)
                 if c == 0 && checkable {
-                    let box = NSRect(x: cr.minX + 5, y: cr.minY + 3, width: 12, height: 12)
+                    let box = NSRect(x: cellRect.minX + 5, y: cellRect.minY + 3, width: 12, height: 12)
                     Platinum.fill(box, Platinum.face)
                     Platinum.outline(box, .black)
                     if cell == "1" { Platinum.text("✓", in: box.offsetBy(dx: 1, dy: 0), center: true) }
                 } else {
-                    Platinum.text(cell, in: cr.insetBy(dx: 6, dy: 0), font: Platinum.app,
+                    Platinum.text(cell, in: cellRect.insetBy(dx: 6, dy: 0), font: Platinum.app,
                                   color: enabled ? .black : Platinum.disabled)
                 }
                 x += w
@@ -14568,14 +14568,14 @@ final class PList: PNode {
             if r == selected && !active { Platinum.outline(rowRect, Platinum.shadow) }
         }
         NSGraphicsContext.restoreGraphicsState()
-        Platinum.scrollBar(sbRect, thumb: maxTop > 0 ? thumbRect : nil, pressed: pressedPart, active: active)
+        Platinum.scrollBar(scrollBarRect, thumb: maxTop > 0 ? thumbRect : nil, pressed: pressedPart, active: active)
     }
 
     private var pressedPart = 0 { didSet { needsDisplay = true } }
 
     private var thumbRect: NSRect {
-        Platinum.thumb(in: sbRect, pos: Double(top), max: Double(maxTop), visible: Double(visible))
-            ?? NSRect(x: sbRect.minX, y: sbRect.minY + Self.sbW, width: Self.sbW, height: Self.sbW)
+        Platinum.thumb(in: scrollBarRect, pos: Double(top), max: Double(maxTop), visible: Double(visible))
+            ?? NSRect(x: scrollBarRect.minX, y: scrollBarRect.minY + Self.scrollBarWidth, width: Self.scrollBarWidth, height: Self.scrollBarWidth)
     }
 
     private func scroll(to t: Int) {
@@ -14591,7 +14591,7 @@ final class PList: PNode {
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         let point = convert(event.locationInWindow, from: nil)
-        if sbRect.contains(point) { trackScrollBar(point); return }
+        if scrollBarRect.contains(point) { trackScrollBar(point); return }
         guard enabled, point.y >= rowsTop else { return }
         let r = top + Int((point.y - rowsTop) / Self.rowH)
         guard r < rows.count else { return }
@@ -14614,8 +14614,8 @@ final class PList: PNode {
 
     private func trackScrollBar(_ start: NSPoint) {
         Platinum.trackScrollBar(
-            in: self, from: start, bar: sbRect, thumb: thumbRect,
-            arrow: Self.sbW, maxTop: maxTop, visible: visible,
+            in: self, from: start, bar: scrollBarRect, thumb: thumbRect,
+            arrow: Self.scrollBarWidth, maxTop: maxTop, visible: visible,
             top: { [unowned self] in self.top },
             scroll: { [unowned self] in self.scroll(to: $0) },
             pressed: { [unowned self] in self.pressedPart = $0 })
@@ -14710,7 +14710,7 @@ final class PListView: PNode {
     /// Two columns, as in every look (`ListColumns`): the primary as wide
     /// as its widest text, at most half the list, then the detail.
     private func layoutColumns() {
-        let body = bounds.width - 4 - PlatinumRows.sbW
+        let body = bounds.width - 4 - PlatinumRows.scrollBarWidth
         list.detailX = ListColumns.detailX(primary: primaryW, body: body, inset: 6, gap: 12)
         list.needsDisplay = true
     }
@@ -14735,20 +14735,20 @@ final class PListView: PNode {
             let text = row.first ?? ""
             let u = Array(text.utf8)
             var runs: [(String, NSColor)] = []
-            var bgs: [NSColor?] = []
+            var backgrounds: [NSColor?] = []
             func piece(_ a: Int, _ b: Int) -> String {
                 String(decoding: u[a..<b], as: UTF8.self).replacingOccurrences(of: "\t", with: "    ")
             }
             var pos = 0
             for sp in (spans[rowIndex] ?? []).filter({ $0[1] == 0 }).sorted(by: { $0[2] < $1[2] }) {
                 let a = min(max(sp[2], pos), u.count), b = min(max(sp[3], a), u.count)
-                if a > pos { runs.append((piece(pos, a), fg)); bgs.append(nil) }
-                if b > a { runs.append((piece(a, b), color(sp[4]) ?? fg)); bgs.append(color(sp[5])) }
+                if a > pos { runs.append((piece(pos, a), fg)); backgrounds.append(nil) }
+                if b > a { runs.append((piece(a, b), color(sp[4]) ?? fg)); backgrounds.append(color(sp[5])) }
                 pos = max(pos, b)
             }
-            if pos < u.count { runs.append((piece(pos, u.count), fg)); bgs.append(nil) }
+            if pos < u.count { runs.append((piece(pos, u.count), fg)); backgrounds.append(nil) }
             var r = PlatinumRows.Row(runs: runs, selectable: !code)
-            r.runBgs = bgs
+            r.runBackgrounds = backgrounds
             if !code && row.count > 1 {
                 // A detail span colors the whole detail (the status of a task).
                 let tint = (spans[rowIndex] ?? []).first { $0[1] == 1 }.flatMap { color($0[4]) }
@@ -14908,20 +14908,20 @@ class PlatinumFrameView: NSView {
             Platinum.bevel(ring.insetBy(dx: 1, dy: 1), Platinum.light, Platinum.gray(0xA9))
         }
         guard titled else { return }
-        let tw = min(Platinum.width(title), max(0, b.width - 120))
-        let tx = floor((b.width - tw) / 2)
+        let titleWidth = min(Platinum.width(title), max(0, b.width - 120))
+        let titleX = floor((b.width - titleWidth) / 2)
         if active {
             // The pinstripes, broken for the title and the boxes.
             let left: CGFloat = closable ? closeBox.maxX + 4 : 6
             let right = zoomable ? (collapsible ? zoomBox : collapseBox).minX - 4 : b.width - 6
-            for (a, z) in [(left, tx - 6), (tx + tw + 6, right)] {
+            for (a, z) in [(left, titleX - 6), (titleX + titleWidth + 6, right)] {
                 Platinum.pinstripes(from: a, to: z, top: 5, bottom: Self.titleH - 4)
             }
             for (boxKind, c) in boxes {
                 Platinum.titleBox(c, boxKind, pressed: pressedBox == boxKind, ground: Platinum.frameFace)
             }
         }
-        Platinum.text(title, in: NSRect(x: tx, y: 1, width: tw + 1, height: Self.titleH - 2),
+        Platinum.text(title, in: NSRect(x: titleX, y: 1, width: titleWidth + 1, height: Self.titleH - 2),
                       color: active ? .black : Platinum.disabled)
     }
 
@@ -14966,7 +14966,7 @@ final class MainWindow: NSWindow {
     override func performMiniaturize(_ sender: Any?) {
         guard borderless else { return super.performMiniaturize(sender) }
         // The Mac OS 9 look rolls the window up rather than into the Dock.
-        if let pf = contentView as? PlatinumMainFrame { pf.toggleShade() } else { miniaturize(sender) }
+        if let frame = contentView as? PlatinumMainFrame { frame.toggleShade() } else { miniaturize(sender) }
     }
 
     override func performZoom(_ sender: Any?) {
@@ -14977,13 +14977,13 @@ final class MainWindow: NSWindow {
     /// A borderless window's zoom: fill the screen, and back to
     /// `unzoomed` (where it was before) when it already does.
     static func toggleFill(_ window: NSWindow, _ unzoomed: inout NSRect?) {
-        guard let vf = window.screen?.visibleFrame else { return }
-        if let u = unzoomed, window.frame.size == vf.size {
+        guard let visible = window.screen?.visibleFrame else { return }
+        if let u = unzoomed, window.frame.size == visible.size {
             unzoomed = nil
             window.setFrame(u, display: true)
         } else {
             unzoomed = window.frame
-            window.setFrame(vf, display: true)
+            window.setFrame(visible, display: true)
         }
     }
 }
@@ -15184,8 +15184,8 @@ final class TVMainFrame: NSView, NSDraggingSource {
     private func pressed(cellsFrom a: Int, to b: Int) -> Bool {
         guard let window else { return false }
         let box = NSRect(x: CGFloat(a) * CELL_W, y: 0, width: CGFloat(b - a + 1) * CELL_W, height: CELL_H)
-        while let ev = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-            if ev.type == .leftMouseUp { return box.contains(chrome.convert(ev.locationInWindow, from: nil)) }
+        while let event = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            if event.type == .leftMouseUp { return box.contains(chrome.convert(event.locationInWindow, from: nil)) }
         }
         return false
     }
@@ -15210,9 +15210,9 @@ final class TVMainFrame: NSView, NSDraggingSource {
     private func dragIcon(_ down: NSEvent) {
         guard let window else { return }
         let start = down.locationInWindow
-        while let ev = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-            if ev.type == .leftMouseUp { return }
-            let q = ev.locationInWindow
+        while let event = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            if event.type == .leftMouseUp { return }
+            let q = event.locationInWindow
             if hypot(q.x - start.x, q.y - start.y) > 3 {
                 let item = NSDraggingItem(pasteboardWriter: URL(fileURLWithPath: path) as NSURL)
                 item.setDraggingFrame(icon.frame, contents: icon.image)
@@ -15330,9 +15330,9 @@ final class TVDialogWindow: NSObject {
     /// The core's size, centered over `parent` in its upper third.
     private func place(over parent: NSWindow) {
         let w = CGFloat(size.cols) * CELL_W, h = CGFloat(size.rows) * CELL_H
-        let pf = parent.frame
-        let top = pf.maxY - max(CELL_H, (pf.height - h) / 3)
-        window.setFrame(NSRect(x: floor(pf.midX - w / 2), y: floor(top - h), width: w, height: h),
+        let parentFrame = parent.frame
+        let top = parentFrame.maxY - max(CELL_H, (parentFrame.height - h) / 3)
+        window.setFrame(NSRect(x: floor(parentFrame.midX - w / 2), y: floor(top - h), width: w, height: h),
                      display: true)
         view.redraw()
     }
@@ -15396,16 +15396,16 @@ func trackCellResize(_ window: NSWindow, left: Bool, down: Bool, chrome: NSSize 
                      minCols: CGFloat, minRows: CGFloat, step: () -> Void = {}) {
     let start = NSEvent.mouseLocation
     let f0 = window.frame
-    while let ev = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+    while let event = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
         let p = NSEvent.mouseLocation
         let w = f0.width - chrome.width + (left ? start.x - p.x : p.x - start.x)
         let h = f0.height - chrome.height + (down ? start.y - p.y : 0)
-        let cw = snapCells(w, CELL_W, min: minCols) + chrome.width
-        let ch = snapCells(h, CELL_H, min: minRows) + chrome.height
-        window.setFrame(NSRect(x: left ? f0.maxX - cw : f0.minX, y: f0.maxY - ch, width: cw, height: ch),
+        let frameWidth = snapCells(w, CELL_W, min: minCols) + chrome.width
+        let frameHeight = snapCells(h, CELL_H, min: minRows) + chrome.height
+        window.setFrame(NSRect(x: left ? f0.maxX - frameWidth : f0.minX, y: f0.maxY - frameHeight, width: frameWidth, height: frameHeight),
                      display: true)
         step()
-        if ev.type == .leftMouseUp { break }
+        if event.type == .leftMouseUp { break }
     }
 }
 
@@ -15420,10 +15420,10 @@ func frameFittedToScreen(_ f: NSRect, fallback: NSScreen?) -> NSRect {
     }
     let best = NSScreen.screens.filter { overlap($0) > 0 }.max { overlap($0) < overlap($1) }
     guard let screen = best ?? fallback ?? NSScreen.main else { return f }
-    let vf = screen.visibleFrame
-    let w = min(f.width, vf.width), h = min(f.height, vf.height)
-    let x = min(max(f.minX, vf.minX), vf.maxX - w)
-    let top = max(min(f.maxY, vf.maxY), vf.minY + h)
+    let visible = screen.visibleFrame
+    let w = min(f.width, visible.width), h = min(f.height, visible.height)
+    let x = min(max(f.minX, visible.minX), visible.maxX - w)
+    let top = max(min(f.maxY, visible.maxY), visible.minY + h)
     return NSRect(x: x, y: top - h, width: w, height: h)
 }
 
@@ -15623,10 +15623,10 @@ final class TVGitWindow: NSObject, GitSurface {
         }
         p.defaultFrame = { pw in
             // The grid's size for it: most of the project window, near its top.
-            let pf = pw.frame
-            let w = snapCells(pf.width * 0.9, CELL_W, min: 60)
-            let h = snapCells(pf.height - 4 * CELL_H, CELL_H, min: 16)
-            return NSRect(x: floor(pf.midX - w / 2), y: floor(pf.maxY - 2 * CELL_H - h), width: w, height: h)
+            let parentFrame = pw.frame
+            let w = snapCells(parentFrame.width * 0.9, CELL_W, min: 60)
+            let h = snapCells(parentFrame.height - 4 * CELL_H, CELL_H, min: 16)
+            return NSRect(x: floor(parentFrame.midX - w / 2), y: floor(parentFrame.maxY - 2 * CELL_H - h), width: w, height: h)
         }
         p.onDockChange = { [weak self] docked in
             guard let self = self, let handle = self.mainView?.handle, handle != 0 else { return }
@@ -15710,7 +15710,7 @@ final class RetroShadow {
         view.color = color
         window.contentView = view
         owner.hasShadow = false
-        let nc = NotificationCenter.default
+        let center = NotificationCenter.default
         let names: [(NSNotification.Name, Bool?)] = [
             (NSWindow.didResizeNotification, nil), (NSWindow.didMoveNotification, nil),
             (NSWindow.didDeminiaturizeNotification, nil),
@@ -15718,7 +15718,7 @@ final class RetroShadow {
             (NSWindow.willEnterFullScreenNotification, true), (NSWindow.didExitFullScreenNotification, false),
         ]
         for (name, full) in names {
-            observers.append(nc.addObserver(forName: name, object: owner, queue: .main) { [weak self] _ in
+            observers.append(center.addObserver(forName: name, object: owner, queue: .main) { [weak self] _ in
                 if let full = full { self?.fullScreen = full }
                 self?.sync()
             })
@@ -15958,11 +15958,11 @@ final class PlatinumMainFrame: PlatinumFrameView {
     func layoutChrome() {
         guard unrolledSize == nil else { return }
         let c = content
-        let ph = projectTabs.isHidden ? 0 : PlatinumTabStrip.height
-        projectTabs.frame = NSRect(x: c.minX, y: c.minY, width: c.width, height: ph)
-        let fh = tabs.isHidden ? 0 : PlatinumTabStrip.height
-        tabs.frame = NSRect(x: c.minX, y: c.minY + ph, width: c.width, height: fh)
-        let th = ph + fh
+        let projectTabsHeight = projectTabs.isHidden ? 0 : PlatinumTabStrip.height
+        projectTabs.frame = NSRect(x: c.minX, y: c.minY, width: c.width, height: projectTabsHeight)
+        let fileTabsHeight = tabs.isHidden ? 0 : PlatinumTabStrip.height
+        tabs.frame = NSRect(x: c.minX, y: c.minY + projectTabsHeight, width: c.width, height: fileTabsHeight)
+        let th = projectTabsHeight + fileTabsHeight
         // Whole cells only; a leftover strip stays the frame's gray.
         let w = max(CELL_W, floor(c.width / CELL_W) * CELL_W)
         let h = max(CELL_H, floor((c.height - th) / CELL_H) * CELL_H)
@@ -16005,9 +16005,9 @@ final class PlatinumGrowBox: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard let window, let pf = superview as? PlatinumMainFrame else { return }
+        guard let window, let frame = superview as? PlatinumMainFrame else { return }
         // Whole cells, so the grid fills the window.
-        trackCellResize(window, left: false, down: true, chrome: pf.chrome, minCols: 40, minRows: 12)
+        trackCellResize(window, left: false, down: true, chrome: frame.chrome, minCols: 40, minRows: 12)
     }
 }
 
@@ -16212,13 +16212,13 @@ final class PlatinumScroller: NSView {
     }
 
     private func go(to v: Double) {
-        guard let cv = cellView, cv.handle != 0, maxv > 0 else { return }
+        guard let cell = cellView, cell.handle != 0, maxv > 0 else { return }
         let n = min(max(v, 0), maxv)
-        tk_editor_minimap_to(cv.handle, Int64(windowIndex), Int64(n / maxv * 1_000_000))
+        tk_editor_minimap_to(cell.handle, Int64(windowIndex), Int64(n / maxv * 1_000_000))
         current = n
         display()
-        cv.invalidateFrame()
-        cv.display()
+        cell.invalidateFrame()
+        cell.display()
     }
 
     override func scrollWheel(with event: NSEvent) { cellView?.scrollWheel(with: event) }
@@ -16326,11 +16326,11 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
     func present(in parent: NSWindow) {
         parentFrame = parent.frame
         relayout()
-        let pf = parent.frame
+        let ownerFrame = parent.frame
         let size = platinumWindow.frame.size
         // Alerts and dialogs sit in the upper third, the classic placement.
-        platinumWindow.setFrameOrigin(NSPoint(x: floor(pf.midX - size.width / 2),
-                                   y: floor(pf.maxY - (pf.height - size.height) / 3 - size.height)))
+        platinumWindow.setFrameOrigin(NSPoint(x: floor(ownerFrame.midX - size.width / 2),
+                                   y: floor(ownerFrame.maxY - (ownerFrame.height - size.height) / 3 - size.height)))
         parent.addChildWindow(platinumWindow, ordered: .above)
         platinumWindow.makeKeyAndOrderFront(nil)
         if retroShadow == nil { retroShadow = Platinum.castShadow(under: platinumWindow) }
@@ -16425,14 +16425,14 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
         }
         let m = Self.margin
         let fit = r.fit()
-        var cw = max(fit.width, asWindow ? 360 : 260) + m.left + m.right
-        var ch = fit.height + m.top + m.bottom
-        if large, let pf = parentFrame {
-            cw = max(cw, floor(pf.width * 0.8))
-            ch = max(ch, floor(pf.height * 0.8))
+        var contentWidth = max(fit.width, asWindow ? 360 : 260) + m.left + m.right
+        var contentHeight = fit.height + m.top + m.bottom
+        if large, let parentRect = parentFrame {
+            contentWidth = max(contentWidth, floor(parentRect.width * 0.8))
+            contentHeight = max(contentHeight, floor(parentRect.height * 0.8))
         }
-        let size = NSSize(width: cw + 2 * frameView.side,
-                          height: ch + frameView.topInset + frameView.side)
+        let size = NSSize(width: contentWidth + 2 * frameView.side,
+                          height: contentHeight + frameView.topInset + frameView.side)
         if platinumWindow.frame.size != size {
             let top = platinumWindow.frame.maxY
             var frame = platinumWindow.frame
@@ -16670,12 +16670,12 @@ final class PlatinumRows: NSView {
         var font: NSFont? = nil
         var selectable = true
         /// A background behind run `i` (a search hit), parallel to `runs`.
-        var runBgs: [NSColor?] = []
+        var runBackgrounds: [NSColor?] = []
         /// The second column, at `detailX`; the runs are cut short of it.
         var detail: (String, NSColor)? = nil
     }
 
-    static let sbW: CGFloat = 16
+    static let scrollBarWidth: CGFloat = 16
     var rows: [Row] = [] { didSet { top = min(top, maxTop); needsDisplay = true } }
     var font = Platinum.app
     var rowH: CGFloat = 18
@@ -16718,12 +16718,12 @@ final class PlatinumRows: NSView {
     /// From the height, not `inner`: insetting an empty rect gives the null rect.
     private var visible: Int { max(1, Int(max(0, bounds.height - 4) / rowH)) }
     private var maxTop: Int { max(0, rows.count - visible) }
-    private var sbRect: NSRect {
-        NSRect(x: inner.maxX - Self.sbW, y: inner.minY, width: Self.sbW, height: inner.height)
+    private var scrollBarRect: NSRect {
+        NSRect(x: inner.maxX - Self.scrollBarWidth, y: inner.minY, width: Self.scrollBarWidth, height: inner.height)
     }
     private var thumbRect: NSRect {
-        Platinum.thumb(in: sbRect, pos: Double(top), max: Double(maxTop), visible: Double(visible))
-            ?? NSRect(x: sbRect.minX, y: sbRect.minY + Self.sbW, width: Self.sbW, height: Self.sbW)
+        Platinum.thumb(in: scrollBarRect, pos: Double(top), max: Double(maxTop), visible: Double(visible))
+            ?? NSRect(x: scrollBarRect.minX, y: scrollBarRect.minY + Self.scrollBarWidth, width: Self.scrollBarWidth, height: Self.scrollBarWidth)
     }
 
     private func isMarked(_ row: Int) -> Bool { multi ? marked.contains(row) : row == selected }
@@ -16765,7 +16765,7 @@ final class PlatinumRows: NSView {
         let active = Platinum.active(self)
         Platinum.fill(inner, fill)
         Platinum.well(bounds, active: active)
-        let body = NSRect(x: inner.minX, y: inner.minY, width: inner.width - Self.sbW, height: inner.height)
+        let body = NSRect(x: inner.minX, y: inner.minY, width: inner.width - Self.scrollBarWidth, height: inner.height)
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath(rect: body).addClip()
         if rows.isEmpty && !placeholder.isEmpty {
@@ -16777,45 +16777,45 @@ final class PlatinumRows: NSView {
             let r = top + visibleRow
             guard r < rows.count else { break }
             let row = rows[r]
-            let rr = NSRect(x: body.minX, y: body.minY + CGFloat(visibleRow) * rowH, width: body.width, height: rowH)
-            if let bg = row.bg { Platinum.fill(rr, bg) }
+            let rowRect = NSRect(x: body.minX, y: body.minY + CGFloat(visibleRow) * rowH, width: body.width, height: rowH)
+            if let bg = row.bg { Platinum.fill(rowRect, bg) }
             if isMarked(r) && !outlineCursor && active {
-                Platinum.fill(rr, focused ? Platinum.lavender : Platinum.face)
+                Platinum.fill(rowRect, focused ? Platinum.lavender : Platinum.face)
             }
             let f = row.font ?? font
-            var x = rr.minX + 6 + row.indent
+            var x = rowRect.minX + 6 + row.indent
             if let lead = row.lead {
-                Platinum.text(lead.0, in: NSRect(x: x, y: rr.minY, width: leadW - 4, height: rowH), font: font,
+                Platinum.text(lead.0, in: NSRect(x: x, y: rowRect.minY, width: leadW - 4, height: rowH), font: font,
                               color: lead.1)
                 x += leadW
             }
-            let end = row.detail == nil ? rr.maxX - 2 : rr.minX + detailX - 12
+            let end = row.detail == nil ? rowRect.maxX - 2 : rowRect.minX + detailX - 12
             for (runIndex, (t, c)) in row.runs.enumerated() where !t.isEmpty {
                 guard x < end else { break }
                 let w = Platinum.width(t, f)
-                if runIndex < row.runBgs.count, let b = row.runBgs[runIndex] {
-                    Platinum.fill(NSRect(x: x, y: rr.minY + 1, width: min(w, end - x), height: rowH - 2), b)
+                if runIndex < row.runBackgrounds.count, let b = row.runBackgrounds[runIndex] {
+                    Platinum.fill(NSRect(x: x, y: rowRect.minY + 1, width: min(w, end - x), height: rowH - 2), b)
                 }
-                Platinum.text(t, in: NSRect(x: x, y: rr.minY, width: end - x, height: rowH),
+                Platinum.text(t, in: NSRect(x: x, y: rowRect.minY, width: end - x, height: rowH),
                               font: f, color: c)
                 x += w
             }
             if let (t, c) = row.detail {
-                let dx = rr.minX + detailX
-                Platinum.text(t, in: NSRect(x: dx, y: rr.minY, width: rr.maxX - 2 - dx, height: rowH),
+                let detailLeft = rowRect.minX + detailX
+                Platinum.text(t, in: NSRect(x: detailLeft, y: rowRect.minY, width: rowRect.maxX - 2 - detailLeft, height: rowH),
                               font: f, color: c)
             }
             // An inactive window's selection is an outline.
             if isMarked(r) && (outlineCursor || !active) {
-                Platinum.outline(rr, focused && active ? Platinum.accent : Platinum.shadow)
+                Platinum.outline(rowRect, focused && active ? Platinum.accent : Platinum.shadow)
             }
         }
         NSGraphicsContext.restoreGraphicsState()
-        Platinum.scrollBar(sbRect, thumb: maxTop > 0 ? thumbRect : nil, pressed: pressedPart, active: active)
+        Platinum.scrollBar(scrollBarRect, thumb: maxTop > 0 ? thumbRect : nil, pressed: pressedPart, active: active)
     }
 
     private func row(at point: NSPoint) -> Int? {
-        guard point.y >= inner.minY, point.x < sbRect.minX else { return nil }
+        guard point.y >= inner.minY, point.x < scrollBarRect.minX else { return nil }
         let r = top + Int((point.y - inner.minY) / rowH)
         return r < rows.count ? r : nil
     }
@@ -16858,7 +16858,7 @@ final class PlatinumRows: NSView {
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         let point = convert(event.locationInWindow, from: nil)
-        if sbRect.contains(point) { trackScrollBar(point); return }
+        if scrollBarRect.contains(point) { trackScrollBar(point); return }
         guard let r = row(at: point) else { return }
         if multi && !event.modifierFlags.contains(.control) {
             select(r, extend: event.modifierFlags.contains(.shift),
@@ -16900,8 +16900,8 @@ final class PlatinumRows: NSView {
 
     private func trackScrollBar(_ start: NSPoint) {
         Platinum.trackScrollBar(
-            in: self, from: start, bar: sbRect, thumb: thumbRect,
-            arrow: Self.sbW, maxTop: maxTop, visible: visible,
+            in: self, from: start, bar: scrollBarRect, thumb: thumbRect,
+            arrow: Self.scrollBarWidth, maxTop: maxTop, visible: visible,
             top: { [unowned self] in self.top },
             scroll: { [unowned self] in self.scroll(to: $0) },
             pressed: { [unowned self] in self.pressedPart = $0 })
@@ -17049,9 +17049,9 @@ final class PlatinumGitView: GitViewBase, GitSurface {
     func present(in parent: NSWindow) {
         let p = GitWindowPlacement(window: window, parent: parent, project: view?.project)
         p.defaultFrame = { pw in
-            let pf = pw.frame
-            let size = NSSize(width: max(760, pf.width - 40), height: max(480, pf.height - 50))
-            return NSRect(x: floor(pf.midX - size.width / 2), y: pf.maxY - 30 - size.height,
+            let parentFrame = pw.frame
+            let size = NSSize(width: max(760, parentFrame.width - 40), height: max(480, parentFrame.height - 50))
+            return NSRect(x: floor(parentFrame.midX - size.width / 2), y: parentFrame.maxY - 30 - size.height,
                           width: size.width, height: size.height)
         }
         // The zoom box docks and floats it; no collapse box.
@@ -17099,18 +17099,18 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             l.frame = NSRect(x: m, y: y + hh, width: leftW, height: max(0, h - hh - 8))
             y += h
         }
-        let rx = m + leftW + 12
-        let rw = max(0, b.width - rx - m)
+        let rightX = m + leftW + 12
+        let rightWidth = max(0, b.width - rightX - m)
         if showsFile {
-            let uh = floor(colH * 0.55)
-            headings.append(("Unstaged", NSRect(x: rx, y: top, width: rw, height: hh), GitPane.unstaged))
-            unstaged.frame = NSRect(x: rx, y: top + hh, width: rw, height: max(0, uh - hh - 8))
-            headings.append(("Staged", NSRect(x: rx, y: top + uh, width: rw, height: hh), GitPane.staged))
-            staged.frame = NSRect(x: rx, y: top + uh + hh, width: rw, height: max(0, colH - uh - hh - 8))
+            let upperHeight = floor(colH * 0.55)
+            headings.append(("Unstaged", NSRect(x: rightX, y: top, width: rightWidth, height: hh), GitPane.unstaged))
+            unstaged.frame = NSRect(x: rightX, y: top + hh, width: rightWidth, height: max(0, upperHeight - hh - 8))
+            headings.append(("Staged", NSRect(x: rightX, y: top + upperHeight, width: rightWidth, height: hh), GitPane.staged))
+            staged.frame = NSRect(x: rightX, y: top + upperHeight + hh, width: rightWidth, height: max(0, colH - upperHeight - hh - 8))
             staged.isHidden = false
         } else {
-            headings.append((infoTitle, NSRect(x: rx, y: top, width: rw, height: hh), GitPane.info))
-            unstaged.frame = NSRect(x: rx, y: top + hh, width: rw, height: max(0, colH - hh - 8))
+            headings.append((infoTitle, NSRect(x: rightX, y: top, width: rightWidth, height: hh), GitPane.info))
+            unstaged.frame = NSRect(x: rightX, y: top + hh, width: rightWidth, height: max(0, colH - hh - 8))
             staged.isHidden = true
         }
         // The operations, right-aligned along the bottom.
@@ -17129,14 +17129,14 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         let m = Self.margin
         let branch = state["branch"] as? String ?? ""
         let name = branch.isEmpty ? "(detached)" : branch
-        let bw = Platinum.width(name)
+        let nameWidth = Platinum.width(name)
         let active = Platinum.active(body)
-        Platinum.text(name, in: NSRect(x: m, y: m - 2, width: bw + 1, height: 18),
+        Platinum.text(name, in: NSRect(x: m, y: m - 2, width: nameWidth + 1, height: 18),
                       color: active ? .black : Platinum.disabled)
         let noteW = min(Platinum.width(note, Platinum.app) + 1, b.width * 0.45)
         Platinum.text(note, in: NSRect(x: b.width - m - noteW, y: m - 2, width: noteW, height: 18),
                       font: Platinum.app, color: busy ? .black : Platinum.dark)
-        let rootX = m + bw + 12
+        let rootX = m + nameWidth + 12
         Platinum.text(state["root"] as? String ?? "",
                       in: NSRect(x: rootX, y: m - 2, width: max(0, b.width - m - noteW - 12 - rootX), height: 18),
                       font: Platinum.app, color: Platinum.dark)
@@ -17147,10 +17147,10 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             let w = Platinum.width(title)
             Platinum.text(title, in: NSRect(x: r.minX, y: r.minY, width: w + 1, height: r.height - 2),
                           color: on && active ? .black : Platinum.disabled)
-            let ry = floor(r.minY + (r.height - 2) / 2)
+            let ruleY = floor(r.minY + (r.height - 2) / 2)
             if r.width > w + 8 {
-                Platinum.fill(NSRect(x: r.minX + w + 6, y: ry, width: r.width - w - 6, height: 1), Platinum.shadow)
-                Platinum.fill(NSRect(x: r.minX + w + 6, y: ry + 1, width: r.width - w - 6, height: 1), Platinum.light)
+                Platinum.fill(NSRect(x: r.minX + w + 6, y: ruleY, width: r.width - w - 6, height: 1), Platinum.shadow)
+                Platinum.fill(NSRect(x: r.minX + w + 6, y: ruleY + 1, width: r.width - w - 6, height: 1), Platinum.light)
             }
         }
     }
@@ -17319,9 +17319,9 @@ final class PlatinumGitView: GitViewBase, GitSurface {
                       : pane == GitPane.staged ? "(no staged changes)" : ""
         let rows = p["rows"] as? [[Any]] ?? []
         var spans: [Int: [[Int]]] = [:]
-        for sp in p["spans"] as? [[Int]] ?? [] where sp.count == 4 { spans[sp[0], default: []].append(sp) }
+        for span in p["spans"] as? [[Int]] ?? [] where span.count == 4 { spans[span[0], default: []].append(span) }
         let addBg = NSColor(srgbRed: 0.2, green: 0.75, blue: 0.2, alpha: 0.22)
-        let remBg = NSColor(srgbRed: 0.9, green: 0.15, blue: 0.15, alpha: 0.22)
+        let removedBg = NSColor(srgbRed: 0.9, green: 0.15, blue: 0.15, alpha: 0.22)
         let reindentBg = NSColor(srgbRed: 0.1, green: 0.6, blue: 0.7, alpha: 0.12)
         func runs(_ text: String, _ row: Int) -> [(String, NSColor)] {
             let u = Array(text.utf8)
@@ -17330,10 +17330,10 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             }
             var out: [(String, NSColor)] = []
             var pos = 0
-            for sp in (spans[row] ?? []).sorted(by: { $0[1] < $1[1] }) {
-                let a = min(max(sp[1], pos), u.count), b = min(max(sp[2], a), u.count)
+            for span in (spans[row] ?? []).sorted(by: { $0[1] < $1[1] }) {
+                let a = min(max(span[1], pos), u.count), b = min(max(span[2], a), u.count)
                 if a > pos { out.append((piece(pos, a), fg)) }
-                if b > a { out.append((piece(a, b), NSColor.rgb(sp[3]))) }
+                if b > a { out.append((piece(a, b), NSColor.rgb(span[3]))) }
                 pos = max(pos, b)
             }
             if pos < u.count { out.append((piece(pos, u.count), fg)) }
@@ -17347,7 +17347,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             var line = PlatinumRows.Row(runs: runs(text, r))
             switch kind {
             case GitLine.add: line.bg = addBg; line.lead = ("+", fg)
-            case GitLine.rem: line.bg = remBg; line.lead = ("-", fg)
+            case GitLine.rem: line.bg = removedBg; line.lead = ("-", fg)
             case GitLine.ctx: line.lead = ("", fg)
             case GitLine.reindent: line.bg = reindentBg; line.lead = ("~", fg)
             case GitLine.fileHeader: line.runs = [(text, fg)]; line.font = Platinum.system
@@ -17369,8 +17369,8 @@ final class PlatinumGitView: GitViewBase, GitSurface {
     private func popUp(_ items: [MenuItem], at event: NSEvent) {
         guard !items.isEmpty, let w = event.window else { return }
         let p = w.convertPoint(toScreen: event.locationInWindow)
-        let pm = items.map { PMItem(title: $0.0, separator: $0.0.isEmpty) }
-        if let i = PlatinumMenuSession.popUp(pm, selected: 0, over: NSRect(x: p.x, y: p.y - 18, width: 1, height: 18)),
+        let popup = items.map { PMItem(title: $0.0, separator: $0.0.isEmpty) }
+        if let i = PlatinumMenuSession.popUp(popup, selected: 0, over: NSRect(x: p.x, y: p.y - 18, width: 1, height: 18)),
            i >= 0, i < items.count {
             items[i].1()
         }
@@ -17390,9 +17390,9 @@ final class PlatinumGitView: GitViewBase, GitSurface {
 
     // MARK: overlays → Platinum alerts
 
-    private func showOverlayIfNeeded(_ ov: [String: Any]) {
+    private func showOverlayIfNeeded(_ overlay: [String: Any]) {
         if overlayIsTests { overlayShown = ""; return }
-        guard let spec = Self.alertSpec(ov) else {
+        guard let spec = Self.alertSpec(overlay) else {
             // The core closed it on its own.
             overlayShown = ""
             alert?.dismiss()
@@ -17413,9 +17413,9 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         case .message(let msg):
             values["text"] = msg
             extra.append(["k": "textarea", "key": "text", "value": msg, "h": 7])
-        case .choice(let opts, let sel):
-            values["text"] = "\(sel)"
-            extra.append(["k": "choice", "key": "text", "opts": opts, "n": sel])
+        case .choice(let opts, let selectedIndex):
+            values["text"] = "\(selectedIndex)"
+            extra.append(["k": "choice", "key": "text", "opts": opts, "n": selectedIndex])
         case .typed:
             extra.append(["k": "text", "key": "text", "value": ""])
         }
@@ -17463,10 +17463,10 @@ final class PlatinumMenuView: NSView {
     override var isFlipped: Bool { true }
 
     static func size(_ items: [PMItem]) -> NSSize {
-        let tw = items.map { Platinum.width($0.title) }.max() ?? 40
-        let sw = items.map { Platinum.width($0.shortcut) }.max() ?? 0
+        let titleWidth = items.map { Platinum.width($0.title) }.max() ?? 40
+        let shortcutWidth = items.map { Platinum.width($0.shortcut) }.max() ?? 0
         let h = items.map { $0.separator ? sepH : itemH }.reduce(0, +)
-        return NSSize(width: 22 + tw + (sw > 0 ? 24 + sw : 0) + 16 + shadow, height: h + 4 + shadow)
+        return NSSize(width: 22 + titleWidth + (shortcutWidth > 0 ? 24 + shortcutWidth : 0) + 16 + shadow, height: h + 4 + shadow)
     }
 
     func rowRect(_ index: Int) -> NSRect {
@@ -17493,7 +17493,7 @@ final class PlatinumMenuView: NSView {
         Platinum.fill(body, Platinum.face)
         Platinum.outline(body, Platinum.dark)
         Platinum.bevel(body.insetBy(dx: 1, dy: 1), Platinum.light, Platinum.shadow)
-        let sw = items.map { Platinum.width($0.shortcut) }.max() ?? 0
+        let shortcutWidth = items.map { Platinum.width($0.shortcut) }.max() ?? 0
         for (itemIndex, it) in items.enumerated() {
             let rect = rowRect(itemIndex)
             if it.separator {
@@ -17501,16 +17501,16 @@ final class PlatinumMenuView: NSView {
                 Platinum.fill(NSRect(x: rect.minX + 1, y: floor(rect.midY), width: rect.width - 2, height: 1), Platinum.light)
                 continue
             }
-            let sel = itemIndex == selected
-            if sel { Platinum.fill(rect, Platinum.accent) }
-            let color: NSColor = !it.enabled ? Platinum.disabled : sel ? .white : .black
+            let isSelected = itemIndex == selected
+            if isSelected { Platinum.fill(rect, Platinum.accent) }
+            let color: NSColor = !it.enabled ? Platinum.disabled : isSelected ? .white : .black
             if !it.mark.isEmpty {
                 Platinum.text(it.mark, in: NSRect(x: rect.minX + 4, y: rect.minY, width: 14, height: rect.height), color: color)
             }
             Platinum.text(it.title, in: NSRect(x: rect.minX + 21, y: rect.minY, width: rect.width - 21, height: rect.height),
                           color: color)
             if !it.shortcut.isEmpty {
-                Platinum.text(it.shortcut, in: NSRect(x: rect.maxX - 10 - sw, y: rect.minY, width: sw + 1, height: rect.height),
+                Platinum.text(it.shortcut, in: NSRect(x: rect.maxX - 10 - shortcutWidth, y: rect.minY, width: shortcutWidth + 1, height: rect.height),
                               color: color)
             }
         }
@@ -17534,9 +17534,9 @@ final class PlatinumMenuPanel: NSPanel {
     /// Show with its top-left at `p` (screen coordinates), kept on screen.
     func show(topLeft p: NSPoint) {
         var o = NSPoint(x: p.x, y: p.y - frame.height)
-        if let vf = NSScreen.screens.first(where: { $0.frame.contains(p) })?.visibleFrame ?? NSScreen.main?.visibleFrame {
-            o.x = min(max(o.x, vf.minX), vf.maxX - frame.width)
-            o.y = min(max(o.y, vf.minY), vf.maxY - frame.height)
+        if let visible = NSScreen.screens.first(where: { $0.frame.contains(p) })?.visibleFrame ?? NSScreen.main?.visibleFrame {
+            o.x = min(max(o.x, visible.minX), visible.maxX - frame.width)
+            o.y = min(max(o.y, visible.minY), visible.maxY - frame.height)
         }
         setFrameOrigin(o)
         orderFront(nil)
@@ -17592,16 +17592,16 @@ enum PlatinumMenuSession {
             case .periodic, .leftMouseDragged:
                 if e.type == .periodic && sticky && panel?.frame.contains(p) != true { continue }
                 if let t = title(at: p), t != current, titles.count > 1 { open(t) }
-                if let pn = panel {
-                    let over = pn.item(atScreen: p)
-                    if over != nil || pn.frame.contains(p) || !sticky { pn.menuView.selected = over }
+                if let openMenu = panel {
+                    let over = openMenu.item(atScreen: p)
+                    if over != nil || openMenu.frame.contains(p) || !sticky { openMenu.menuView.selected = over }
                 }
             case .leftMouseUp:
-                if let pn = panel, let i = pn.item(atScreen: p) { return (current, i) }
+                if let openMenu = panel, let i = openMenu.item(atScreen: p) { return (current, i) }
                 if title(at: p) != nil { sticky = true; continue }
                 if !sticky { return nil }
             case .leftMouseDown:
-                if let pn = panel, pn.frame.contains(p) { sticky = false; continue }
+                if let openMenu = panel, openMenu.frame.contains(p) { sticky = false; continue }
                 if let t = title(at: p) {
                     if t == current { return nil }
                     open(t)
@@ -17636,9 +17636,9 @@ enum PlatinumMenuSession {
         let probe = PlatinumMenuView()
         probe.items = items
         probe.frame = NSRect(origin: .zero, size: PlatinumMenuView.size(items))
-        let sel = max(0, min(selected, items.count - 1))
-        let row = probe.rowRect(sel)
-        let pick = run(menus: [items], titles: [over], start: 0, item: sel, origin: { _, _ in
+        let selectedIndex = max(0, min(selected, items.count - 1))
+        let row = probe.rowRect(selectedIndex)
+        let pick = run(menus: [items], titles: [over], start: 0, item: selectedIndex, origin: { _, _ in
             NSPoint(x: over.minX - 1, y: over.maxY + row.minY - floor((over.height - row.height) / 2))
         }, highlight: { _ in })
         return pick?.1
@@ -17722,41 +17722,41 @@ enum PlatinumButtonArt {
     /// button's transparent corners show the trough's shading.
     static func defaultButton(w: Int, pressed p: Bool, disabled d: Bool) -> [[Int]] {
         let inner = standard(w: w, pressed: p, disabled: d)
-        let iw = inner[0].count, ih = inner.count
-        let rw = iw + 2 * ring, rh = ih + 2 * ring
-        var g = Array(repeating: Array(repeating: T, count: rw), count: rh)
+        let innerWidth = inner[0].count, innerHeight = inner.count
+        let outerWidth = innerWidth + 2 * ring, outerHeight = innerHeight + 2 * ring
+        var g = Array(repeating: Array(repeating: T, count: outerWidth), count: outerHeight)
         func set(_ x: Int, _ y: Int, _ v: Int) { g[y][x] = v }
-        for x in 4..<(rw - 4) { set(x, 0, 0x00); set(x, rh - 1, 0x00); set(x, rh - 2, 0x89) }
-        for x in 3..<(rw - 4) { set(x, 1, 0xE3); set(x, rh - 3, 0xB8) }
-        for x in 4..<(rw - 4) { set(x, 2, 0xB8) }
-        for y in 4..<(rh - 4) { set(0, y, 0x00); set(rw - 1, y, 0x00); set(rw - 2, y, 0x89) }
-        for y in 3..<(rh - 4) { set(1, y, 0xE3); set(rw - 3, y, 0xB8) }
-        for y in 4..<(rh - 4) { set(2, y, 0xB8) }
+        for x in 4..<(outerWidth - 4) { set(x, 0, 0x00); set(x, outerHeight - 1, 0x00); set(x, outerHeight - 2, 0x89) }
+        for x in 3..<(outerWidth - 4) { set(x, 1, 0xE3); set(x, outerHeight - 3, 0xB8) }
+        for x in 4..<(outerWidth - 4) { set(x, 2, 0xB8) }
+        for y in 4..<(outerHeight - 4) { set(0, y, 0x00); set(outerWidth - 1, y, 0x00); set(outerWidth - 2, y, 0x89) }
+        for y in 3..<(outerHeight - 4) { set(1, y, 0xE3); set(outerWidth - 3, y, 0xB8) }
+        for y in 4..<(outerHeight - 4) { set(2, y, 0xB8) }
         // Corners: the outline steps in four, the trough blends into it.
         set(3, 0, 0x2D); set(2, 1, 0x00); set(1, 2, 0x00); set(0, 3, 0x2D)
         set(3, 1, 0xE3); set(2, 2, 0xE3); set(3, 2, 0xE3); set(2, 3, 0xE3)
-        set(rw - 4, 0, 0x2D); set(rw - 3, 1, 0x00); set(rw - 2, 2, 0x00); set(rw - 1, 3, 0x2D)
-        set(rw - 4, 1, 0xD5); set(rw - 4, 2, 0xB8); set(rw - 3, 2, 0xC7); set(rw - 2, 3, 0x99)
-        set(0, rh - 4, 0x2D); set(1, rh - 3, 0x00); set(2, rh - 2, 0x00); set(3, rh - 1, 0x2D)
-        set(1, rh - 4, 0xD5); set(2, rh - 4, 0xB8); set(2, rh - 3, 0xC7); set(3, rh - 2, 0x99)
-        set(rw - 1, rh - 4, 0x2D); set(rw - 2, rh - 3, 0x00); set(rw - 3, rh - 2, 0x00); set(rw - 4, rh - 1, 0x2D)
-        set(rw - 2, rh - 4, 0x89); set(rw - 3, rh - 4, 0x99); set(rw - 4, rh - 3, 0x99)
-        set(rw - 3, rh - 3, 0x89); set(rw - 4, rh - 2, 0x89)
+        set(outerWidth - 4, 0, 0x2D); set(outerWidth - 3, 1, 0x00); set(outerWidth - 2, 2, 0x00); set(outerWidth - 1, 3, 0x2D)
+        set(outerWidth - 4, 1, 0xD5); set(outerWidth - 4, 2, 0xB8); set(outerWidth - 3, 2, 0xC7); set(outerWidth - 2, 3, 0x99)
+        set(0, outerHeight - 4, 0x2D); set(1, outerHeight - 3, 0x00); set(2, outerHeight - 2, 0x00); set(3, outerHeight - 1, 0x2D)
+        set(1, outerHeight - 4, 0xD5); set(2, outerHeight - 4, 0xB8); set(2, outerHeight - 3, 0xC7); set(3, outerHeight - 2, 0x99)
+        set(outerWidth - 1, outerHeight - 4, 0x2D); set(outerWidth - 2, outerHeight - 3, 0x00); set(outerWidth - 3, outerHeight - 2, 0x00); set(outerWidth - 4, outerHeight - 1, 0x2D)
+        set(outerWidth - 2, outerHeight - 4, 0x89); set(outerWidth - 3, outerHeight - 4, 0x99); set(outerWidth - 4, outerHeight - 3, 0x99)
+        set(outerWidth - 3, outerHeight - 3, 0x89); set(outerWidth - 4, outerHeight - 2, 0x89)
         // The button, its corners filled from the trough.
-        let outer: Set<[Int]> = [[0, 0], [iw - 1, 0], [0, ih - 1], [iw - 1, ih - 1]]
-        for y in 0..<ih {
-            for x in 0..<iw {
+        let outer: Set<[Int]> = [[0, 0], [innerWidth - 1, 0], [0, innerHeight - 1], [innerWidth - 1, innerHeight - 1]]
+        for y in 0..<innerHeight {
+            for x in 0..<innerWidth {
                 var v = inner[y][x]
                 if v == T { v = outer.contains([x, y]) ? 0xB8 : 0x89 }
                 // The one blend pixel that blends with the trough instead.
-                if x == iw - 2 && y == 2 && v == 0xC7 { v = 0xB8 }
+                if x == innerWidth - 2 && y == 2 && v == 0xC7 { v = 0xB8 }
                 g[y + ring][x + ring] = v
             }
         }
         if d {
             // Disabled: the ring is a gray outline round a flat trough.
-            for y in 0..<rh {
-                for x in 0..<rw where (x < ring || x >= rw - ring || y < ring || y >= rh - ring) && g[y][x] != T {
+            for y in 0..<outerHeight {
+                for x in 0..<outerWidth where (x < ring || x >= outerWidth - ring || y < ring || y >= outerHeight - ring) && g[y][x] != T {
                     g[y][x] = (g[y][x] == 0x00 || g[y][x] == 0x2D) ? 0x99 : 0xE3
                 }
             }

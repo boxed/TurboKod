@@ -60,7 +60,7 @@ decides (`Desktop._on_library_probe`):
   learned, and every editor re-checks;
 - in the project — the project's own identifier: ruled out;
 - nowhere (a comment, a string, a typo) — inconclusive on its own; ruled out
-  once three occurrences (`_LIBPROBE_TRIES`) have come back empty, or every
+  once three occurrences (`_LIBRARY_PROBE_TRIES`) have come back empty, or every
   occurrence Project ▸ Spelling found;
 - no answer — says nothing.
 

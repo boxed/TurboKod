@@ -144,17 +144,17 @@ struct TextField(Copyable, Movable):
     var _typing_active: Bool
     var _typing_last_ms: Int
     # Multi-click tracking for double-click-to-word / triple-click-to-all:
-    # consecutive presses on one byte (the editor's cycle). During a multi-click drag, ``_dc_active`` /
-    # ``_tc_active`` flag which mode the drag-extend is anchored on so
+    # consecutive presses on one byte (the editor's cycle). During a multi-click drag, ``_double_click_active`` /
+    # ``_triple_click_active`` flag which mode the drag-extend is anchored on so
     # the moving end snaps to word / line boundaries.
     var _clicks: ClickCycle
-    var _dc_active: Bool
-    var _tc_active: Bool
+    var _double_click_active: Bool
+    var _triple_click_active: Bool
     # Word range that anchored the most recent double-click. Drag-extend
     # in double-click mode unions the moving end's word with this anchor
     # range so dragging past whole words snaps to whole-word selections.
-    var _dc_anchor_start: Int
-    var _dc_anchor_end: Int
+    var _double_click_anchor_start: Int
+    var _double_click_anchor_end: Int
 
     def __init__(out self):
         self.text = String("")
@@ -167,10 +167,10 @@ struct TextField(Copyable, Movable):
         self._typing_active = False
         self._typing_last_ms = 0
         self._clicks = ClickCycle()
-        self._dc_active = False
-        self._tc_active = False
-        self._dc_anchor_start = 0
-        self._dc_anchor_end = 0
+        self._double_click_active = False
+        self._triple_click_active = False
+        self._double_click_anchor_start = 0
+        self._double_click_anchor_end = 0
 
     # --- programmatic mutation -----------------------------------------
 
@@ -271,9 +271,9 @@ struct TextField(Copyable, Movable):
     def selection_text(self) -> String:
         if not self.has_selection():
             return String("")
-        var rng = self._selection_range()
+        var selected = self._selection_range()
         var bytes = self.text.as_bytes()
-        return String(StringSpan(unsafe_from_utf8=bytes[rng[0]:rng[1]]))
+        return String(StringSpan(unsafe_from_utf8=bytes[selected[0]:selected[1]]))
 
     def select_all(mut self):
         self.anchor = 0
@@ -291,10 +291,10 @@ struct TextField(Copyable, Movable):
         """
         if not self.has_selection():
             return False
-        var rng = self._selection_range()
-        self.text = _splice(self.text, rng[0], rng[1], String(""))
-        self.cursor = rng[0]
-        self.anchor = rng[0]
+        var selected = self._selection_range()
+        self.text = _splice(self.text, selected[0], selected[1], String(""))
+        self.cursor = selected[0]
+        self.anchor = selected[0]
         return True
 
     # --- cursor movement ----------------------------------------------
@@ -383,8 +383,8 @@ struct TextField(Copyable, Movable):
         if self.cursor >= length:
             return False
         self._push_undo()
-        var nxt = utf8_step_forward(self.text, self.cursor)
-        self.text = _splice(self.text, self.cursor, nxt, String(""))
+        var next_position = utf8_step_forward(self.text, self.cursor)
+        self.text = _splice(self.text, self.cursor, next_position, String(""))
         return True
 
     # --- main key entrypoint ------------------------------------------
@@ -594,20 +594,20 @@ struct TextField(Copyable, Movable):
             var byte = self._byte_at_x(event.pos.x - input_rect.a.x)
             var clicks = self._clicks.press(byte, 0, monotonic_ms())
             self._drag = True
-            self._dc_active = False
-            self._tc_active = False
+            self._double_click_active = False
+            self._triple_click_active = False
             if clicks == 2:
                 # Word select: anchor the surrounding word range so a
                 # following drag snaps to whole-word boundaries.
-                var wrng = word_range_at(self.text, byte)
-                self._dc_active = True
-                self._dc_anchor_start = wrng[0]
-                self._dc_anchor_end = wrng[1]
-                self.anchor = wrng[0]
-                self.cursor = wrng[1]
+                var word_range = word_range_at(self.text, byte)
+                self._double_click_active = True
+                self._double_click_anchor_start = word_range[0]
+                self._double_click_anchor_end = word_range[1]
+                self.anchor = word_range[0]
+                self.cursor = word_range[1]
             elif clicks == 3:
                 # Whole-field select.
-                self._tc_active = True
+                self._triple_click_active = True
                 self.anchor = 0
                 self.cursor = len(self.text.as_bytes())
             else:
@@ -620,21 +620,21 @@ struct TextField(Copyable, Movable):
             if x < 0:
                 x = 0
             var byte = self._byte_at_x(x)
-            if self._tc_active:
+            if self._triple_click_active:
                 # Whole-field gesture: nothing to extend, the whole
                 # field is already selected.
                 pass
-            elif self._dc_active:
+            elif self._double_click_active:
                 # Snap to word boundaries unioned with the anchor word.
-                var wrng = word_range_at(self.text, byte)
-                var lo = wrng[0]
-                var hi = wrng[1]
-                if self._dc_anchor_start < lo:
-                    lo = self._dc_anchor_start
-                if self._dc_anchor_end > hi:
-                    hi = self._dc_anchor_end
+                var word_range = word_range_at(self.text, byte)
+                var lo = word_range[0]
+                var hi = word_range[1]
+                if self._double_click_anchor_start < lo:
+                    lo = self._double_click_anchor_start
+                if self._double_click_anchor_end > hi:
+                    hi = self._double_click_anchor_end
                 # Direction follows the drag: cursor on the moving end.
-                if byte >= self._dc_anchor_end:
+                if byte >= self._double_click_anchor_end:
                     self.anchor = lo
                     self.cursor = hi
                 else:
@@ -739,9 +739,9 @@ struct TextField(Copyable, Movable):
         # Selection overlay: recolor the visible portion of the
         # selection without rewriting glyphs.
         if self.has_selection():
-            var rng = self._selection_range()
-            var start_cell = utf8_cell_of_byte(self.text, rng[0])
-            var end_cell = utf8_cell_of_byte(self.text, rng[1])
+            var selected = self._selection_range()
+            var start_cell = utf8_cell_of_byte(self.text, selected[0])
+            var end_cell = utf8_cell_of_byte(self.text, selected[1])
             var x = rect.a.x + start_cell - self._scroll
             var stop = rect.a.x + end_cell - self._scroll
             if x < rect.a.x:

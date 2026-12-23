@@ -153,12 +153,12 @@ struct Settings(Movable, UIDialog):
     var font_chooser: FontChooser
 
     # Spelling.
-    var dict_specs: List[DownloadableDictionary]
-    var selected_dict: Int
-    var pending_dict_install_language: String
+    var dictionary_specs: List[DownloadableDictionary]
+    var selected_dictionary: Int
+    var pending_dictionary_install_language: String
     """When non-empty, the host starts installing this dictionary (and
     clears it with ``ack_dict_install``)."""
-    var pending_dict_remove_language: String
+    var pending_dictionary_remove_language: String
 
     # Projects.
     var selected_project_dir: Int
@@ -193,10 +193,10 @@ struct Settings(Movable, UIDialog):
         self.selected_language = -1
         self.language_editor = LanguageEditor()
         self.font_chooser = FontChooser()
-        self.dict_specs = List[DownloadableDictionary]()
-        self.selected_dict = -1
-        self.pending_dict_install_language = String("")
-        self.pending_dict_remove_language = String("")
+        self.dictionary_specs = List[DownloadableDictionary]()
+        self.selected_dictionary = -1
+        self.pending_dictionary_install_language = String("")
+        self.pending_dictionary_remove_language = String("")
         self.selected_project_dir = -1
         self.project_input = String("")
         self.dock_order_selection = 0
@@ -233,8 +233,8 @@ struct Settings(Movable, UIDialog):
         if language_index < 0 and len(self.languages_view) > 0:
             language_index = 0
         self.selected_language = language_index
-        self.dict_specs = built_in_downloadable_dictionaries()
-        self.selected_dict = 0 if len(self.dict_specs) > 0 else -1
+        self.dictionary_specs = built_in_downloadable_dictionaries()
+        self.selected_dictionary = 0 if len(self.dictionary_specs) > 0 else -1
         self.selected_project_dir = 0 if len(self.config.project_dirs) > 0 else -1
 
     def close(mut self):
@@ -251,10 +251,10 @@ struct Settings(Movable, UIDialog):
         self.dirty = False
 
     def ack_dict_install(mut self):
-        self.pending_dict_install_language = String("")
+        self.pending_dictionary_install_language = String("")
 
     def ack_dict_remove(mut self):
-        self.pending_dict_remove_language = String("")
+        self.pending_dictionary_remove_language = String("")
 
     def font_names(self) -> List[String]:
         return self._font_names.copy()
@@ -503,15 +503,15 @@ struct Settings(Movable, UIDialog):
     def _spelling_ui(self) -> UINode:
         var rows = List[List[String]]()
         var selected_installed = False
-        for spec_index in range(len(self.dict_specs)):
-            var installed = language_dictionary_installed(self.dict_specs[spec_index].language_id)
-            if spec_index == self.selected_dict:
+        for spec_index in range(len(self.dictionary_specs)):
+            var installed = language_dictionary_installed(self.dictionary_specs[spec_index].language_id)
+            if spec_index == self.selected_dictionary:
                 selected_installed = installed
             rows.append([
-                self.dict_specs[spec_index].display, self.dict_specs[spec_index].language_id,
+                self.dictionary_specs[spec_index].display, self.dictionary_specs[spec_index].language_id,
                 String("Installed") if installed else String(""),
             ])
-        var has = self.selected_dict >= 0 and self.selected_dict < len(self.dict_specs)
+        var has = self.selected_dictionary >= 0 and self.selected_dictionary < len(self.dictionary_specs)
         var buttons = List[UINode]()
         buttons.append(ui_button(
             String("dict_install"), String("Install"),
@@ -529,7 +529,7 @@ struct Settings(Movable, UIDialog):
         body.append(ui_table(
             String("dictionaries"),
             [String("Language"), String("Code"), String("Status")],
-            rows^, self.selected_dict, String(""), 8,
+            rows^, self.selected_dictionary, String(""), 8,
         ))
         body.append(ui_hstack(buttons^))
         return ui_vstack(body^)
@@ -711,9 +711,9 @@ struct Settings(Movable, UIDialog):
                 self.selected_language = s
             return
         if key == String("dictionaries"):
-            var s = ui_int(value, self.selected_dict)
-            if s >= 0 and s < len(self.dict_specs):
-                self.selected_dict = s
+            var s = ui_int(value, self.selected_dictionary)
+            if s >= 0 and s < len(self.dictionary_specs):
+                self.selected_dictionary = s
             return
         if key == String("projects"):
             var s = ui_int(value, self.selected_project_dir)
@@ -951,14 +951,14 @@ struct Settings(Movable, UIDialog):
     def _request_dict(mut self, install: Bool):
         """Queue an install / remove of the selected dictionary for the
         host — only when it would change something."""
-        if self.selected_dict < 0 or self.selected_dict >= len(self.dict_specs):
+        if self.selected_dictionary < 0 or self.selected_dictionary >= len(self.dictionary_specs):
             return
-        var language = self.dict_specs[self.selected_dict].language_id
+        var language = self.dictionary_specs[self.selected_dictionary].language_id
         var installed = language_dictionary_installed(language)
         if install and not installed:
-            self.pending_dict_install_language = language
+            self.pending_dictionary_install_language = language
         elif not install and installed:
-            self.pending_dict_remove_language = language
+            self.pending_dictionary_remove_language = language
 
     # --- projects --------------------------------------------------------
 

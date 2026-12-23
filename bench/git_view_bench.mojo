@@ -112,8 +112,8 @@ def breakdown(root: String, files: List[String]):
     var registry = GrammarRegistry()
     var t_blob = 0
     var t_read = 0
-    var t_hl = 0
-    var bytes_hl = 0
+    var highlight_ms = 0
+    var highlight_bytes = 0
     for ref file in files:
         var t0 = monotonic_ms()
         var after = fetch_blob_text(root, String(""), file)
@@ -138,11 +138,11 @@ def breakdown(root: String, files: List[String]):
             _ = highlight_for_extension_cached(
                 extension_of(file), lines, registry, cache,
             )
-            bytes_hl += len(side.as_bytes())
+            highlight_bytes += len(side.as_bytes())
         t1 = monotonic_ms()
-        t_hl += t1 - t0
+        highlight_ms += t1 - t0
     print("--- per-file breakdown over", len(files), "files")
     print("  git show x2:           ", t_blob, "ms")
     print("  read worktree file:    ", t_read, "ms")
-    print("  tokenize 3 sides:      ", t_hl, "ms  (", bytes_hl // 1024, "KiB )")
+    print("  tokenize 3 sides:      ", highlight_ms, "ms  (", highlight_bytes // 1024, "KiB )")
     registry.release()

@@ -175,14 +175,14 @@ enum CellPainter {
 
     private static func draw(_ context: CGContext, size: CGSize, font: UIFont, origin: CGPoint, grid: [[DrawCell]],
                              background: UInt32, backgrounds: Bool, glyphs: Glyphs) {
-        let ct = font as CTFont
+        let ctFont = font as CTFont
         var lookup: [UInt32: CGGlyph] = [:]
         func glyph(_ scalar: UInt32) -> CGGlyph {
             if let g = lookup[scalar] { return g }
             var g: CGGlyph = 0
             if scalar <= 0xFFFF {
                 var unit = UniChar(scalar)
-                if !CTFontGetGlyphsForCharacters(ct, &unit, &g, 1) { g = 0 }
+                if !CTFontGetGlyphsForCharacters(ctFont, &unit, &g, 1) { g = 0 }
             }
             lookup[scalar] = g
             return g
@@ -224,9 +224,9 @@ enum CellPainter {
                 while e < cols {
                     let d = cells[e]
                     if d.width == 1, d.scalar != 0, d.scalar != 32, d.fg == c.fg, d.dim == c.dim {
-                        let dg = glyph(d.scalar)
-                        if dg == 0 { break }
-                        run.append(dg)
+                        let drawn = glyph(d.scalar)
+                        if drawn == 0 { break }
+                        run.append(drawn)
                         positions.append(CGPoint(x: origin.x + CGFloat(e) * size.width, y: 0))
                     } else if d.scalar != 0 && d.scalar != 32 || d.width != 1 {
                         break
@@ -239,7 +239,7 @@ enum CellPainter {
                     context.translateBy(x: 0, y: top + font.ascender)
                     context.scaleBy(x: 1, y: -1)
                     context.textMatrix = .identity
-                    CTFontDrawGlyphs(ct, run, positions, run.count, context)
+                    CTFontDrawGlyphs(ctFont, run, positions, run.count, context)
                     context.restoreGState()
                 }
                 x = max(e, x + 1)

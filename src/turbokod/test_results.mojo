@@ -600,13 +600,13 @@ struct TestResultsView(Copyable, Movable):
         var total = len(self._rows)
         self._detail_scroll = max(0, min(self._detail_scroll, total - rows))
         for visible_row in range(rows):
-            var ri = self._detail_scroll + visible_row
-            if ri >= total:
+            var detail_row = self._detail_scroll + visible_row
+            if detail_row >= total:
                 break
-            ref row = self._rows[ri]
+            ref row = self._rows[detail_row]
             var y = g.a.y + visible_row
             var adv = grid.put_text(Point(x0, y), row.text, row.attr, max_x=right)
-            var span = self._selected_cells(ri)
+            var span = self._selected_cells(detail_row)
             for x in range(x0 + span[0], min(x0 + span[1], right)):
                 var c = grid.get(x, y)
                 c.attr = Attr(c.attr.bg, c.attr.fg, c.attr.style)
@@ -1108,12 +1108,12 @@ def wrap_cells(line: String, width: Int) -> List[String]:
     while offset < len(bytes):
         var cp = codepoint_at(line, offset)
         var step = cp[1]
-        var cw = char_width(cp[0])
-        if cells + cw > width and offset > start:
+        var codepoint_width = char_width(cp[0])
+        if cells + codepoint_width > width and offset > start:
             out.append(String(StringSpan(unsafe_from_utf8=bytes[start:offset])))
             start = offset
             cells = 0
-        cells += cw
+        cells += codepoint_width
         offset += step
     out.append(String(StringSpan(unsafe_from_utf8=bytes[start:len(bytes)])))
     return out^

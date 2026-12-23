@@ -81,17 +81,17 @@ def _first_uri_of(method: String, params: JsonValue) -> String:
     # Every lookup reads in place: ``object_get`` would copy the whole
     # ``edit`` (every file's edits) just to read one key.
     if method == String("workspace/configuration"):
-        var ii = params.object_index(String("items"))
-        if ii < 0 or params.obj_v[ii].value.array_len() == 0:
+        var items_index = params.object_index(String("items"))
+        if items_index < 0 or params.obj_v[items_index].value.array_len() == 0:
             return String("")
         return json_get_string(
-            params.obj_v[ii].value.arr_v[0], String("scopeUri"),
+            params.obj_v[items_index].value.arr_v[0], String("scopeUri"),
         )
     if method == String("workspace/applyEdit"):
-        var ei = params.object_index(String("edit"))
-        if ei < 0:
+        var edit_index = params.object_index(String("edit"))
+        if edit_index < 0:
             return String("")
-        ref edit = params.obj_v[ei].value
+        ref edit = params.obj_v[edit_index].value
         var ci = edit.object_index(String("changes"))
         if ci >= 0 and edit.obj_v[ci].value.object_len() > 0:
             return edit.obj_v[ci].value.obj_v[0].key
@@ -114,15 +114,15 @@ def _mentions_path(text: String, path: String) -> Bool:
     """True when ``path`` occurs in ``text`` as a whole path: not followed
     by more of a file name, so ``/p/app`` isn't found in ``/p/app2``."""
     var bytes = text.as_bytes()
-    var plen = len(path.as_bytes())
-    if plen == 0:
+    var path_length = len(path.as_bytes())
+    if path_length == 0:
         return False
     var start = 0
     while True:
         var at = text.find(path, start).or_else(-1)
         if at < 0:
             return False
-        var end = at + plen
+        var end = at + path_length
         if end >= len(bytes):
             return True
         var c = bytes[end]
@@ -326,15 +326,15 @@ struct LspChannel(Movable):
         var fi = ws.object_index(String("workspaceFolders"))
         if fi < 0:
             return False
-        ref wf = ws.obj_v[fi].value
-        var ni = wf.object_index(String("changeNotifications"))
+        ref folder = ws.obj_v[fi].value
+        var ni = folder.object_index(String("changeNotifications"))
         if ni < 0:
             return False
-        ref cn = wf.obj_v[ni].value
+        ref folder_name = folder.obj_v[ni].value
         # ``boolean | string``: a string is a registration id, i.e. yes.
-        if cn.is_string():
-            return len(cn.str_v.as_bytes()) > 0
-        return cn.is_bool() and cn.as_bool()
+        if folder_name.is_string():
+            return len(folder_name.str_v.as_bytes()) > 0
+        return folder_name.is_bool() and folder_name.as_bool()
 
     def registrations(self) -> List[LspIncoming]:
         return self._registrations.copy()
@@ -345,11 +345,11 @@ struct LspChannel(Movable):
         var add = json_array()
         if len(added.as_bytes()) > 0:
             add.append_owned(workspace_folder(added))
-        var rem = json_array()
+        var removed_folders = json_array()
         if len(removed.as_bytes()) > 0:
-            rem.append_owned(workspace_folder(removed))
+            removed_folders.append_owned(workspace_folder(removed))
         event.put_owned(String("added"), add^)
-        event.put_owned(String("removed"), rem^)
+        event.put_owned(String("removed"), removed_folders^)
         var params = json_object()
         params.put_owned(String("event"), event^)
         self.client.send_notification(
@@ -560,11 +560,11 @@ struct LspChannel(Movable):
             if not root.startswith(String("file://")):
                 continue
             var path = String(root[byte=7:])
-            var plen = len(path.as_bytes())
-            if plen <= best_len or not _mentions_path(text, path):
+            var path_length = len(path.as_bytes())
+            if path_length <= best_len or not _mentions_path(text, path):
                 continue
             best = session.id
-            best_len = plen
+            best_len = path_length
         return best
 
     def _deliver(mut self, sid: Int, var msg: LspIncoming, replay: Bool):

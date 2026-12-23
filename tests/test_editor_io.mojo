@@ -326,17 +326,17 @@ def test_editor_external_change_conflict_stashes_regions() raises:
     # The stashed regions carry exactly one conflict with both sides.
     var regions = editor.consume_merge_regions()
     assert_false(editor.merge_pending)
-    var nconf = 0
+    var conflict_count = 0
     var saw_ours = False
     var saw_theirs = False
     for ref region in regions:
         if case .conflict(ref ours, ref theirs, _) = region:
-            nconf += 1
+            conflict_count += 1
             if String("OURS") in ours:
                 saw_ours = True
             if String("THEIRS") in theirs:
                 saw_theirs = True
-    assert_equal(nconf, 1)
+    assert_equal(conflict_count, 1)
     assert_true(saw_ours)
     assert_true(saw_theirs)
     # consume_merge_regions is one-shot.
@@ -364,11 +364,11 @@ def test_editor_merge_resolve_writes_disk() raises:
     assert_equal(editor.check_for_external_change(), EXT_CHANGE_CONFLICT)
     # Resolve the conflict by keeping both sides.
     var regions = editor.consume_merge_regions()
-    var mv = MergeView()
-    mv.open(regions^, 0, path)
-    for ref state in mv.states:
+    var merge_view = MergeView()
+    merge_view.open(regions^, 0, path)
+    for ref state in merge_view.states:
         state.choice = CHOICE_BOTH
-    var text = mv.resolved_text()
+    var text = merge_view.resolved_text()
     assert_true(editor.apply_resolved_merge(text^))
     assert_false(editor.dirty)
     assert_false(editor.merge_pending)
@@ -475,13 +475,13 @@ def test_editor_merge_resolution_survives_a_write_during_the_merge() raises:
     assert_true(write_file(path, String("a\nTHEIRS\nc\n")))
     assert_equal(editor.check_for_external_change(), EXT_CHANGE_CONFLICT)
     var regions = editor.consume_merge_regions()
-    var mv = MergeView()
-    mv.open(regions^, 0, path)
-    for ref state in mv.states:
+    var merge_view = MergeView()
+    merge_view.open(regions^, 0, path)
+    for ref state in merge_view.states:
         state.choice = CHOICE_BOTH
     # The other writer changes another line while the merge view is open.
     assert_true(write_file(path, String("a\nTHEIRS\nCC\n")))
-    assert_true(editor.apply_resolved_merge(mv.resolved_text()))
+    assert_true(editor.apply_resolved_merge(merge_view.resolved_text()))
     assert_false(editor.disk_conflict)
     assert_false(editor.merge_pending)
     assert_false(editor.dirty)
@@ -522,9 +522,9 @@ def test_editor_save_applies_editorconfig_transforms() raises:
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
-    var ec_path = dir + String("/.editorconfig")
+    var config_path = dir + String("/.editorconfig")
     assert_true(write_file(
-        ec_path, read_file(String("tests/fixtures/editorconfig/.editorconfig")),
+        config_path, read_file(String("tests/fixtures/editorconfig/.editorconfig")),
     ))
     var path = dir + String("/x.txt")
     # Bootstrap with a payload that ``trim`` + ``final newline`` will rewrite.
@@ -538,7 +538,7 @@ def test_editor_save_applies_editorconfig_transforms() raises:
     # is appended even though the original file lacked one.
     assert_equal(got, String("alpha\nbeta\n"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
-    _ = external_call["unlink", Int32]((ec_path + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((config_path + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
 
 
@@ -549,8 +549,8 @@ def test_editor_save_uses_editorconfig_line_endings() raises:
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
-    var ec_path = dir + String("/.editorconfig")
-    assert_true(write_file(ec_path, String(
+    var config_path = dir + String("/.editorconfig")
+    assert_true(write_file(config_path, String(
         "root = true\n[*]\nend_of_line = crlf\n"
     )))
     var f_path = dir + String("/x.txt")
@@ -561,7 +561,7 @@ def test_editor_save_uses_editorconfig_line_endings() raises:
     var got = read_file(f_path)
     assert_equal(got, String("a\r\nb"))
     _ = external_call["unlink", Int32]((f_path + String("\0")).unsafe_ptr())
-    _ = external_call["unlink", Int32]((ec_path + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((config_path + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
 
 
@@ -574,9 +574,9 @@ def test_editor_save_applies_global_transform_defaults() raises:
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
-    var ec_path = dir + String("/.editorconfig")
+    var config_path = dir + String("/.editorconfig")
     # ``root = true`` with no trim/final-newline keys → both stay unset.
-    assert_true(write_file(ec_path, String("root = true\n[*]\ncharset = utf-8\n")))
+    assert_true(write_file(config_path, String("root = true\n[*]\ncharset = utf-8\n")))
     var f_path = dir + String("/x.txt")
     assert_true(write_file(f_path, String("alpha   \nbeta")))
     var editor = Editor.from_file(f_path)
@@ -596,7 +596,7 @@ def test_editor_save_applies_global_transform_defaults() raises:
     assert_true(ed2.save())
     assert_equal(read_file(f_path), String("alpha   \nbeta"))
     _ = external_call["unlink", Int32]((f_path + String("\0")).unsafe_ptr())
-    _ = external_call["unlink", Int32]((ec_path + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((config_path + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
 
 
@@ -608,8 +608,8 @@ def test_editor_editorconfig_overrides_global_transform_default() raises:
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
-    var ec_path = dir + String("/.editorconfig")
-    assert_true(write_file(ec_path, String(
+    var config_path = dir + String("/.editorconfig")
+    assert_true(write_file(config_path, String(
         "root = true\n[*]\ntrim_trailing_whitespace = false\n"
     )))
     var f_path = dir + String("/x.txt")
@@ -622,7 +622,7 @@ def test_editor_editorconfig_overrides_global_transform_default() raises:
     # …but the editorconfig's explicit false wins: spaces survive.
     assert_equal(read_file(f_path), String("alpha   \nbeta"))
     _ = external_call["unlink", Int32]((f_path + String("\0")).unsafe_ptr())
-    _ = external_call["unlink", Int32]((ec_path + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((config_path + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
 
 
@@ -678,10 +678,10 @@ def test_editor_set_blame_sizes_the_blame_gutter() raises:
     ``<sha> <author>`` (8+1+14+1 = 24 cells); toggling off makes it
     zero-width."""
     var editor = Editor(String("alpha\nbeta\n"))
-    var bl = List[BlameLine]()
-    bl.append(_blame(String("12345678"), String("Anders")))
-    bl.append(_blame(String("12345678"), String("Anders")))
-    editor.set_blame(bl^)
+    var blame = List[BlameLine]()
+    blame.append(_blame(String("12345678"), String("Anders")))
+    blame.append(_blame(String("12345678"), String("Anders")))
+    editor.set_blame(blame^)
     assert_true(editor.blame_visible)
     assert_equal(editor._blame_gutter(), 24)
     editor.toggle_blame()
@@ -701,10 +701,10 @@ def test_blame_gutter_layout_with_change_bar() raises:
     marks.append(GIT_CHANGE_MODIFIED)
     marks.append(GIT_CHANGE_NONE)
     editor.set_git_changes(marks^)
-    var bl = List[BlameLine]()
-    bl.append(_blame(String("12345678"), String("Anders Hovmöller")))
-    bl.append(_blame(String("12345678"), String("Anders Hovmöller")))
-    editor.set_blame(bl^)
+    var blame = List[BlameLine]()
+    blame.append(_blame(String("12345678"), String("Anders Hovmöller")))
+    blame.append(_blame(String("12345678"), String("Anders Hovmöller")))
+    editor.set_blame(blame^)
     var canvas = Canvas(60, 4)
     editor.paint(canvas, Rect(0, 0, 60, 4), True)
     assert_equal(
@@ -722,11 +722,11 @@ def test_blame_gutter_click_requests_commit_details() raises:
     the clicked row's record and the clicked cell — not a breakpoint
     toggle, which is what the rest of the gutter does."""
     var editor = Editor(String("alpha\nbeta\ngamma\n"))
-    var bl = List[BlameLine]()
-    bl.append(_blame(String("aaaaaaaa"), String("Alice")))
-    bl.append(_blame(String("bbbbbbbb"), String("Bob")))
-    bl.append(_blame(String("cccccccc"), String("Carol")))
-    editor.set_blame(bl^)
+    var blame = List[BlameLine]()
+    blame.append(_blame(String("aaaaaaaa"), String("Alice")))
+    blame.append(_blame(String("bbbbbbbb"), String("Bob")))
+    blame.append(_blame(String("cccccccc"), String("Carol")))
+    editor.set_blame(blame^)
     var view = Rect(0, 0, 80, 24)
     # Blame columns start right after the (here zero-width) debugger,
     # line-number and change gutters, so column 0 is inside them.
@@ -752,9 +752,9 @@ def test_blame_gutter_click_past_blame_data_still_toggles_breakpoint() raises:
     their (blank) blame columns must fall through to the breakpoint
     toggle rather than opening an empty popup."""
     var editor = Editor(String("alpha\nbeta\ngamma\n"))
-    var bl = List[BlameLine]()
-    bl.append(_blame(String("aaaaaaaa"), String("Alice")))
-    editor.set_blame(bl^)
+    var blame = List[BlameLine]()
+    blame.append(_blame(String("aaaaaaaa"), String("Alice")))
+    editor.set_blame(blame^)
     var view = Rect(0, 0, 80, 24)
     _ = editor.handle_mouse(
         Event.mouse_event(Point(2, 2), MOUSE_BUTTON_LEFT, True, False), view,

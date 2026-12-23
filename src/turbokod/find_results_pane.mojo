@@ -59,7 +59,7 @@ from .window import (
 # Per-paint-frame budget for *fresh* row tokenization: cached rows are
 # free; cache misses are gated so a result set that lands on a minified
 # bundle can't freeze arrow navigation.
-comptime _ROW_HL_BUDGET_MS: Int = 20
+comptime _ROW_HIGHLIGHT_BUDGET_MS: Int = 20
 # Fallback visible-row count for scroll-reveal before the first paint
 # stamps the real list height.
 comptime _DEFAULT_LIST_H: Int = 8
@@ -89,14 +89,14 @@ struct FindResultsPane(Movable, UIDialog):
     var pending_opens: List[ProjectMatch]
     # Per-row syntax-highlight cache (aligned 1:1 with ``matches``), the
     # shape ``paint_match_row`` takes.
-    var _row_hl_cache: List[List[Highlight]]
-    var _row_hl_cached: List[Bool]
+    var _row_highlight_cache: List[List[Highlight]]
+    var _row_highlight_cached: List[Bool]
     # Stamped each paint so ``handle_mouse`` maps clicks back to rows.
     var _list_top: Int
     var _list_height: Int
     # Mouse-drag text selection over the match line text — lets the user
     # highlight + Cmd+C an arbitrary span instead of only whole rows.
-    var textsel: PaneTextSelect
+    var text_selection: PaneTextSelect
     # Which rows the host's list is sent (``ui``): it follows the list's
     # view (``results@top``) and the selection.
     var _window: ListWindow
@@ -120,11 +120,11 @@ struct FindResultsPane(Movable, UIDialog):
         self._bar = ScrollBarArea()
         self.marked = List[Bool]()
         self.pending_opens = List[ProjectMatch]()
-        self._row_hl_cache = List[List[Highlight]]()
-        self._row_hl_cached = List[Bool]()
+        self._row_highlight_cache = List[List[Highlight]]()
+        self._row_highlight_cached = List[Bool]()
         self._list_top = 0
         self._list_height = 0
-        self.textsel = PaneTextSelect()
+        self.text_selection = PaneTextSelect()
         self._window = ListWindow()
 
     def load(
@@ -145,9 +145,9 @@ struct FindResultsPane(Movable, UIDialog):
         for _i in range(len(self.matches)):
             self.marked.append(False)
         self.pending_opens = List[ProjectMatch]()
-        self._row_hl_cache = List[List[Highlight]]()
-        self._row_hl_cached = List[Bool]()
-        self.textsel.clear()
+        self._row_highlight_cache = List[List[Highlight]]()
+        self._row_highlight_cached = List[Bool]()
+        self.text_selection.clear()
         self._window.reset()
         self.visible = True
 
@@ -162,8 +162,8 @@ struct FindResultsPane(Movable, UIDialog):
         self.matches = List[ProjectMatch]()
         self.marked = List[Bool]()
         self.pending_opens = List[ProjectMatch]()
-        self._row_hl_cache = List[List[Highlight]]()
-        self._row_hl_cached = List[Bool]()
+        self._row_highlight_cache = List[List[Highlight]]()
+        self._row_highlight_cached = List[Bool]()
         self.query = String("")
         self.root = String("")
         self.selected = 0
@@ -233,7 +233,7 @@ struct FindResultsPane(Movable, UIDialog):
     # same fallback as ``_queue_opens`` — formatted grep-style.
 
     def has_selection(self) -> Bool:
-        if self.textsel.has_selection():
+        if self.text_selection.has_selection():
             return True
         return self.visible and len(self.matches) > 0
 
@@ -241,8 +241,8 @@ struct FindResultsPane(Movable, UIDialog):
         # A live mouse-drag selection wins: copy exactly the highlighted
         # span. Otherwise fall back to the marked rows / cursor row,
         # formatted grep-style.
-        if self.textsel.has_selection():
-            return self.textsel.text()
+        if self.text_selection.has_selection():
+            return self.text_selection.text()
         var out = String("")
         var first = True
         for found_index in range(len(self.matches)):
@@ -298,16 +298,16 @@ struct FindResultsPane(Movable, UIDialog):
         var span = w.range(count, self.selected)
         var rows = List[List[String]]()
         var spans = List[UISpan]()
-        var qn = len(self.query.as_bytes())
+        var query_length = len(self.query.as_bytes())
         for found_index in range(span[0], span[1]):
             ref m = self.matches[found_index]
             var text = String(m.line_text.lstrip(" \t"))
-            if qn > 0:
+            if query_length > 0:
                 var hit = find_hit(
                     text.as_bytes(), self.query.as_bytes(), self.whole_word,
                 )
                 if hit >= 0:
-                    spans.append(UISpan(found_index, 0, hit, hit + qn, Int(WHITE), Int(RED)))
+                    spans.append(UISpan(found_index, 0, hit, hit + query_length, Int(WHITE), Int(RED)))
             var cells = List[String]()
             cells.append(text^)
             cells.append(m.rel + String(":") + String(m.line_no))
@@ -416,12 +416,12 @@ struct FindResultsPane(Movable, UIDialog):
         if self.scroll < 0:
             self.scroll = 0
         # Keep the row-highlight cache aligned 1:1 with ``matches``.
-        while len(self._row_hl_cache) < len(self.matches):
-            self._row_hl_cache.append(List[Highlight]())
-            self._row_hl_cached.append(False)
-        var hl_deadline = monotonic_ms() + _ROW_HL_BUDGET_MS
+        while len(self._row_highlight_cache) < len(self.matches):
+            self._row_highlight_cache.append(List[Highlight]())
+            self._row_highlight_cached.append(False)
+        var highlight_deadline = monotonic_ms() + _ROW_HIGHLIGHT_BUDGET_MS
         # Re-stamp the selectable-row geometry for this frame.
-        self.textsel.begin_frame()
+        self.text_selection.begin_frame()
         for visible_row in range(self._list_height):
             var index = self.scroll + visible_row
             if index >= len(self.matches):
@@ -443,11 +443,11 @@ struct FindResultsPane(Movable, UIDialog):
             var geom = paint_match_row(
                 canvas, panel, painter, body.a.y + visible_row, m, is_selected, self.query,
                 row_line, selected_line, hit_attr, hit_attr, row_path, selected_path,
-                registry, index, hl_deadline,
-                self._row_hl_cache, self._row_hl_cached,
+                registry, index, highlight_deadline,
+                self._row_highlight_cache, self._row_highlight_cached,
                 mark, force_plain, self.whole_word,
             )
-            self.textsel.add_row(
+            self.text_selection.add_row(
                 index, geom.text, body.a.y + visible_row, geom.text_x,
                 geom.byte_start, geom.byte_end, geom.clip_x,
             )
@@ -457,7 +457,7 @@ struct FindResultsPane(Movable, UIDialog):
         )
         # Drag-selection overlay on top of the rows (cyan block, the same
         # read-only-selection color ``TextLog`` uses).
-        self.textsel.paint_overlay(canvas, panel, Attr(BLACK, CYAN))
+        self.text_selection.paint_overlay(canvas, panel, Attr(BLACK, CYAN))
 
     # --- events -----------------------------------------------------------
 
@@ -489,22 +489,22 @@ struct FindResultsPane(Movable, UIDialog):
         # A text drag in flight swallows the motion + the terminating
         # release (even off the pane — mirrors ``TextLog``); a fresh press
         # always starts a new gesture, so it falls through to normal routing.
-        if self.textsel.dragging and event.button == MOUSE_BUTTON_LEFT \
+        if self.text_selection.dragging and event.button == MOUSE_BUTTON_LEFT \
                 and (event.motion or not event.pressed):
-            _ = self.textsel.handle_mouse(event)
+            _ = self.text_selection.handle_mouse(event)
             self.focused = True
             return True
         # Chrome (top border + min/max/close + resize) gets first dibs.
-        var cr = handle_dock_chrome_mouse(
+        var chrome_result = handle_dock_chrome_mouse(
             event, panel, self.dock, allow_resize,
         )
-        if cr.consumed:
-            if cr.focus_request:
+        if chrome_result.consumed:
+            if chrome_result.focus_request:
                 self.focused = True
             return True
-        var sb = self._bar.handle_mouse(event)
-        if sb >= 0:
-            self.scroll = sb
+        var bar_scroll = self._bar.handle_mouse(event)
+        if bar_scroll >= 0:
+            self.scroll = bar_scroll
             self.focused = True
             return True
         if not panel.contains(event.pos):
@@ -535,17 +535,17 @@ struct FindResultsPane(Movable, UIDialog):
         if index < 0 or index >= len(self.matches):
             return True
         if (event.mods & MOD_META) != 0:
-            self.textsel.clear()
+            self.text_selection.clear()
             self._toggle_mark(index)
             return True
         if (event.mods & MOD_SHIFT) != 0:
-            self.textsel.clear()
+            self.text_selection.clear()
             self._range_to(index)
             return True
         # Plain press: arm a potential text drag (a bare click still selects
         # this row below; a press-and-drag becomes a text selection, driven
         # by the in-flight branch at the top on the following motion events).
-        _ = self.textsel.handle_mouse(event)
+        _ = self.text_selection.handle_mouse(event)
         # Plain click selects only this row; a double-click opens.
         self._select_only(index)
         if event.click_count >= 2:

@@ -84,10 +84,10 @@ struct TmuxControl(Copyable, Movable):
     var _held: List[UInt8]
     """Input from before the client reads commands."""
     var _held_paste: List[String]
-    var _pt_state: Int
+    var _passthrough_state: Int
     """Unwrapping tmux passthrough (``ESC P tmux; … ESC \\``): 0 outside,
-    1 matching the prefix (``_pt_hold``), 2 inside, 3 inside after ESC."""
-    var _pt_hold: List[UInt8]
+    1 matching the prefix (``_passthrough_hold``), 2 inside, 3 inside after ESC."""
+    var _passthrough_hold: List[UInt8]
 
     def __init__(out self):
         self.on = False
@@ -110,8 +110,8 @@ struct TmuxControl(Copyable, Movable):
         self._commands = List[UInt8]()
         self._held = List[UInt8]()
         self._held_paste = List[String]()
-        self._pt_state = 0
-        self._pt_hold = List[UInt8]()
+        self._passthrough_state = 0
+        self._passthrough_hold = List[UInt8]()
 
     @staticmethod
     def attach(session: String, cols: Int, rows: Int) -> Self:
@@ -365,43 +365,43 @@ struct TmuxControl(Copyable, Movable):
         var offset = 0
         while offset < len(data):
             var b = data[offset]
-            if self._pt_state == 0:
+            if self._passthrough_state == 0:
                 if b == 0x1B:
-                    self._pt_hold.append(b)
-                    self._pt_state = 1
+                    self._passthrough_hold.append(b)
+                    self._passthrough_state = 1
                 else:
                     out.append(b)
                 offset += 1
-            elif self._pt_state == 1:
-                var k = len(self._pt_hold)
+            elif self._passthrough_state == 1:
+                var k = len(self._passthrough_hold)
                 if b == prefix[k]:
-                    self._pt_hold.append(b)
+                    self._passthrough_hold.append(b)
                     offset += 1
-                    if len(self._pt_hold) == len(prefix):
-                        self._pt_hold.clear()
-                        self._pt_state = 2
+                    if len(self._passthrough_hold) == len(prefix):
+                        self._passthrough_hold.clear()
+                        self._passthrough_state = 2
                 else:
                     # Not passthrough: what was held is output, and this
                     # byte is looked at afresh (it may be an ESC).
-                    out.extend(Span(self._pt_hold))
-                    self._pt_hold.clear()
-                    self._pt_state = 0
-            elif self._pt_state == 2:
+                    out.extend(Span(self._passthrough_hold))
+                    self._passthrough_hold.clear()
+                    self._passthrough_state = 0
+            elif self._passthrough_state == 2:
                 if b == 0x1B:
-                    self._pt_state = 3
+                    self._passthrough_state = 3
                 else:
                     out.append(b)
                 offset += 1
             else:
                 if b == 0x1B:
                     out.append(0x1B)
-                    self._pt_state = 2
+                    self._passthrough_state = 2
                 elif b == 0x5C:
-                    self._pt_state = 0
+                    self._passthrough_state = 0
                 else:
                     out.append(0x1B)
                     out.append(b)
-                    self._pt_state = 2
+                    self._passthrough_state = 2
                 offset += 1
 
 

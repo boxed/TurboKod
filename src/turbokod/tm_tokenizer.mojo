@@ -311,23 +311,23 @@ def _tokenize_line(
     function here is ``def``, so any of them may) used to skip it and
     strand that line's handles for the life of the process.
     """
-    var dyn_keys = List[String]()
-    var dyn_regexes = List[OnigRegex]()
+    var dynamic_keys = List[String]()
+    var dynamic_regexes = List[OnigRegex]()
     try:
         _tokenize_line_scan(
             grammar, line, next_line, row, stack, out, memo,
-            dyn_keys, dyn_regexes,
+            dynamic_keys, dynamic_regexes,
         )
     finally:
-        for ref dyn_regex in dyn_regexes:
-            dyn_regex.release()
+        for ref dynamic_regex in dynamic_regexes:
+            dynamic_regex.release()
 
 
 def _tokenize_line_scan(
     grammar: Grammar, line: String, next_line: String, row: Int,
     mut stack: List[Frame], mut out: HighlightList,
     mut memo: _CandidateMemo,
-    mut dyn_keys: List[String], mut dyn_regexes: List[OnigRegex],
+    mut dynamic_keys: List[String], mut dynamic_regexes: List[OnigRegex],
 ):
     var line_bytes = line.as_bytes()
     var length = len(line_bytes)
@@ -336,7 +336,7 @@ def _tokenize_line_scan(
     # below (after the main tokenization loop) only inspects highlights
     # added in *this* call, so a previous row's highlights for the same
     # byte position can't accidentally suppress a paint here.
-    var hl_start = len(out)
+    var highlight_start = len(out)
     # ``\\G`` anchor position. ``-1`` is a sentinel meaning "no
     # match has fired on this line yet"; libonig's ``\\G`` won't
     # match anywhere when we pass ``ONIG_OPTION_NOT_BEGIN_POSITION``,
@@ -367,15 +367,15 @@ def _tokenize_line_scan(
     var cands_top = -2  # sentinel: forces the first build (-1 == empty stack)
     # Dynamically recompiled end regexes for back-referencing ``end``
     # patterns (TextMate's ``end: "...\\2..."`` that targets a begin
-    # capture). ``dyn_end`` is the top frame's substituted end regex, or
+    # capture). ``dynamic_end`` is the top frame's substituted end regex, or
     # ``None`` when the top frame's end needs no substitution; it's
     # recomputed whenever the candidate set is rebuilt (i.e. when the
     # top frame changes). The keys/regexes lists cache compiles so a
     # line full of ``<td>..</td>`` rows doesn't recompile per cell.
-    # ``dyn_keys`` / ``dyn_regexes`` are line-local but owned by the
+    # ``dynamic_keys`` / ``dynamic_regexes`` are line-local but owned by the
     # caller, which releases them however this function exits — including
     # by raising (see ``_tokenize_line``).
-    var dyn_end = Optional[OnigRegex]()
+    var dynamic_end = Optional[OnigRegex]()
     # Per-candidate cached search result, reused across advancing positions
     # while the candidate set is unchanged. ``cached_start`` is the cached
     # match's start column, ``-1`` (no match in the rest of the line, valid
@@ -434,12 +434,12 @@ def _tokenize_line_scan(
             cands_top = current_top
             # Recompute the top frame's substituted end regex (if its
             # end back-references begin captures). Empty stack or a
-            # plain end leaves ``dyn_end`` cleared, so the loop below
+            # plain end leaves ``dynamic_end`` cleared, so the loop below
             # uses the statically compiled regex.
-            dyn_end = Optional[OnigRegex]()
+            dynamic_end = Optional[OnigRegex]()
             if len(stack) > 0:
-                dyn_end = _dyn_end_regex(
-                    grammar, stack[len(stack) - 1], dyn_keys, dyn_regexes,
+                dynamic_end = _dyn_end_regex(
+                    grammar, stack[len(stack) - 1], dynamic_keys, dynamic_regexes,
                 )
             var parked = -1
             for parked_slot_index in range(len(parked_slots)):
@@ -487,11 +487,11 @@ def _tokenize_line_scan(
                 # substituted end regex when one was built; everything else
                 # (and a plain end) uses the statically compiled regex.
                 var m_opt: Optional[OnigMatch]
-                if cands[ci].pattern_index < 0 and dyn_end:
-                    m_opt = dyn_end.value().search_at(line, pos, search_options)
+                if cands[ci].pattern_index < 0 and dynamic_end:
+                    m_opt = dynamic_end.value().search_at(line, pos, search_options)
                 else:
-                    var rx = grammar.regex(cands[ci].regex_index)
-                    m_opt = rx.search_at(line, pos, search_options)
+                    var regex = grammar.regex(cands[ci].regex_index)
+                    m_opt = regex.search_at(line, pos, search_options)
                 if m_opt:
                     cached_match[ci] = m_opt.take()
                     cached_start[ci] = cached_match[ci].start
@@ -639,25 +639,25 @@ def _tokenize_line_scan(
     # visible line. Built only once a begin/end frame is on top: most
     # rows end outside one, and concatenating two lines for every row of
     # every tokenize pass was pure allocation.
-    var line_nl = String()
-    var have_line_nl = False
+    var line_with_newline = String()
+    var have_line_with_newline = False
     while len(stack) > 0:
         var top = stack[len(stack) - 1]
         ref top_pattern = grammar.patterns[top.pattern_index]
         if top_pattern.kind != PATTERN_BEGIN_END:
             break
-        if not have_line_nl:
-            line_nl = line + String("\n") + next_line
-            have_line_nl = True
+        if not have_line_with_newline:
+            line_with_newline = line + String("\n") + next_line
+            have_line_with_newline = True
         # Mirror the main loop: a back-referencing end uses the frame's
         # substituted regex so a ``\\n``-bearing close still resolves
         # against the begin captures.
-        var dyn = _dyn_end_regex(grammar, top, dyn_keys, dyn_regexes)
+        var end_regex = _dyn_end_regex(grammar, top, dynamic_keys, dynamic_regexes)
         var m_opt: Optional[OnigMatch]
-        if dyn:
-            m_opt = dyn.value().search_at(line_nl, length)
+        if end_regex:
+            m_opt = end_regex.value().search_at(line_with_newline, length)
         else:
-            m_opt = grammar.regex(top_pattern.end_index).search_at(line_nl, length)
+            m_opt = grammar.regex(top_pattern.end_index).search_at(line_with_newline, length)
         guard case .some(ref m) = m_opt else:
             break
         if m.start != length:
@@ -670,7 +670,7 @@ def _tokenize_line_scan(
             out.append(Highlight(row, m.start, clamp_end, attr))
             _emit_captures(
                 grammar, top.scope_chain, top_pattern.name, top_pattern.end_captures,
-                m, line_nl, row, out,
+                m, line_with_newline, row, out,
             )
         stack.resize(len(stack) - 1, _empty_frame())
 
@@ -702,7 +702,7 @@ def _tokenize_line_scan(
                     and c != 0x7B and c != 0x7D:
                 continue
             var covered = False
-            for highlight_index in range(hl_start, len(out)):
+            for highlight_index in range(highlight_start, len(out)):
                 var h = out[highlight_index]
                 if h.col_start <= offset and offset < h.col_end:
                     var f = h.attr.fg
@@ -712,7 +712,7 @@ def _tokenize_line_scan(
             if not covered:
                 out.append(Highlight(row, offset, offset + 1, op_attr))
 
-    # No release here: ``_tokenize_line`` owns ``dyn_regexes`` and frees
+    # No release here: ``_tokenize_line`` owns ``dynamic_regexes`` and frees
     # them in a ``finally``, so a raise on any path above still hands
     # libonig's allocations back.
 
@@ -755,8 +755,8 @@ def _process_while_frames(
             # alone (rare but legal).
             index += 1
             continue
-        var rx = grammar.regex(pattern.end_index)
-        var m_opt = rx.search_at(line, pos)
+        var regex = grammar.regex(pattern.end_index)
+        var m_opt = regex.search_at(line, pos)
         var matched = False
         if case .some(ref m) = m_opt:
             if m.start == pos:
@@ -860,8 +860,8 @@ def _emit_capture_subtokens(
                 # are out of scope for this minimal path. Skip
                 # gracefully — most grammars use match-only here.
                 continue
-            var rx = grammar.regex(pattern.match_index)
-            var m_opt = rx.search_at(sub, pos)
+            var regex = grammar.regex(pattern.match_index)
+            var m_opt = regex.search_at(sub, pos)
             if not m_opt:
                 continue
             var m = m_opt.take()
@@ -993,7 +993,7 @@ def _substitute_backrefs(src: String, groups: List[String]) -> String:
 
 def _dyn_end_regex(
     grammar: Grammar, frame: Frame,
-    mut dyn_keys: List[String], mut dyn_regexes: List[OnigRegex],
+    mut dynamic_keys: List[String], mut dynamic_regexes: List[OnigRegex],
 ) -> Optional[OnigRegex]:
     """The end regex to use for ``frame`` when its opening pattern's end
     back-references begin captures: ``frame.begin_groups`` spliced into
@@ -1007,14 +1007,14 @@ def _dyn_end_regex(
     var src = _substitute_backrefs(
         pattern.end_source, _unpack_groups(frame.begin_groups),
     )
-    for key_index in range(len(dyn_keys)):
-        if dyn_keys[key_index] == src:
-            return Optional[OnigRegex](dyn_regexes[key_index])
+    for key_index in range(len(dynamic_keys)):
+        if dynamic_keys[key_index] == src:
+            return Optional[OnigRegex](dynamic_regexes[key_index])
     try:
-        var rx = OnigRegex(src)
-        dyn_keys.append(src)
-        dyn_regexes.append(rx)
-        return Optional[OnigRegex](rx)
+        var regex = OnigRegex(src)
+        dynamic_keys.append(src)
+        dynamic_regexes.append(regex)
+        return Optional[OnigRegex](regex)
     except:
         return Optional[OnigRegex]()
 
@@ -1165,18 +1165,18 @@ def _attr_for_scopes(chain: String, leaf: String) -> Attr:
         var ao = _scope_attr(leaf)
         if ao:
             return ao.value()
-    var co = _scope_attr_in_chain(chain)
-    if co:
-        return co.value()
+    var comment_attr = _scope_attr_in_chain(chain)
+    if comment_attr:
+        return comment_attr.value()
     return highlight_ident_attr()
 
 
-def _has_prefix(sb: Span[UInt8, _], lit: StaticString) -> Bool:
+def _has_prefix(scope_bytes: Span[UInt8, _], lit: StaticString) -> Bool:
     var bytes = lit.as_bytes()
-    if len(bytes) > len(sb):
+    if len(bytes) > len(scope_bytes):
         return False
     for offset in range(len(bytes)):
-        if sb[offset] != bytes[offset]:
+        if scope_bytes[offset] != bytes[offset]:
             return False
     return True
 

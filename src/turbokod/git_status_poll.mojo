@@ -64,8 +64,8 @@ struct GitStatusParser(Movable):
         elif line.startswith("# branch.ab +"):
             # ``# branch.ab +<ahead> -<behind>``
             var rest = byte_slice(line, 13, len(bytes))
-            var sp = rest.find(" ").or_else(-1)
-            var number = byte_slice(rest, 0, sp) if sp >= 0 else rest
+            var space = rest.find(" ").or_else(-1)
+            var number = byte_slice(rest, 0, space) if space >= 0 else rest
             try:
                 self.ahead = Int(number)
             except:

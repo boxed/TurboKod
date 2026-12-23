@@ -164,10 +164,10 @@ struct PaneTextSelect(Movable):
         """Map a screen point to ``(key, byte)``. The byte always lands
         on a codepoint boundary — a click on the right half of a
         multi-byte glyph resolves to its start."""
-        var ri = self._row_at_y(pos.y)
-        if ri < 0:
+        var row_index = self._row_at_y(pos.y)
+        if row_index < 0:
             return (0, 0)
-        var row = self._rows[ri]
+        var row = self._rows[row_index]
         var b = row.run_cells().byte_at_cell(pos.x - row.text_x)
         if b < row.byte_start:
             b = row.byte_start

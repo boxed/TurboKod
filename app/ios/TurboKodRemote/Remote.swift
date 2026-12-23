@@ -329,9 +329,9 @@ final class RemoteClient {
 
     private func received(_ bytes: [UInt8]) {
         buffer.append(contentsOf: bytes)
-        while let nl = buffer.firstIndex(of: 0x0A) {
-            let line = Data(buffer[..<nl])
-            buffer.removeSubrange(...nl)
+        while let newline = buffer.firstIndex(of: 0x0A) {
+            let line = Data(buffer[..<newline])
+            buffer.removeSubrange(...newline)
             guard let head = try? Self.decoder.decode(Head.self, from: line) else { continue }
             if head.id < 0 {
                 // `tk --remote` itself: TurboKod isn't running.

@@ -123,12 +123,12 @@ def build_argv_buffer(args: List[String]) -> ArgvBuffer:
     # ``pointers`` is a packed array of ``char *`` (8 bytes each), with a
     # NULL terminator at the end. We resolve offsets to absolute pointers
     # via blob.unsafe_ptr() + offset.
-    var nptrs = len(args) + 1
-    var pointers = alloc_zero_buffer(nptrs * 8)
-    var pp = pointers.unsafe_ptr().unsafe_bitcast[Int]()
+    var pointer_count = len(args) + 1
+    var pointers = alloc_zero_buffer(pointer_count * 8)
+    var pointer_bytes = pointers.unsafe_ptr().unsafe_bitcast[Int]()
     for argument_index in range(len(args)):
-        pp[unsafe_offset=argument_index] = Int(blob.unsafe_ptr()) + offsets[argument_index]
-    pp[unsafe_offset=len(args)] = 0
+        pointer_bytes[unsafe_offset=argument_index] = Int(blob.unsafe_ptr()) + offsets[argument_index]
+    pointer_bytes[unsafe_offset=len(args)] = 0
     return ArgvBuffer(blob^, pointers^)
 
 
@@ -174,8 +174,8 @@ def _spawn_piped(
     var stderr_w = pipes[5]
 
     var fa = alloc_zero_buffer(POSIX_SPAWN_FILE_ACTIONS_SIZE)
-    var rc_init = posix_spawn_file_actions_init(fa)
-    if Int(rc_init) != 0:
+    var init_result = posix_spawn_file_actions_init(fa)
+    if Int(init_result) != 0:
         _close_pipes(stdin_r, stdin_w, stdout_r, stdout_w, stderr_r, stderr_w)
         raise Error("posix_spawn_file_actions_init failed")
     # Child side: dup pipe ends onto stdin/stdout/stderr, then close
@@ -196,7 +196,7 @@ def _spawn_piped(
     # ``std`` package; with an empty env it falls back to ``/opt/modular``,
     # fails to read it, and rejects every document with "unable to
     # locate module 'std'" — turning every definition request into ``[]``.
-    var envp_buf = _build_envp_from_parent()
+    var environment_pointers = _build_envp_from_parent()
     # Save parent cwd, chdir into ``cwd`` for the spawn, restore after.
     # ``posix_spawn`` doesn't take a cwd portably; the child inherits
     # whatever directory the parent is in at fork time, then exec'd.
@@ -211,7 +211,7 @@ def _spawn_piped(
     var pid: Int32
     try:
         pid = posix_spawnp_call(
-            argv_buf.pointers, envp_buf.pointers, fa, argv[0],
+            argv_buf.pointers, environment_pointers.pointers, fa, argv[0],
         )
     except:
         if did_chdir and len(saved_cwd.as_bytes()) > 0:
@@ -263,9 +263,9 @@ def capture_command(
     # if that ever changes, note that everything from the spawn down owns
     # three descriptors plus an unreaped child.
     if len(stdin_text.as_bytes()) > 0:
-        var sb = List[UInt8]()
-        append_string_bytes(sb, stdin_text)
-        write_buffer(stdin_w, sb)
+        var stderr_bytes = List[UInt8]()
+        append_string_bytes(stderr_bytes, stdin_text)
+        write_buffer(stdin_w, stderr_bytes)
     _ = close_fd(stdin_w)
 
     # Drain stdout + stderr to EOF together. Capturing stderr lets git
@@ -296,7 +296,7 @@ def _drain_both_to_eof(out_fd: Int32, err_fd: Int32) -> Tuple[String, String]:
     and never closes the first. Bytes accumulate in buffers and each
     String is built once (``out = out + chunk`` was O(n^2) on the many-MB
     ``rg`` / git output this drains)."""
-    var bufs = [List[UInt8](), List[UInt8]()]
+    var buffers = [List[UInt8](), List[UInt8]()]
     var fds = [out_fd, err_fd]
     var open = [True, True]
     while open[0] or open[1]:
@@ -304,7 +304,7 @@ def _drain_both_to_eof(out_fd: Int32, err_fd: Int32) -> Tuple[String, String]:
         for open_item_index in range(2):
             if not open[open_item_index]:
                 continue
-            var r = drain_fd(fds[open_item_index], bufs[open_item_index], 1 << 20)
+            var r = drain_fd(fds[open_item_index], buffers[open_item_index], 1 << 20)
             if r[1] != DRAIN_OPEN:
                 open[open_item_index] = False
             progressed = progressed or r[0] > 0 or not open[open_item_index]
@@ -312,8 +312,8 @@ def _drain_both_to_eof(out_fd: Int32, err_fd: Int32) -> Tuple[String, String]:
             # Nothing ready: block briefly on whichever is still open.
             _ = poll_readable(fds[0] if open[0] else fds[1], Int32(20))
     return (
-        String(StringSpan(unsafe_from_utf8=Span(bufs[0]))),
-        String(StringSpan(unsafe_from_utf8=Span(bufs[1]))),
+        String(StringSpan(unsafe_from_utf8=Span(buffers[0]))),
+        String(StringSpan(unsafe_from_utf8=Span(buffers[1]))),
     )
 
 
@@ -659,10 +659,10 @@ struct LspProcess(Copyable, Movable):
         self._consume_read(body_start + content_length)
         return Optional[String](body^)
 
-    def _consume_read(mut self, upto: Int):
-        """Mark ``_read_buffer[:upto]`` consumed, compacting when the dead
+    def _consume_read(mut self, end: Int):
+        """Mark ``_read_buffer[:end]`` consumed, compacting when the dead
         prefix outgrows the live tail (or freeing a drained buffer)."""
-        self._read_head = upto
+        self._read_head = end
         if self._read_head >= len(self._read_buffer):
             self._read_buffer = List[UInt8]()
             self._read_head = 0
@@ -1094,10 +1094,10 @@ def lsp_initialize_params(
     # Advertise workspace/didChangeConfiguration so servers accept our
     # "settings changed, please re-read" kick (sent when the user changes
     # settings — see ``notify_configuration_changed``).
-    var didchange_config_caps = json_object()
-    didchange_config_caps.put(String("dynamicRegistration"), json_bool(True))
+    var did_change_configuration = json_object()
+    did_change_configuration.put(String("dynamicRegistration"), json_bool(True))
     workspace_caps.put(
-        String("didChangeConfiguration"), didchange_config_caps,
+        String("didChangeConfiguration"), did_change_configuration,
     )
     # Advertise workspace/didCreateFiles so servers that fix up imports /
     # index on file creation know we'll notify them (sent on Save As of a

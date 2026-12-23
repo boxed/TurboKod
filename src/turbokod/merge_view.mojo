@@ -263,15 +263,15 @@ struct MergeView(Movable):
     def _choice_lines(self, region_index: Int, conflict_index: Int) -> List[String]:
         """The lines conflict ``conflict_index`` (region ``region_index``) resolves to under its
         current choice. Unpicked resolves like LOCAL."""
-        var ch = self.states[conflict_index].choice
-        if ch == CHOICE_EDIT:
+        var choice = self.states[conflict_index].choice
+        if choice == CHOICE_EDIT:
             return self.states[conflict_index].edited_lines.copy()
         guard case .conflict(ref ours, ref theirs, _) = self.regions[region_index] else:
             return List[String]()
-        if ch == CHOICE_DISK:
+        if choice == CHOICE_DISK:
             return theirs.copy()
         var out = ours.copy()
-        if ch == CHOICE_BOTH:
+        if choice == CHOICE_BOTH:
             out.extend(theirs.copy())
         return out^
 
@@ -383,15 +383,15 @@ struct MergeView(Movable):
         if visible < 1:
             return
         self._ensure_rows()
-        var hv = self._header_vrow_of(self._rows_cache, self.current)
-        var nrows = len(self._rows_cache)
-        if hv < 0:
+        var header_row = self._header_vrow_of(self._rows_cache, self.current)
+        var row_count = len(self._rows_cache)
+        if header_row < 0:
             return
-        if hv < self.scroll:
-            self.scroll = hv
-        elif hv >= self.scroll + visible:
-            self.scroll = hv - visible + 1
-        self._clamp_scroll(nrows, visible)
+        if header_row < self.scroll:
+            self.scroll = header_row
+        elif header_row >= self.scroll + visible:
+            self.scroll = header_row - visible + 1
+        self._clamp_scroll(row_count, visible)
 
     # --- paint -----------------------------------------------------------
 
@@ -416,21 +416,21 @@ struct MergeView(Movable):
         ref rows = self._rows_cache
 
         var cp = Painter(content)
-        for vy in range(visible):
-            var vrow = self.scroll + vy
-            if vrow >= len(rows):
+        for visible_row in range(visible):
+            var visual_row = self.scroll + visible_row
+            if visual_row >= len(rows):
                 break
-            ref row = rows[vrow]
-            var y = content.a.y + vy
+            ref row = rows[visual_row]
+            var y = content.a.y + visible_row
             var is_current = row.ordinal == self.current and row.ordinal >= 0
             if row.kind == _ROW_TEXT:
                 _ = cp.put_text(canvas, Point(content_x, y), row.text,
                     Attr(BLACK, LIGHT_GRAY))
             elif row.kind == _ROW_HEADER:
-                var hattr = Attr(WHITE, BLUE) if is_current else Attr(BLUE, LIGHT_GRAY)
+                var header_attr = Attr(WHITE, BLUE) if is_current else Attr(BLUE, LIGHT_GRAY)
                 cp.fill(canvas, Rect(content.a.x, y, content.b.x, y + 1),
-                    String(" "), hattr)
-                _ = cp.put_text(canvas, Point(content_x, y), row.text, hattr)
+                    String(" "), header_attr)
+                _ = cp.put_text(canvas, Point(content_x, y), row.text, header_attr)
             elif row.kind == _ROW_LABEL:
                 _ = cp.put_text(canvas, Point(content_x, y), row.text,
                     Attr(BLACK, LIGHT_GRAY, UInt8(1)))
@@ -445,9 +445,9 @@ struct MergeView(Movable):
                     Attr(BLACK, CYAN))
                 if self.edit_mode and is_current and row.line_index == self.edit_row:
                     var pre = row.text.as_bytes()[0:self.edit_col]
-                    var cx = content_x + 2 + display_columns(
+                    var caption_x = content_x + 2 + display_columns(
                         String(StringSpan(unsafe_from_utf8=pre)))
-                    cp.set_attr(canvas, cx, y, Attr(CYAN, BLACK))
+                    cp.set_attr(canvas, caption_x, y, Attr(CYAN, BLACK))
             elif row.kind == _ROW_ACTIONBAR:
                 self._paint_action_bar(canvas, cp, content_x, y, row.ordinal)
 
@@ -490,8 +490,8 @@ struct MergeView(Movable):
         else:
             status = String(resolved) + String("/") + String(self.conflict_count) \
                 + String(" resolved · Tab move · L/D/B choose · E edit · Enter apply")
-        var sy = rect.b.y - 4
-        _ = painter.put_text(canvas, Point(rect.a.x + 2, sy), status, body)
+        var separator_y = rect.b.y - 4
+        _ = painter.put_text(canvas, Point(rect.a.x + 2, separator_y), status, body)
 
         # Apply / Cancel buttons, centered, two rows from the bottom border.
         var by = rect.b.y - 3
@@ -499,18 +499,18 @@ struct MergeView(Movable):
         var cancel_w = self._cancel_button.total_width()
         var gap = 2
         var total = apply_w + gap + cancel_w
-        var bx = rect.a.x + (rect.width() - total) // 2
-        if bx < rect.a.x + 2:
-            bx = rect.a.x + 2
-        self._apply_button.move_to(bx, by)
-        self._cancel_button.move_to(bx + apply_w + gap, by)
+        var button_x = rect.a.x + (rect.width() - total) // 2
+        if button_x < rect.a.x + 2:
+            button_x = rect.a.x + 2
+        self._apply_button.move_to(button_x, by)
+        self._cancel_button.move_to(button_x + apply_w + gap, by)
         self._focus.update(
             _SLOT_APPLY,
-            Rect(bx, by, bx + self._apply_button.face_width(), by + 1))
+            Rect(button_x, by, button_x + self._apply_button.face_width(), by + 1))
         self._focus.update(
             _SLOT_CANCEL,
-            Rect(bx + apply_w + gap, by,
-                 bx + apply_w + gap + self._cancel_button.face_width(), by + 1))
+            Rect(button_x + apply_w + gap, by,
+                 button_x + apply_w + gap + self._cancel_button.face_width(), by + 1))
         var apply_face: Attr
         var cancel_face: Attr
         if self._focus.is_focused(_SLOT_APPLY):
@@ -740,9 +740,9 @@ struct MergeView(Movable):
         if close_button_clicked(rect, event):
             self.cancelled = True
             return True
-        var sb = self._bar.handle_mouse(event)
-        if sb >= 0:
-            self.scroll = sb
+        var bar_scroll = self._bar.handle_mouse(event)
+        if bar_scroll >= 0:
+            self.scroll = bar_scroll
             return True
         # Mouse wheel scrolls the merged document.
         if event.button == MOUSE_WHEEL_UP:
@@ -757,12 +757,12 @@ struct MergeView(Movable):
             var content = self._content_rect(rect)
             if content.contains(event.pos):
                 self._ensure_rows()
-                var vrow = self.scroll + (event.pos.y - content.a.y)
-                if 0 <= vrow and vrow < len(self._rows_cache):
+                var visual_row = self.scroll + (event.pos.y - content.a.y)
+                if 0 <= visual_row and visual_row < len(self._rows_cache):
                     # Snapshot what we need before any mut-self call so no ref
                     # into _rows_cache is held while it might be rebuilt.
-                    var row_kind = self._rows_cache[vrow].kind
-                    var row_ordinal = self._rows_cache[vrow].ordinal
+                    var row_kind = self._rows_cache[visual_row].kind
+                    var row_ordinal = self._rows_cache[visual_row].ordinal
                     if row_kind == _ROW_ACTIONBAR:
                         var spans = self._action_spans(content.a.x + 2)
                         for ref span in spans:

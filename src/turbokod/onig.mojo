@@ -88,7 +88,7 @@ def unicode_case_fold(text: String) raises -> String:
     cursor it's handed."""
     var bytes = text.as_bytes()
     var length = len(bytes)
-    var enc = _resolve_enc()
+    var encoding = _resolve_enc()
     var cursor = List[Int]()
     cursor.append(Int(bytes.unsafe_ptr()))
     var stop = Int(bytes.unsafe_ptr()) + length
@@ -96,7 +96,7 @@ def unicode_case_fold(text: String) raises -> String:
     var out = List[UInt8](capacity=length)
     while cursor[0] < stop:
         var k = Int(external_call["onigenc_unicode_mbc_case_fold", Int32](
-            enc, _ONIGENC_CASE_FOLD_MULTI_CHAR, cursor.unsafe_ptr(), stop,
+            encoding, _ONIGENC_CASE_FOLD_MULTI_CHAR, cursor.unsafe_ptr(), stop,
             buffer.unsafe_ptr(),
         ))
         for offset in range(k):
@@ -199,29 +199,29 @@ struct OnigRegex(ImplicitlyCopyable, Movable):
     var _region: Int    # OnigRegion* scratch, allocated once
 
     def __init__(out self, pattern: String) raises:
-        var enc = _resolve_enc()
-        var syn = _resolve_syntax()
+        var encoding = _resolve_enc()
+        var syntax = _resolve_syntax()
         var bytes = pattern.as_bytes()
-        var pp = pattern.unsafe_ptr()
-        var pe = pp.unsafe_offset(len(bytes))
+        var pattern_ptr = pattern.unsafe_ptr()
+        var pattern_end = pattern_ptr.unsafe_offset(len(bytes))
         # ``onig_new`` writes the freshly compiled regex_t* into the
         # 8-byte slot. We allocate 16 to be safe against a future
         # libonig that grows the out-arg.
         var slot = List[UInt8]()
         for _ in range(16):
             slot.append(0)
-        var einfo = List[UInt8]()
+        var error_info = List[UInt8]()
         for _ in range(64):
-            einfo.append(0)
+            error_info.append(0)
         # ``Int32`` for the return because libonig's ``int`` is 32-bit;
         # specifying ``Int`` (Mojo's 64-bit) skips the sign-extension
         # the C ABI usually inserts and we end up with a garbled rc on
         # error. Same fix is applied to ``onig_search`` below.
         var rc = external_call["onig_new", Int32](
-            slot.unsafe_ptr(), pp, pe,
+            slot.unsafe_ptr(), pattern_ptr, pattern_end,
             Int(0),                         # ONIG_OPTION_NONE
-            enc, syn,
-            einfo.unsafe_ptr(),
+            encoding, syntax,
+            error_info.unsafe_ptr(),
         )
         if rc != 0:
             raise Error("onig_new failed: " + String(rc))
@@ -305,11 +305,11 @@ struct OnigRegex(ImplicitlyCopyable, Movable):
         var bytes = haystack.as_bytes()
         if start < 0 or start > len(bytes):
             return Optional[OnigMatch]()
-        var hp = haystack.unsafe_ptr()
-        var he = hp.unsafe_offset(len(bytes))
-        var hs = hp.unsafe_offset(start)
+        var haystack_ptr = haystack.unsafe_ptr()
+        var he = haystack_ptr.unsafe_offset(len(bytes))
+        var hs = haystack_ptr.unsafe_offset(start)
         var rc = external_call["onig_search", Int32](
-            self._reg, hp, he, hs, he, self._region, options,
+            self._reg, haystack_ptr, he, hs, he, self._region, options,
         )
         if Int(rc) < 0:
             return Optional[OnigMatch]()

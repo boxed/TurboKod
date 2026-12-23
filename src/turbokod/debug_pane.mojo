@@ -1079,12 +1079,12 @@ struct DebugPane(Copyable, Movable):
         # Vertical divider — split panel width in two. Stack frames
         # tend to be shorter than locals, so 40/60 leaves more room
         # for variable trees.
-        var pw = panel.b.x - panel.a.x
-        var left_w = pw * 4 // 10
+        var pane_width = panel.b.x - panel.a.x
+        var left_w = pane_width * 4 // 10
         if left_w < 14:
-            left_w = 14 if pw >= 28 else pw // 2
-        if left_w >= pw - 2:
-            left_w = pw - 2
+            left_w = 14 if pane_width >= 28 else pane_width // 2
+        if left_w >= pane_width - 2:
+            left_w = pane_width - 2
         if left_w < 0:
             left_w = 0
         var div_x = panel.a.x + left_w
@@ -1183,13 +1183,13 @@ struct DebugPane(Copyable, Movable):
             var visual_index = self.output.last_first_visual + visible_row
             if visual_index < 0 or visual_index >= len(self.output.last_visual):
                 continue
-            ref vrow = self.output.last_visual[visual_index]
+            ref visual_row = self.output.last_visual[visual_index]
             paint_row_links(
-                og, self.output.lines[vrow.line_index],
+                og, self.output.lines[visual_row.line_index],
                 self.output.last_y0 + visible_row, self.output.last_x0,
                 self.output.last_x_max, Point(0, 0), self._last_links,
-                seg_lo=vrow.cell_start,
-                seg_hi=vrow.cell_start + vrow.cell_count,
+                seg_lo=visual_row.cell_start,
+                seg_hi=visual_row.cell_start + visual_row.cell_count,
             )
 
         self._out_frame.end(canvas, og^)
@@ -1264,7 +1264,7 @@ struct DebugPane(Copyable, Movable):
                     attr,
                 )
         self._left_frame.end(canvas, g^)
-        var rg = self._right_frame.begin(
+        var right_grid = self._right_frame.begin(
             canvas, Rect(right_x0, content_top, right_x_max, content_top + inspect_h),
             bg,
         )
@@ -1280,54 +1280,54 @@ struct DebugPane(Copyable, Movable):
             var y = content_top + visible_row
             if r.kind == PANE_ROW_HEADER:
                 _ = right_p.put_text(
-                    rg, Point(right_x0 + 1, y), r.text + String(":"),
+                    right_grid, Point(right_x0 + 1, y), r.text + String(":"),
                     section,
                 )
             elif r.kind == PANE_ROW_VARIABLE:
                 var indent = String("")
                 for _ in range(r.depth):
                     indent = indent + String("  ")
-                var chev = String("  ")
+                var chevron = String("  ")
                 if r.ref_id != 0:
-                    chev = String("▼ ") if r.expanded else String("▶ ")
+                    chevron = String("▼ ") if r.expanded else String("▶ ")
                 # Paint name=value first, then layer the colored
                 # ``(type)`` suffix on top: gray parens, syntax-colored
                 # type word. ``put_text`` returns the cells advanced so
                 # we can chain segments without remeasuring.
                 var x = right_x0 + 1
                 var adv = right_p.put_text(
-                    rg, Point(x, y),
-                    indent + chev + r.text,
+                    right_grid, Point(x, y),
+                    indent + chevron + r.text,
                     bg,
                 )
                 if len(r.type_name.as_bytes()) > 0:
                     x += adv
                     adv = right_p.put_text(
-                        rg, Point(x, y), String(" ("), dim,
+                        right_grid, Point(x, y), String(" ("), dim,
                     )
                     x += adv
                     adv = right_p.put_text(
-                        rg, Point(x, y), r.type_name,
+                        right_grid, Point(x, y), r.type_name,
                         _type_attr(r.type_name),
                     )
                     x += adv
                     _ = right_p.put_text(
-                        rg, Point(x, y), String(")"), dim,
+                        right_grid, Point(x, y), String(")"), dim,
                     )
             elif r.kind == PANE_ROW_WATCH:
                 # Leading ``✕`` marks the row as click-to-remove (the
                 # whole row is the hit target — see ``_on_row_click``).
-                var wx = right_x0 + 1
-                var wadv = right_p.put_text(
-                    rg, Point(wx, y), String("✕ "),
+                var value_x = right_x0 + 1
+                var value_advance = right_p.put_text(
+                    right_grid, Point(value_x, y), String("✕ "),
                     Attr(LIGHT_RED, PANE_BG),
                 )
                 _ = right_p.put_text(
-                    rg, Point(wx + wadv, y), r.text, bg,
+                    right_grid, Point(value_x + value_advance, y), r.text, bg,
                 )
             elif r.kind == PANE_ROW_BLANK:
                 pass
-        self._right_frame.end(canvas, rg^)
+        self._right_frame.end(canvas, right_grid^)
 
     def _paint_completions(
         mut self, mut canvas: Canvas, painter: Painter, panel: Rect,
@@ -1370,12 +1370,12 @@ struct DebugPane(Copyable, Movable):
         pop.fill(canvas, rect, String(" "), attr)
         var type_x = rect.b.x - type_w - 1
         for row in range(rows):
-            var vi = self._completion_first_row + row
-            if vi >= length:
+            var item_index = self._completion_first_row + row
+            if item_index >= length:
                 break
-            var item = self._completion_items[vis[vi]]
+            var item = self._completion_items[vis[item_index]]
             var y = rect.a.y + row
-            var row_attr = selected_attr if vi == self._completion_selected else attr
+            var row_attr = selected_attr if item_index == self._completion_selected else attr
             pop.fill(canvas, Rect(rect.a.x, y, rect.b.x, y + 1), String(" "), row_attr)
             _ = pop.put_text(canvas, Point(rect.a.x + 1, y), item.label, row_attr)
             if type_w > 0 and len(item.type_name.as_bytes()) > 0:
@@ -1394,11 +1394,11 @@ struct DebugPane(Copyable, Movable):
         # — including an in-flight resize drag. Routing through the
         # shared helper keeps title-bar behavior identical with the
         # terminal pane.
-        var cr = handle_dock_chrome_mouse(
+        var chrome_result = handle_dock_chrome_mouse(
             event, panel, self.dock, allow_resize,
         )
-        if cr.consumed:
-            if cr.focus_request:
+        if chrome_result.consumed:
+            if chrome_result.focus_request:
                 self.focused = True
             return True
         # Output-thumb drag in flight — same drag-state-owners-first
@@ -1472,14 +1472,14 @@ struct DebugPane(Copyable, Movable):
                 and event.pos.y < self.output.last_y0 - 1:
             if event.pos.x <= self._last_divider_x:
                 var m = self._left_frame.map(event)
-                var left_indice_index = self.stack_scroll + (m.pos.y - self._last_inspect_y0)
-                if left_indice_index >= 0 and left_indice_index < len(self._left_indices):
-                    self._on_row_click(self._left_indices[left_indice_index])
+                var stack_row = self.stack_scroll + (m.pos.y - self._last_inspect_y0)
+                if stack_row >= 0 and stack_row < len(self._left_indices):
+                    self._on_row_click(self._left_indices[stack_row])
             else:
                 var m = self._right_frame.map(event)
-                var right_indice_index = self.right_column_scroll + (m.pos.y - self._last_inspect_y0)
-                if right_indice_index >= 0 and right_indice_index < len(self._right_indices):
-                    self._on_row_click(self._right_indices[right_indice_index])
+                var variable_row = self.right_column_scroll + (m.pos.y - self._last_inspect_y0)
+                if variable_row >= 0 and variable_row < len(self._right_indices):
+                    self._on_row_click(self._right_indices[variable_row])
         elif event.pos.y >= self.output.last_y0:
             # Scrollbar hit-test runs first — a click in the right
             # margin should drive scroll instead of starting a

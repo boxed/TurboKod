@@ -236,10 +236,10 @@ def test_scan_folded_reports_non_ascii_even_after_a_hit() raises:
     # And it agrees with the plain early-exiting search on ASCII input.
     for offset in range(0, 70):
         var hay = String("-") * offset + String("HIT") + String("-") * 40
-        var sc = scan_folded(hay.as_bytes(), needle.as_bytes(), 0)
-        assert_equal(sc.at, offset)
-        assert_true(sc.ascii_only)
-        assert_equal(sc.at, find_folded(hay.as_bytes(), needle.as_bytes(), 0))
+        var scan = scan_folded(hay.as_bytes(), needle.as_bytes(), 0)
+        assert_equal(scan.at, offset)
+        assert_true(scan.ascii_only)
+        assert_equal(scan.at, find_folded(hay.as_bytes(), needle.as_bytes(), 0))
 
 
 def test_find_exact_is_case_sensitive() raises:
@@ -296,19 +296,19 @@ def _libonig_spans(pattern: String, line: String) raises -> List[Int]:
     """Every ``(start, end)`` libonig reports for ``pattern`` in ``line``,
     flattened. The oracle for the fast path."""
     var out = List[Int]()
-    var rx = OnigRegex(pattern)
+    var regex = OnigRegex(pattern)
     var pos = 0
     var length = len(line.as_bytes())
     while pos <= length:
-        var m = rx.search_at(line, pos)
+        var m = regex.search_at(line, pos)
         if not m:
             break
-        var mv = m.value().copy()
-        if mv.start < 0 or mv.end < mv.start:
+        var found = m.value().copy()
+        if found.start < 0 or found.end < found.start:
             break
-        out.append(mv.start)
-        out.append(mv.end)
-        pos = mv.end if mv.end > mv.start else mv.start + 1
+        out.append(found.start)
+        out.append(found.end)
+        pos = found.end if found.end > found.start else found.start + 1
     return out^
 
 
@@ -322,10 +322,10 @@ def _searcher_spans(
         var m = searcher.search(line, pos)
         if not m:
             break
-        var mv = m.value()
-        out.append(mv.start)
-        out.append(mv.end)
-        pos = mv.end if mv.end > mv.start else mv.start + 1
+        var found = m.value()
+        out.append(found.start)
+        out.append(found.end)
+        pos = found.end if found.end > found.start else found.start + 1
     return out^
 
 
@@ -376,20 +376,20 @@ def test_line_searcher_honors_case_sensitive_and_word_and_regex() raises:
     assert_equal(cs_spans[0], 10)
     assert_equal(cs_spans[2], 20)
     # Whole word: "selections" must not match.
-    var ww = LineSearcher(String("selection"), SearchOptions(True, True, False))
-    var ww_spans = _searcher_spans(ww, line)
-    assert_equal(len(ww_spans), 2)
-    assert_equal(ww_spans[0], 10)
+    var whole_word = LineSearcher(String("selection"), SearchOptions(True, True, False))
+    var whole_word_spans = _searcher_spans(whole_word, line)
+    assert_equal(len(whole_word_spans), 2)
+    assert_equal(whole_word_spans[0], 10)
     # Regex mode.
     # Case-sensitive, so "Selection" is skipped; "selections" matches up
     # to its last "n".
-    var rx = LineSearcher(String("sel[a-z]+n"), SearchOptions(True, False, True))
-    var rx_spans = _searcher_spans(rx, line)
-    assert_equal(len(rx_spans), 4)
-    assert_equal(rx_spans[0], 10)
-    assert_equal(rx_spans[1], 19)
-    assert_equal(rx_spans[2], 20)
-    assert_equal(rx_spans[3], 29)
+    var regex = LineSearcher(String("sel[a-z]+n"), SearchOptions(True, False, True))
+    var regex_spans = _searcher_spans(regex, line)
+    assert_equal(len(regex_spans), 4)
+    assert_equal(regex_spans[0], 10)
+    assert_equal(regex_spans[1], 19)
+    assert_equal(regex_spans[2], 20)
+    assert_equal(regex_spans[3], 29)
     # An unparseable regex is "no matches", not a crash.
     var bad = LineSearcher(String("(unclosed"), SearchOptions(True, False, True))
     assert_false(bad.usable())
@@ -456,9 +456,9 @@ def test_searcher_matches_whole_drives_the_replace_button() raises:
     var cs = LineSearcher(String("selection"), SearchOptions(True, False, False))
     assert_true(cs.matches_whole(String("selection")))
     assert_false(cs.matches_whole(String("SELECTION")))
-    var rx = LineSearcher(String("sel[a-z]+n"), SearchOptions(True, False, True))
-    assert_true(rx.matches_whole(String("selection")))
-    assert_false(rx.matches_whole(String("selection ")))
+    var regex = LineSearcher(String("sel[a-z]+n"), SearchOptions(True, False, True))
+    assert_true(regex.matches_whole(String("selection")))
+    assert_false(regex.matches_whole(String("selection ")))
 
 
 def test_line_searcher_non_ascii_needle_uses_regex() raises:

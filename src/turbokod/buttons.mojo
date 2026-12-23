@@ -251,16 +251,16 @@ def paint_shadow_button(
     # Face row, with the button's key letter (if it has one) underlined.
     _ = canvas.put_text(Point(button.x, button.y), button.label, face, max_x)
     if button.hotkey_col >= 0 and button.hotkey_col < button.face_width():
-        var hx = button.x + button.hotkey_col
-        if max_x < 0 or hx < max_x:
-            var cell = canvas.get(hx, button.y)
+        var hotkey_x = button.x + button.hotkey_col
+        if max_x < 0 or hotkey_x < max_x:
+            var cell = canvas.get(hotkey_x, button.y)
             cell.attr.style |= STYLE_UNDERLINE
-            canvas.set(hx, button.y, cell^)
+            canvas.set(hotkey_x, button.y, cell^)
     var face_w = button.face_width()
     var right_x = button.x + face_w
-    var sx_end = button.x + face_w + 1
-    if max_x >= 0 and sx_end > max_x:
-        sx_end = max_x
+    var shadow_end = button.x + face_w + 1
+    if max_x >= 0 and shadow_end > max_x:
+        shadow_end = max_x
     if button.show_pressed():
         # Sunken state: overpaint shadow cells with the dialog body
         # so a previous frame's shadow can't linger across the
@@ -268,8 +268,8 @@ def paint_shadow_button(
         var body = Cell(String(" "), Attr(PANE_BG, shadow_bg), 1)
         if max_x < 0 or right_x < max_x:
             canvas.set(right_x, button.y, body)
-        for sx in range(button.x + 1, sx_end):
-            canvas.set(sx, button.y + 1, body)
+        for shadow_x in range(button.x + 1, shadow_end):
+            canvas.set(shadow_x, button.y + 1, body)
         return
     # Right-edge shadow column. ``▄`` is a lower-half block — painted
     # in ``PANE_BG`` on the dialog bg, the dark bar sits at the bottom of
@@ -280,8 +280,8 @@ def paint_shadow_button(
     # upper-half block — its dark bar at the top of the cell lines
     # up with the right-shadow column above. The +1 offset is what
     # produces the diagonal "lifted" 3D effect.
-    for sx in range(button.x + 1, sx_end):
-        canvas.set(sx, button.y + 1, Cell(String("▀"), shadow, 1))
+    for shadow_x in range(button.x + 1, shadow_end):
+        canvas.set(shadow_x, button.y + 1, Cell(String("▀"), shadow, 1))
 
 
 struct OptionToggle(ImplicitlyCopyable, Movable):
@@ -457,11 +457,11 @@ struct Checkbox(ImplicitlyCopyable, Movable):
 
 
 def paint_checkbox(
-    mut canvas: Canvas, cb: Checkbox,
+    mut canvas: Canvas, checkbox: Checkbox,
     chip_attr: Attr, focus_attr: Attr, focused: Bool,
     max_x: Int = -1,
 ):
-    """Render ``cb`` as a background-colored strip.
+    """Render ``checkbox`` as a background-colored strip.
 
     ``chip_attr`` is the always-on chip color — should contrast with
     the dialog body so the click area is visible at rest.
@@ -470,9 +470,9 @@ def paint_checkbox(
     widgets use, e.g. ``BLACK on GREEN``).
     """
     var attr = focus_attr if focused else chip_attr
-    var glyph = String("[x]") if cb.on else String("[ ]")
-    var text = String(" ") + glyph + String(" ") + cb.label + String(" ")
-    _ = canvas.put_text(Point(cb.x, cb.y), text, attr, max_x)
+    var glyph = String("[x]") if checkbox.on else String("[ ]")
+    var text = String(" ") + glyph + String(" ") + checkbox.label + String(" ")
+    _ = canvas.put_text(Point(checkbox.x, checkbox.y), text, attr, max_x)
 
 
 def button_face(focused: Bool, enabled: Bool = True) -> Attr:

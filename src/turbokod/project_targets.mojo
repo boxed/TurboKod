@@ -502,10 +502,10 @@ def _ini_python_files(text: String, section: String) -> List[String]:
         if Int(stripped.as_bytes()[0]) == 0x23 \
                 or Int(stripped.as_bytes()[0]) == 0x3B:  # '#' / ';' comment
             continue
-        var kv = _key_before_sep(line)
-        if kv[1] >= 0 and kv[0] == String("python_files"):
+        var pair = _key_before_sep(line)
+        if pair[1] >= 0 and pair[0] == String("python_files"):
             var bytes = line.as_bytes()
-            var value = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(kv[1]).unsafe_offset(1), length=len(bytes) - kv[1] - 1)))
+            var value = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(pair[1]).unsafe_offset(1), length=len(bytes) - pair[1] - 1)))
             for t in split_whitespace(value):
                 out.append(t)
             key_indent = indent
@@ -571,23 +571,23 @@ def _toml_python_files(text: String) -> List[String]:
             continue
         if not in_section:
             continue
-        var kv = _key_before_sep(lines[li])
-        if kv[1] >= 0 and kv[0] == String("python_files"):
+        var pair = _key_before_sep(lines[li])
+        if pair[1] >= 0 and pair[0] == String("python_files"):
             var bytes = lines[li].as_bytes()
-            var value = String(StringSpan(unsafe_from_utf8=bytes[kv[1] + 1:len(bytes)]).strip())
+            var value = String(StringSpan(unsafe_from_utf8=bytes[pair[1] + 1:len(bytes)]).strip())
             for t in _toml_quoted_tokens(value):
                 out.append(t)
             # Multi-line array: the opening line had no closing ``]``, so
             # keep gathering quoted entries from following lines until it
             # closes (or the file ends).
             if not _toml_array_closed(value):
-                var lj = li + 1
-                while lj < len(lines):
-                    for t in _toml_quoted_tokens(lines[lj]):
+                var next_line = li + 1
+                while next_line < len(lines):
+                    for t in _toml_quoted_tokens(lines[next_line]):
                         out.append(t)
-                    if _toml_array_closed(lines[lj]):
+                    if _toml_array_closed(lines[next_line]):
                         break
-                    lj += 1
+                    next_line += 1
             return out^
     return out^
 
@@ -688,8 +688,8 @@ def python_venv_dir(project_root: String) -> String:
     if len(conda_env.as_bytes()) > 0:
         dirs.append(conda_env)
     for ref dir in dirs:
-        var py = join_path(dir, String("bin/python"))
-        var info = stat_file(py)
+        var python_path = join_path(dir, String("bin/python"))
+        var info = stat_file(python_path)
         if info.is_file():
             return dir
     return String("")

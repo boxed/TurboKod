@@ -258,35 +258,35 @@ def tmux_attach_argv(
     var argv = _base_argv(tmux, socket)
     _server_options(argv)
     if create:
-        var nw = List[String]()
-        nw.append(String("new-session"))
-        nw.append(String("-d"))
-        nw.append(String("-s"))
-        nw.append(name)
-        nw.append(String("-x"))
-        nw.append(String(cols))
-        nw.append(String("-y"))
-        nw.append(String(rows))
-        nw.append(String("-e"))
-        nw.append(String("COLORTERM=truecolor"))
+        var new_window = List[String]()
+        new_window.append(String("new-session"))
+        new_window.append(String("-d"))
+        new_window.append(String("-s"))
+        new_window.append(name)
+        new_window.append(String("-x"))
+        new_window.append(String(cols))
+        new_window.append(String("-y"))
+        new_window.append(String(rows))
+        new_window.append(String("-e"))
+        new_window.append(String("COLORTERM=truecolor"))
         if not _has_locale():
             # Started from the Dock: the shell would get no locale and
             # mangle non-ASCII. A terminal launch passes its own along.
-            nw.append(String("-e"))
-            nw.append(String("LANG=en_US.UTF-8"))
+            new_window.append(String("-e"))
+            new_window.append(String("LANG=en_US.UTF-8"))
         if len(cwd.as_bytes()) > 0:
-            nw.append(String("-c"))
-            nw.append(cwd)
+            new_window.append(String("-c"))
+            new_window.append(cwd)
         var is_run = len(run_target.as_bytes()) > 0
         for ref variable in env:
-            nw.append(String("-e"))
-            nw.append(variable)
+            new_window.append(String("-e"))
+            new_window.append(variable)
         if is_run:
-            nw.append(String("--"))
-            nw.append(String("/bin/sh"))
-            nw.append(String("-c"))
-            nw.append(_run_wrapper(startup_command, run_target))
-        _cmd(argv, nw^)
+            new_window.append(String("--"))
+            new_window.append(String("/bin/sh"))
+            new_window.append(String("-c"))
+            new_window.append(_run_wrapper(startup_command, run_target))
+        _cmd(argv, new_window^)
         if is_run:
             _cmd(argv, [
                 String("set-option"), String("-t"), _target(name), _OPT_RUN, run_target,

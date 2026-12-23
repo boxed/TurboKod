@@ -175,7 +175,7 @@ def main() raises:
                         + String(" w=") + String(app.terminal.width)
                         + String(" h=") + String(app.terminal.height),
                     )
-                var maybe_ev: Optional[Event]
+                var maybe_event: Optional[Event]
                 if resized:
                     if desktop.dap.is_active():
                         desktop.dap.client.process.trace(
@@ -188,7 +188,7 @@ def main() raises:
                             String("iter ") + String(iter_n)
                             + String(" after-back-resize"),
                         )
-                    maybe_ev = Optional[Event](Event.resize_event(
+                    maybe_event = Optional[Event](Event.resize_event(
                         app.terminal.width, app.terminal.height,
                     ))
                 else:
@@ -197,7 +197,7 @@ def main() raises:
                             String("iter ") + String(iter_n)
                             + String(" before-poll_event"),
                         )
-                    maybe_ev = app.terminal.poll_event(
+                    maybe_event = app.terminal.poll_event(
                         1 if desktop.has_background_work() else 50,
                     )
                     if desktop.dap.is_active():
@@ -214,9 +214,9 @@ def main() raises:
                     # bytes are still pending, so its ``True`` branch
                     # above never gets a chance to do the resize on the
                     # wrapper path.
-                    if maybe_ev:
-                        var pe = maybe_ev.value()
-                        if pe.kind == EVENT_RESIZE:
+                    if maybe_event:
+                        var input_event = maybe_event.value()
+                        if input_event.kind == EVENT_RESIZE:
                             app.back.resize(
                                 app.terminal.width, app.terminal.height,
                             )
@@ -234,9 +234,9 @@ def main() raises:
                         desktop.mark_attention_seen(False)
                     else:
                         app.terminal.bell()
-                if not maybe_ev:
+                if not maybe_event:
                     continue
-                var event = maybe_ev.value()
+                var event = maybe_event.value()
                 if desktop.dap.is_active():
                     desktop.dap.client.process.trace(
                         String("iter ") + String(iter_n)

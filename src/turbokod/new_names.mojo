@@ -237,12 +237,12 @@ def _previous_word(line: Span[UInt8, _], mask: List[Bool], s: Int) -> Tuple[Int,
         offset -= 1
     if offset == s:
         return (-1, -1)
-    var pe = offset
+    var previous_end = offset
     while offset > 0 and is_ascii_ident_byte(line[offset - 1]) and mask[offset - 1]:
         offset -= 1
-    if offset == pe or (offset > 0 and line[offset - 1] == 0x2E):
+    if offset == previous_end or (offset > 0 and line[offset - 1] == 0x2E):
         return (-1, -1)
-    return (offset, pe)
+    return (offset, previous_end)
 
 
 def _first_code(line: Span[UInt8, _]) -> Int:
@@ -402,9 +402,9 @@ def find_definitions(
             var name = _word(line, s, e)
             var kind = -1
             var what = String("")
-            var pw = _previous_word(line, mask, s)
-            if pw[0] >= 0:
-                var previous = _word(line, pw[0], pw[1])
+            var previous_word = _previous_word(line, mask, s)
+            if previous_word[0] >= 0:
+                var previous = _word(line, previous_word[0], previous_word[1])
                 if _is_function_keyword(previous):
                     kind = NAME_FUNCTION
                 elif _is_type_keyword(previous):
@@ -418,9 +418,9 @@ def find_definitions(
                     if rhs >= 0 and _rhs_is_function(line, rhs):
                         kind = NAME_FUNCTION
                 elif previous == "mut":
-                    var pp = _previous_word(line, mask, pw[0])
-                    if pp[0] >= 0 and _word_in(
-                        _word(line, pp[0], pp[1]), "let static",
+                    var before_previous = _previous_word(line, mask, previous_word[0])
+                    if before_previous[0] >= 0 and _word_in(
+                        _word(line, before_previous[0], before_previous[1]), "let static",
                     ):
                         kind = NAME_VARIABLE
                 elif c_like and not _is_c_non_type(previous) \

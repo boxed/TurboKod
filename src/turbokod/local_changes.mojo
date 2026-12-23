@@ -460,10 +460,10 @@ def _sort_statuses_tree_order(mut statuses: List[GitFileStatus]):
     in this order so Up/Down over file indices walks the painted tree
     top-to-bottom without any row↔file remapping. Stable, so git's own
     path order breaks ties."""
-    var comps = List[List[String]]()
+    var components = List[List[String]]()
     for ref status in statuses:
-        comps.append(_path_components(status.path))
-    permute(statuses, stable_order(comps, _tree_order_less))
+        components.append(_path_components(status.path))
+    permute(statuses, stable_order(components, _tree_order_less))
 
 
 @fieldwise_init
@@ -519,8 +519,8 @@ struct RightPanel(Movable):
     # ``index_highlights``: ``highlights`` ordered by row, and where each
     # row's run starts in it (one entry per line plus an end sentinel),
     # so a paint reads just its visible rows' highlights.
-    var hl_row_start: List[Int]
-    var hl_indexed_count: Int
+    var highlight_row_start: List[Int]
+    var highlight_indexed_count: Int
     var links: List[PanelLink]
     var scroll: Int
     var cursor: Int
@@ -531,8 +531,8 @@ struct RightPanel(Movable):
         each row's run starts. A no-op while nothing was added since the
         last call."""
         var length = len(self.lines)
-        if self.hl_indexed_count == len(self.highlights) \
-                and len(self.hl_row_start) == length + 1:
+        if self.highlight_indexed_count == len(self.highlights) \
+                and len(self.highlight_row_start) == length + 1:
             return
         var starts = List[Int](length=length + 1, fill=0)
         for highlight_index in range(len(self.highlights)):
@@ -552,8 +552,8 @@ struct RightPanel(Movable):
                 ordered[next[r]] = self.highlights[highlight_index]
                 next[r] += 1
         self.highlights = ordered^
-        self.hl_row_start = starts^
-        self.hl_indexed_count = kept
+        self.highlight_row_start = starts^
+        self.highlight_indexed_count = kept
 
     def jump_target(self, li: Int) -> Tuple[String, Int]:
         """The ``(path, line)`` row ``li`` maps to, or ``("", 0)`` —
@@ -570,8 +570,8 @@ struct RightPanel(Movable):
         self.file_path = List[String]()
         self.file_line = List[Int]()
         self.highlights = List[Highlight]()
-        self.hl_row_start = List[Int]()
-        self.hl_indexed_count = -1
+        self.highlight_row_start = List[Int]()
+        self.highlight_indexed_count = -1
         self.links = List[PanelLink]()
         self.scroll = 0
         self.cursor = 0
@@ -674,8 +674,8 @@ def build_minimal_patch(
                 if len(line_bytes) == 0:
                     next_hunk += 1
                     continue
-                var fc = Int(line_bytes[0])
-                if fc != 0x20 and fc != 0x2B and fc != 0x2D and fc != 0x5C:
+                var first_byte = Int(line_bytes[0])
+                if first_byte != 0x20 and first_byte != 0x2B and first_byte != 0x2D and first_byte != 0x5C:
                     break
                 next_hunk += 1
             if hunk_line <= target_line_index and target_line_index < next_hunk:
@@ -693,23 +693,23 @@ def build_minimal_patch(
     var no_newline = List[Bool]()
     var dropped = False
     for current_line_index in range(hunk_start + 1, hunk_end):
-        var lk = lines[current_line_index]
-        var key_bytes = lk.as_bytes()
+        var kept_line = lines[current_line_index]
+        var key_bytes = kept_line.as_bytes()
         if len(key_bytes) > 0 and Int(key_bytes[0]) == 0x5C:
             # the marker belongs to the line before it, kept or not
             if not dropped and len(body) > 0:
                 no_newline[len(body) - 1] = True
             continue
         dropped = False
-        var fc = Int(key_bytes[0]) if len(key_bytes) > 0 else 0x20
+        var first_byte = Int(key_bytes[0]) if len(key_bytes) > 0 else 0x20
         if current_line_index != target_line_index and current_line_index != partner_line_index \
-                and (fc == 0x2B or fc == 0x2D):
-            if (fc == 0x2B) == reverse:
-                lk = _convert_to_context(lk)
+                and (first_byte == 0x2B or first_byte == 0x2D):
+            if (first_byte == 0x2B) == reverse:
+                kept_line = _convert_to_context(kept_line)
             else:
                 dropped = True
                 continue
-        body.append(lk)
+        body.append(kept_line)
         no_newline.append(False)
     # Only the last line of a side can end without a newline. A line that
     # did can stop being last once other lines are dropped or turned into
@@ -719,10 +719,10 @@ def build_minimal_patch(
     var last_new = -1
     for body_index in range(len(body)):
         var body_bytes = body[body_index].as_bytes()
-        var fc = Int(body_bytes[0]) if len(body_bytes) > 0 else 0x20
-        if fc != 0x2B:
+        var first_byte = Int(body_bytes[0]) if len(body_bytes) > 0 else 0x20
+        if first_byte != 0x2B:
             last_old = body_index
-        if fc != 0x2D:
+        if first_byte != 0x2D:
             last_new = body_index
     var out = List[UInt8]()
     for current_line_index in range(header_end):
@@ -731,19 +731,19 @@ def build_minimal_patch(
     var marker = String("\\ No newline at end of file")
     var tail = List[String]()
     for body_index in range(len(body)):
-        var lk = body[body_index]
-        var key_bytes = lk.as_bytes()
-        var fc = Int(key_bytes[0]) if len(key_bytes) > 0 else 0x20
-        var ends_old = no_newline[body_index] and body_index == last_old and fc != 0x2B
-        var ends_new = no_newline[body_index] and body_index == last_new and fc != 0x2D
-        if fc == 0x2B or fc == 0x2D or ends_old == ends_new:
-            _append_line(out, lk)
+        var body_line = body[body_index]
+        var key_bytes = body_line.as_bytes()
+        var first_byte = Int(key_bytes[0]) if len(key_bytes) > 0 else 0x20
+        var ends_old = no_newline[body_index] and body_index == last_old and first_byte != 0x2B
+        var ends_new = no_newline[body_index] and body_index == last_new and first_byte != 0x2D
+        if first_byte == 0x2B or first_byte == 0x2D or ends_old == ends_new:
+            _append_line(out, body_line)
             if ends_old or ends_new:
                 _append_line(out, marker)
             continue
         # context that ends one side only: removed and added back, with
         # the marker on the side it ends
-        var text = byte_slice(lk, 1, len(key_bytes)) if len(key_bytes) > 0 else String("")
+        var text = byte_slice(body_line, 1, len(key_bytes)) if len(key_bytes) > 0 else String("")
         _append_line(out, String("-") + text)
         if ends_old:
             _append_line(out, marker)
@@ -1106,7 +1106,7 @@ def _underline_row_links(
             painter.set_attr(canvas, x, y, attr)
 
 
-def _scan_uint(bytes: Span[UInt8, _], mut offset: Int) -> Int:
+def _scan_unsigned(bytes: Span[UInt8, _], mut offset: Int) -> Int:
     """Read the decimal digits at ``bytes[offset:]``, advancing ``offset`` past
     them; ``-1`` when there are none."""
     var start = offset
@@ -1133,7 +1133,7 @@ def _parse_hunk_starts(line: String, mut old_start: Int, mut new_start: Int):
     # ``-a[,b]``
     if offset < length and Int(bytes[offset]) == 0x2D:
         offset += 1
-        old_start = _scan_uint(bytes, offset)
+        old_start = _scan_unsigned(bytes, offset)
         # Skip the ``,b`` portion if present.
         while offset < length and Int(bytes[offset]) != 0x20 and Int(bytes[offset]) != 0x09:
             offset += 1
@@ -1142,7 +1142,7 @@ def _parse_hunk_starts(line: String, mut old_start: Int, mut new_start: Int):
     # ``+c[,d]``
     if offset < length and Int(bytes[offset]) == 0x2B:
         offset += 1
-        new_start = _scan_uint(bytes, offset)
+        new_start = _scan_unsigned(bytes, offset)
 
 
 def _first_change_line(diff_text: String) -> Int:
@@ -1156,14 +1156,14 @@ def _first_change_line(diff_text: String) -> Int:
     var src_lines = split_lines_no_trailing(diff_text)
     var new_line: Int = -1
     var old_line: Int = -1
-    for ref ln in src_lines:
-        var bytes = ln.as_bytes()
+    for ref source_line in src_lines:
+        var bytes = source_line.as_bytes()
         if len(bytes) >= 2 and Int(bytes[0]) == 0x40 and Int(bytes[1]) == 0x40:
-            _parse_hunk_starts(ln, old_line, new_line)
+            _parse_hunk_starts(source_line, old_line, new_line)
             continue
         # Headers precede the first hunk; inside one, ``--- x`` is a
         # removed ``-- x`` (see ``_populate_diff_panel``).
-        if new_line < 0 and _is_skip_diff_header(ln):
+        if new_line < 0 and _is_skip_diff_header(source_line):
             continue
         if len(bytes) == 0:
             if new_line > 0:
@@ -1220,13 +1220,13 @@ def _emit_panel_highlights(
     # Inverse map: for each side row, the list of display rows that
     # render that line. Keeps the emit loop O(hits) rather than
     # O(display × hits).
-    var inv = List[List[Int]]()
+    var inverse = List[List[Int]]()
     for _ in range(len(side_lines)):
-        inv.append(List[Int]())
+        inverse.append(List[Int]())
     for d in range(len(display_to_side_row)):
         var r = display_to_side_row[d]
         if 0 <= r and r < len(side_lines):
-            inv[r].append(d)
+            inverse[r].append(d)
     var whole = len(side_text.as_bytes()) <= _HL_SIZE_CAP
     if whole:
         for li in range(len(side_lines)):
@@ -1236,7 +1236,7 @@ def _emit_panel_highlights(
     var ext = extension_of(file_path)
     if whole:
         _emit_window_highlights(
-            panel, side_lines, 0, 0, len(side_lines), inv, row_offset, ext,
+            panel, side_lines, 0, 0, len(side_lines), inverse, row_offset, ext,
             registry,
         )
         return
@@ -1246,13 +1246,13 @@ def _emit_panel_highlights(
     var r = 0
     var length = len(side_lines)
     while r < length:
-        if len(inv[r]) == 0:
+        if len(inverse[r]) == 0:
             r += 1
             continue
         var hi = r
         var look_row = r + 1
         while look_row < length and look_row <= hi + _HL_WINDOW_CONTEXT:
-            if len(inv[look_row]) > 0:
+            if len(inverse[look_row]) > 0:
                 hi = look_row
             look_row += 1
         # Cut the run into pieces of at most half the byte budget (a new
@@ -1277,7 +1277,7 @@ def _emit_panel_highlights(
                 cost += c
                 begin -= 1
             _emit_window_highlights(
-                panel, side_lines, begin, start, end, inv, row_offset, ext,
+                panel, side_lines, begin, start, end, inverse, row_offset, ext,
                 registry,
             )
             start = end
@@ -1287,21 +1287,21 @@ def _emit_panel_highlights(
 def _hl_line_cost(line: String) -> Int:
     """Bytes a line contributes to a tokenizer window — nothing for an
     over-long line, which ``_emit_window_highlights`` blanks."""
-    var nb = len(line.as_bytes())
-    return 1 if nb > _HL_LONG_LINE else nb + 1
+    var line_length = len(line.as_bytes())
+    return 1 if line_length > _HL_LONG_LINE else line_length + 1
 
 
 def _emit_window_highlights(
     mut panel: RightPanel,
     side_lines: List[String],
     begin: Int, first: Int, end: Int,
-    inv: List[List[Int]],
+    inverse: List[List[Int]],
     row_offset: Int,
     ext: String,
     mut registry: GrammarRegistry,
 ):
     """Tokenize ``side_lines[begin:end]`` on its own and emit the
-    highlights for the rows in ``[first, end)`` that ``inv`` says are
+    highlights for the rows in ``[first, end)`` that ``inverse`` says are
     displayed. ``[begin, first)`` is context only: tokenized so scopes
     opened there carry over, but those rows belong to the previous
     window (if any) and aren't emitted twice.
@@ -1319,16 +1319,16 @@ def _emit_window_highlights(
     var cache = HighlightCache()
     var highlights = highlight_for_extension_cached(ext, lines, registry, cache)
     for highlight_index in range(len(highlights)):
-        var hl = highlights[highlight_index]
-        var row = begin + hl.row
-        if hl.row < 0 or row < first or row >= end \
+        var highlight = highlights[highlight_index]
+        var row = begin + highlight.row
+        if highlight.row < 0 or row < first or row >= end \
                 or len(side_lines[row].as_bytes()) > _HL_LONG_LINE:
             continue
-        for ref panel_row in inv[row]:
+        for ref panel_row in inverse[row]:
             panel.highlights.append(
                 Highlight(
                     row_offset + panel_row,
-                    hl.col_start, hl.col_end, hl.attr,
+                    highlight.col_start, highlight.col_end, highlight.attr,
                 ),
             )
 
@@ -1388,16 +1388,16 @@ def _populate_diff_panel(
     var src_lines = split_lines_no_trailing(diff_text)
     # ``sides_from_diff``: each side's lines in diff order; the display
     # maps then index these instead of the full files.
-    var syn_after = List[String]()
-    var syn_before = List[String]()
+    var after_syntax = List[String]()
+    var before_syntax = List[String]()
     var banner_index = len(panel.lines)
     _emit_filename_banner(panel, file_path, banner_width)
     # Make the file-name banner double-clickable: point it at the first
     # change so the editor lands there rather than the top of the file.
-    var first_chg = _first_change_line(diff_text)
-    if first_chg > 0:
+    var first_change = _first_change_line(diff_text)
+    if first_change > 0:
         panel.file_path[banner_index] = file_path
-        panel.file_line[banner_index] = first_chg
+        panel.file_line[banner_index] = first_change
     _emit_blank(panel)
     # Per-display-row mapping into each side's full file. -1 means "no
     # corresponding line on this side" — banners, blanks, and the
@@ -1422,8 +1422,8 @@ def _populate_diff_panel(
         if skip_next:    # the ``+`` half of a re-indented row
             skip_next = False
             continue
-        var ln = src_lines[src_line_index]
-        var bytes = ln.as_bytes()
+        var source_line = src_lines[src_line_index]
+        var bytes = source_line.as_bytes()
         # ``@@ -a,b +c,d @@`` resets both line counters.
         if len(bytes) >= 2 and Int(bytes[0]) == 0x40 and Int(bytes[1]) == 0x40:
             # Draw a rule between consecutive hunks; the first hunk in a
@@ -1433,15 +1433,15 @@ def _populate_diff_panel(
                 display_to_after_row.append(-1)
                 display_to_before_row.append(-1)
             seen_hunk = True
-            _parse_hunk_starts(ln, old_line, new_line)
+            _parse_hunk_starts(source_line, old_line, new_line)
             continue
         # Machine headers only appear before the first hunk. Past it, a
         # removed ``-- comment`` (SQL, Lua) reads as ``--- …`` and an added
         # ``++x`` as ``+++…``; skipping those would drop body rows and
         # throw every later row out of step with both files.
-        if starts_with(ln, String("diff --git ")):
+        if starts_with(source_line, String("diff --git ")):
             seen_hunk = False
-        if not seen_hunk and _is_skip_diff_header(ln):
+        if not seen_hunk and _is_skip_diff_header(source_line):
             continue
         # ``jump_line`` for body rows: the 1-based line in the *after*
         # file the user lands on when they double-click this row. For
@@ -1453,7 +1453,7 @@ def _populate_diff_panel(
         var c0 = Int(bytes[0]) if len(bytes) > 0 else 0x20
         if c0 == 0x5C:    # ``\ No newline at end of file``
             _emit_row(
-                panel, ln, _LINE_NONEWLINE, src_line_index, String(""), 0,
+                panel, source_line, _LINE_NONEWLINE, src_line_index, String(""), 0,
             )
             display_to_after_row.append(-1)
             display_to_before_row.append(-1)
@@ -1461,12 +1461,12 @@ def _populate_diff_panel(
         if c0 == 0x2B:
             var jump = new_line if new_line > 0 else 0
             _emit_row(
-                panel, _strip_first_byte_to_string(ln),
+                panel, _strip_first_byte_to_string(source_line),
                 _LINE_ADD, src_line_index, file_path, jump,
             )
             if sides_from_diff:
-                syn_after.append(_strip_first_byte_to_string(ln))
-                display_to_after_row.append(len(syn_after) - 1)
+                after_syntax.append(_strip_first_byte_to_string(source_line))
+                display_to_after_row.append(len(after_syntax) - 1)
             else:
                 display_to_after_row.append(
                     new_line - 1 if new_line > 0 else -1,
@@ -1478,18 +1478,18 @@ def _populate_diff_panel(
         # A ``-`` / ``+`` pair differing only in whitespace (what
         # ``realign_whitespace_changes`` lines up): one row, the new text.
         if c0 == 0x2D and src_line_index + 1 < len(src_lines) \
-                and _is_reindent_pair(ln, src_lines[src_line_index + 1]):
+                and _is_reindent_pair(source_line, src_lines[src_line_index + 1]):
             var jump = new_line if new_line > 0 else 0
-            var old_text = _strip_first_byte_to_string(ln)
+            var old_text = _strip_first_byte_to_string(source_line)
             var new_text = _strip_first_byte_to_string(src_lines[src_line_index + 1])
             _emit_row(
                 panel, new_text.copy(), _LINE_REINDENT, src_line_index + 1, file_path, jump,
             )
             panel.pair_line[len(panel.pair_line) - 1] = src_line_index
             if sides_from_diff:
-                syn_before.append(old_text)
-                syn_after.append(new_text)
-                display_to_after_row.append(len(syn_after) - 1)
+                before_syntax.append(old_text)
+                after_syntax.append(new_text)
+                display_to_after_row.append(len(after_syntax) - 1)
             else:
                 display_to_after_row.append(
                     new_line - 1 if new_line > 0 else -1,
@@ -1504,13 +1504,13 @@ def _populate_diff_panel(
         if c0 == 0x2D:
             var jump = new_line if new_line > 0 else 0
             _emit_row(
-                panel, _strip_first_byte_to_string(ln),
+                panel, _strip_first_byte_to_string(source_line),
                 _LINE_REM, src_line_index, file_path, jump,
             )
             display_to_after_row.append(-1)
             if sides_from_diff:
-                syn_before.append(_strip_first_byte_to_string(ln))
-                display_to_before_row.append(len(syn_before) - 1)
+                before_syntax.append(_strip_first_byte_to_string(source_line))
+                display_to_before_row.append(len(before_syntax) - 1)
             else:
                 display_to_before_row.append(
                     old_line - 1 if old_line > 0 else -1,
@@ -1520,12 +1520,12 @@ def _populate_diff_panel(
             continue
         if c0 == 0x20:
             var jump = new_line if new_line > 0 else 0
-            var text = _strip_first_byte_to_string(ln)
+            var text = _strip_first_byte_to_string(source_line)
             _emit_row(panel, text, _LINE_CONTEXT, src_line_index, file_path, jump)
             if sides_from_diff:
-                syn_after.append(text)
-                syn_before.append(text)
-                display_to_after_row.append(len(syn_after) - 1)
+                after_syntax.append(text)
+                before_syntax.append(text)
+                display_to_after_row.append(len(after_syntax) - 1)
                 display_to_before_row.append(-1)
             else:
                 display_to_after_row.append(
@@ -1542,7 +1542,7 @@ def _populate_diff_panel(
         # Anything else: keep raw, treat as info so it doesn't get a
         # gutter mark.
         _emit_row(
-            panel, ln, _LINE_INFO, -1, String(""), 0,
+            panel, source_line, _LINE_INFO, -1, String(""), 0,
         )
         display_to_after_row.append(-1)
         display_to_before_row.append(-1)
@@ -1554,11 +1554,11 @@ def _populate_diff_panel(
     display_to_before_row.append(-1)
     if sides_from_diff:
         _emit_panel_highlights(
-            panel, String("\n").join(syn_after), file_path,
+            panel, String("\n").join(after_syntax), file_path,
             display_to_after_row, banner_index, registry,
         )
         _emit_panel_highlights(
-            panel, String("\n").join(syn_before), file_path,
+            panel, String("\n").join(before_syntax), file_path,
             display_to_before_row, banner_index, registry,
         )
         return
@@ -2058,23 +2058,23 @@ struct LocalChanges(Movable):
         self.file_rows = List[FileRow]()
         var stack = List[String]()
         for file_index in range(len(self.files)):
-            var comps = _path_components(self.files[file_index].path)
-            if len(comps) == 0:
+            var components = _path_components(self.files[file_index].path)
+            if len(components) == 0:
                 continue
-            var ndirs = len(comps) - 1
+            var dir_count = len(components) - 1
             var common = 0
-            while common < len(stack) and common < ndirs \
-                    and stack[common] == comps[common]:
+            while common < len(stack) and common < dir_count \
+                    and stack[common] == components[common]:
                 common += 1
             while len(stack) > common:
                 _ = stack.pop()
-            while len(stack) < ndirs:
+            while len(stack) < dir_count:
                 var d = len(stack)
                 self.file_rows.append(
-                    FileRow(-1, d, comps[d] + String("/")),
+                    FileRow(-1, d, components[d] + String("/")),
                 )
-                stack.append(comps[d])
-            self.file_rows.append(FileRow(file_index, ndirs, comps[ndirs]))
+                stack.append(components[d])
+            self.file_rows.append(FileRow(file_index, dir_count, components[dir_count]))
         if self.scroll_files >= len(self.file_rows):
             self.scroll_files = len(self.file_rows) - 1
         if self.scroll_files < 0:
@@ -2232,8 +2232,8 @@ struct LocalChanges(Movable):
             container_bounds.b.x - 1, self._list_bottom(container_bounds),
         ), True)
         if self.sidebar_dock.all_normal():
-            var fh = self._files_split.layout(side[0], False)
-            _ = self._branches_split.layout(fh[1], False)
+            var files_halves = self._files_split.layout(side[0], False)
+            _ = self._branches_split.layout(files_halves[1], False)
         else:
             self._files_split.hide()
             self._branches_split.hide()
@@ -2286,17 +2286,17 @@ struct LocalChanges(Movable):
                 self._list_top(container_bounds),
                 self._list_bottom(container_bounds),
             )
-        var fh = self._files_split.halves(
+        var files_halves = self._files_split.halves(
             self._side_halves(container_bounds)[0], False,
         )
-        var bc = self._branches_split.halves(fh[1], False)
+        var branches_halves = self._branches_split.halves(files_halves[1], False)
         var out = List[Int]()
-        out.append(fh[0].a.y)
-        out.append(fh[0].height())
-        out.append(bc[0].a.y)
-        out.append(bc[0].height())
-        out.append(bc[1].a.y)
-        out.append(bc[1].height())
+        out.append(files_halves[0].a.y)
+        out.append(files_halves[0].height())
+        out.append(branches_halves[0].a.y)
+        out.append(branches_halves[0].height())
+        out.append(branches_halves[1].a.y)
+        out.append(branches_halves[1].height())
         return out^
 
     def _right_panes(self, container_bounds: Rect) -> List[Int]:
@@ -2417,16 +2417,16 @@ struct LocalChanges(Movable):
             return
         # commits
         if 0 <= self.selected_commit and self.selected_commit < len(self.commits):
-            var co = self.commits[self.selected_commit]
-            if not keep_view or co.short_sha != self._expanded_sha:
+            var commit = self.commits[self.selected_commit]
+            if not keep_view or commit.short_sha != self._expanded_sha:
                 self._expanded_paths = List[String]()
-                self._expanded_sha = co.short_sha
-                self._show_text = fetch_commit_show(self.root, co.short_sha)
+                self._expanded_sha = commit.short_sha
+                self._show_text = fetch_commit_show(self.root, commit.short_sha)
             # Only a merge has commits hiding behind it; for everything
             # else this stays empty and the section isn't painted.
             var merged = String("")
-            if co.is_merge():
-                merged = fetch_merged_commits(self.root, co.short_sha)
+            if commit.is_merge():
+                merged = fetch_merged_commits(self.root, commit.short_sha)
             var show_text = self._show_text
             self._populate_commit_info(show_text, merged, registry)
             if keep_view:
@@ -2554,11 +2554,11 @@ struct LocalChanges(Movable):
             if path_width > width:
                 width = path_width
         for ref changed_file in changed:
-            var sm = summarize_file_diff(changed_file.diff)
-            diff_line_counts.append(sm.lines)
-            var added = sm.added
-            var removed = sm.removed
-            var status = sm.status()
+            var summary = summarize_file_diff(changed_file.diff)
+            diff_line_counts.append(summary.lines)
+            var added = summary.added
+            var removed = summary.removed
+            var status = summary.status()
             total_add += added
             total_del += removed
             var pad = String("")
@@ -2789,14 +2789,14 @@ struct LocalChanges(Movable):
         # The dividers: sidebar | right, and between the panels.
         self._layout_splits(bounds)
         self._side_split.paint(canvas, sep_attr)
-        var sw = self._sidebar_width(bounds)
+        var sidebar_width = self._sidebar_width(bounds)
         # Sidebar: three stacked panels with horizontal splitters between.
         # Section bodies paint first (they may not draw the header row
         # at all when collapsed); the framework dock paints titles +
         # chrome buttons on top so headers always win.
         var rows = self._pane_rows(bounds)
         var left = bounds.a.x + 1
-        var right = bounds.a.x + sw - 1
+        var right = bounds.a.x + sidebar_width - 1
         self._paint_section_body(
             canvas, left, right, rows[0], rows[1], _PANE_FILES,
             list_attr, selected_attr, selection_inactive, list_dim,
@@ -2860,10 +2860,10 @@ struct LocalChanges(Movable):
                 hint += String("  ")
             hint += hints[hint_index].keys + String(":") + hints[hint_index].label
         hint += String(" ")
-        var hx = bounds.b.x - display_columns(hint) - 1
-        if hx < bounds.a.x + 1:
-            hx = bounds.a.x + 1
-        _ = canvas.put_text(Point(hx, bounds.b.y - 1), hint, hint_attr)
+        var hint_x = bounds.b.x - display_columns(hint) - 1
+        if hint_x < bounds.a.x + 1:
+            hint_x = bounds.a.x + 1
+        _ = canvas.put_text(Point(hint_x, bounds.b.y - 1), hint, hint_attr)
         # Overlay last so it sits on top of everything else.
         if self.overlay != _OVERLAY_NONE:
             self._paint_overlay(canvas, bounds)
@@ -2948,10 +2948,10 @@ struct LocalChanges(Movable):
             hint = String(
                 " Up/Down: test   Enter: open   Tab: git output   ESC: close "
             )
-        var hx = rect.b.x - display_columns(hint) - 1
-        if hx < rect.a.x + 1:
-            hx = rect.a.x + 1
-        _ = painter.put_text(canvas, Point(hx, rect.b.y - 1), hint, frame)
+        var hint_x = rect.b.x - display_columns(hint) - 1
+        if hint_x < rect.a.x + 1:
+            hint_x = rect.a.x + 1
+        _ = painter.put_text(canvas, Point(hint_x, rect.b.y - 1), hint, frame)
 
     def _open_op_test_link(mut self):
         """Act on the test or link the results view was asked to open: a
@@ -3014,9 +3014,9 @@ struct LocalChanges(Movable):
             # One row per remote (capped; the list scrolls), a blank row
             # and the hint row, inside the border.
             box_h = min(len(self._remotes), _REMOTE_PICK_MAX_ROWS) + 4
-        var bx = container_bounds.a.x + (container_bounds.width() - box_w) // 2
-        var by = container_bounds.a.y + (container_bounds.height() - box_h) // 2
-        var rect = Rect(bx, by, bx + box_w, by + box_h)
+        var box_x = container_bounds.a.x + (container_bounds.width() - box_w) // 2
+        var box_y = container_bounds.a.y + (container_bounds.height() - box_h) // 2
+        var rect = Rect(box_x, box_y, box_x + box_w, box_y + box_h)
         paint_drop_shadow(canvas, rect)
         var painter = Painter(rect)
         painter.fill(canvas, rect, String(" "), body)
@@ -3055,42 +3055,42 @@ struct LocalChanges(Movable):
         else:
             title = String(" Status ")
             prompt_text = String("")
-        _ = painter.put_text(canvas, Point(bx + 2, by), title, border)
+        _ = painter.put_text(canvas, Point(box_x + 2, box_y), title, border)
         # Body text region — one cell of padding inside the border on
         # all sides. Nested painter so the children can't accidentally
         # write into the box border.
-        var body_rect = Rect(bx + 1, by + 1, bx + box_w - 1, by + box_h - 1)
+        var body_rect = Rect(box_x + 1, box_y + 1, box_x + box_w - 1, box_y + box_h - 1)
         var body_p = painter.sub(body_rect)
         if self.overlay == _OVERLAY_COMMIT:
             _ = body_p.put_text(
-                canvas, Point(bx + 2, by + 2), prompt_text, body,
+                canvas, Point(box_x + 2, box_y + 2), prompt_text, body,
             )
-            var input_x = bx + 2 + display_columns(prompt_text)
+            var input_x = box_x + 2 + display_columns(prompt_text)
             var input_rect = Rect(
-                input_x, by + 2, bx + box_w - 1, by + 3,
+                input_x, box_y + 2, box_x + box_w - 1, box_y + 3,
             )
             self.overlay_input.paint(canvas, input_rect, True)
             var hint = String("Enter: commit   ESC: cancel")
             _ = body_p.put_text(
-                canvas, Point(bx + 2, by + box_h - 2), hint, body,
+                canvas, Point(box_x + 2, box_y + box_h - 2), hint, body,
             )
             return
         if self.overlay == _OVERLAY_EDIT_MSG:
-            self._paint_edit_msg(canvas, body_p, bx, by, box_w, box_h, body)
+            self._paint_edit_msg(canvas, body_p, box_x, box_y, box_w, box_h, body)
             return
         if self.overlay == _OVERLAY_DELETE_REMOTE_TYPED:
             _ = body_p.put_text(
-                canvas, Point(bx + 2, by + 1), self.overlay_message, body,
+                canvas, Point(box_x + 2, box_y + 1), self.overlay_message, body,
             )
             _ = body_p.put_text(
-                canvas, Point(bx + 2, by + 2), prompt_text, body,
+                canvas, Point(box_x + 2, box_y + 2), prompt_text, body,
             )
-            var typed_x = bx + 2 + display_columns(prompt_text)
+            var typed_x = box_x + 2 + display_columns(prompt_text)
             self.overlay_input.paint(
-                canvas, Rect(typed_x, by + 2, bx + box_w - 1, by + 3), True,
+                canvas, Rect(typed_x, box_y + 2, box_x + box_w - 1, box_y + 3), True,
             )
             _ = body_p.put_text(
-                canvas, Point(bx + 2, by + box_h - 2),
+                canvas, Point(box_x + 2, box_y + box_h - 2),
                 String("Enter: delete   ESC: cancel"), body,
             )
             return
@@ -3098,25 +3098,25 @@ struct LocalChanges(Movable):
             # Failure-only: successes report through ``flash_message`` on
             # the sub-title row and never open this box.
             body_p.fill(
-                canvas, Rect(bx + 1, by + 2, bx + box_w - 1, by + 3),
+                canvas, Rect(box_x + 1, box_y + 2, box_x + box_w - 1, box_y + 3),
                 String(" "), err_attr,
             )
             _ = body_p.put_text(
-                canvas, Point(bx + 2, by + 2), self.overlay_message, err_attr,
+                canvas, Point(box_x + 2, box_y + 2), self.overlay_message, err_attr,
             )
             var hint = String("Press any key to dismiss")
             _ = body_p.put_text(
-                canvas, Point(bx + 2, by + box_h - 2), hint, body,
+                canvas, Point(box_x + 2, box_y + box_h - 2), hint, body,
             )
             return
         if self.overlay == _OVERLAY_MERGE_CHOICE:
             self._paint_merge_choice(
-                canvas, body_p, bx, by, box_h, body,
+                canvas, body_p, box_x, box_y, box_h, body,
             )
             return
         if self.overlay == _OVERLAY_REMOTE_PICK:
             var list_rect = Rect(
-                bx + 2, by + 1, bx + box_w - 2, by + box_h - 3,
+                box_x + 2, box_y + 1, box_x + box_w - 2, box_y + box_h - 3,
             )
             self._remote_list_rect = list_rect
             self._remote_scroll = clamp_list_scroll(
@@ -3136,18 +3136,18 @@ struct LocalChanges(Movable):
                 self._remote_selection, True, list_bg,
             )
             _ = body_p.put_text(
-                canvas, Point(bx + 2, by + box_h - 2),
+                canvas, Point(box_x + 2, box_y + box_h - 2),
                 String("Type to jump  Enter: push  ESC: cancel"), body,
             )
             return
         # Confirmation overlays.
         _ = body_p.put_text(
-            canvas, Point(bx + 2, by + 1), self.overlay_message, body,
+            canvas, Point(box_x + 2, box_y + 1), self.overlay_message, body,
         )
         var hint = String("Enter: ") + self.overlay_action \
             + String("   ESC: cancel")
         _ = body_p.put_text(
-            canvas, Point(bx + 2, by + box_h - 2), hint, body,
+            canvas, Point(box_x + 2, box_y + box_h - 2), hint, body,
         )
 
     def _handle_edit_msg_mouse(
@@ -3166,7 +3166,7 @@ struct LocalChanges(Movable):
 
     def _paint_edit_msg(
         mut self, mut canvas: Canvas, mut body_p: Painter,
-        bx: Int, by: Int, box_w: Int, box_h: Int, body: Attr,
+        box_x: Int, box_y: Int, box_w: Int, box_h: Int, body: Attr,
     ):
         """Body of the commit-message editor: a multi-row input strip with
         a Save button under it.
@@ -3180,23 +3180,23 @@ struct LocalChanges(Movable):
         Takes ``mut self`` because the text area tracks its own scroll
         offsets and the button latches presses across paints.
         """
-        var last_row = by + box_h - 2      # hint row
+        var last_row = box_y + box_h - 2      # hint row
         # Text area fills everything between the top padding and the
         # button row, so a taller box just means more visible message.
-        var area_top = by + 2
+        var area_top = box_y + 2
         var area_bottom = last_row - 2
         if area_bottom <= area_top:
             area_bottom = area_top + 1
-        var area_rect = Rect(bx + 2, area_top, bx + box_w - 2, area_bottom)
+        var area_rect = Rect(box_x + 2, area_top, box_x + box_w - 2, area_bottom)
         self._reword_area_rect = area_rect
         self.overlay_editor.paint(canvas, area_rect, True)
         # Save button, right-aligned on the row above the hint.
         var button_y = area_bottom
-        var button_x = bx + box_w - 2 - self._reword_save_button.total_width()
+        var button_x = box_x + box_w - 2 - self._reword_save_button.total_width()
         self._reword_save_button.move_to(button_x, button_y)
         paint_shadow_button(
             canvas, self._reword_save_button, Attr(BLACK, LIGHT_GREEN), body.bg,
-            bx + box_w - 1,
+            box_x + box_w - 1,
         )
         # What the edit will actually do — an amend of the tip and a
         # replay of everything above an older commit are different enough
@@ -3210,16 +3210,16 @@ struct LocalChanges(Movable):
         # Shares its row with the button, so it's only drawn when it
         # actually fits beside it — the box clamps to 24 columns on a
         # narrow terminal, where this would otherwise run underneath.
-        if bx + 2 + display_columns(what) < button_x - 1:
-            _ = body_p.put_text(canvas, Point(bx + 2, button_y), what, body)
+        if box_x + 2 + display_columns(what) < button_x - 1:
+            _ = body_p.put_text(canvas, Point(box_x + 2, button_y), what, body)
         # Save's chord lives on the button face, so the hint row only has
         # to cover the way out.
         var hint = String("ESC: cancel")
-        _ = body_p.put_text(canvas, Point(bx + 2, by + box_h - 2), hint, body)
+        _ = body_p.put_text(canvas, Point(box_x + 2, box_y + box_h - 2), hint, body)
 
     def _paint_merge_choice(
         self, mut canvas: Canvas, mut body_p: Painter,
-        bx: Int, by: Int, box_h: Int, body: Attr,
+        box_x: Int, box_y: Int, box_h: Int, body: Attr,
     ):
         """Body of the merge-style choice box: the question, the two
         answers with what each does to the history, and the escape hatch.
@@ -3240,28 +3240,28 @@ struct LocalChanges(Movable):
         var current = self._current_branch_name()
         # Selected is the main line → we rewrite *current* onto it.
         var moves_current = self._merge_branch_is_main
-        var last_row = by + box_h - 2      # the hint row; body stops above it
-        var y = by + 1
-        _ = body_p.put_text(canvas, Point(bx + 2, y), self.overlay_message, body)
+        var last_row = box_y + box_h - 2      # the hint row; body stops above it
+        var y = box_y + 1
+        _ = body_p.put_text(canvas, Point(box_x + 2, y), self.overlay_message, body)
         y += 2
         # ``[m] label`` in two writes so only the bracketed key is tinted.
         if y < last_row:
-            _ = body_p.put_text(canvas, Point(bx + 2, y), String("[m]"), key_attr)
+            _ = body_p.put_text(canvas, Point(box_x + 2, y), String("[m]"), key_attr)
             _ = body_p.put_text(
-                canvas, Point(bx + 6, y),
+                canvas, Point(box_x + 6, y),
                 String("merge commit — keep both histories"), body,
             )
             y += 1
         if y < last_row:
             _ = body_p.put_text(
-                canvas, Point(bx + 6, y),
+                canvas, Point(box_x + 6, y),
                 String("and record the merge (git merge --no-ff)"), body,
             )
             y += 1
         if y < last_row:
-            _ = body_p.put_text(canvas, Point(bx + 2, y), String("[r]"), key_attr)
+            _ = body_p.put_text(canvas, Point(box_x + 2, y), String("[r]"), key_attr)
             _ = body_p.put_text(
-                canvas, Point(bx + 6, y),
+                canvas, Point(box_x + 6, y),
                 String("straight history — no merge commit;"), body,
             )
             y += 1
@@ -3273,12 +3273,12 @@ struct LocalChanges(Movable):
             var replayed = current if moves_current else selected
             var base = selected if moves_current else current
             _ = body_p.put_text(
-                canvas, Point(bx + 6, y),
+                canvas, Point(box_x + 6, y),
                 String("replays ") + replayed + String(" onto ") + base
                 + String(" (git rebase)"), body,
             )
         _ = body_p.put_text(
-            canvas, Point(bx + 2, last_row),
+            canvas, Point(box_x + 2, last_row),
             String("[m] merge commit   [r] straight   ESC: cancel"), body,
         )
 
@@ -3370,11 +3370,11 @@ struct LocalChanges(Movable):
             hint = String(
                 " Up/Down/PgUp/PgDn: scroll   Tab: tests   ESC / Enter: close "
             )
-        var hx = rect.b.x - display_columns(hint) - 1
-        if hx < rect.a.x + 1:
-            hx = rect.a.x + 1
+        var hint_x = rect.b.x - display_columns(hint) - 1
+        if hint_x < rect.a.x + 1:
+            hint_x = rect.a.x + 1
         _ = painter.put_text(
-            canvas, Point(hx, rect.b.y - 1), hint, frame,
+            canvas, Point(hint_x, rect.b.y - 1), hint, frame,
         )
         swap(lines, self._overlay_lines)
 
@@ -3450,17 +3450,17 @@ struct LocalChanges(Movable):
         return selection_active if is_focused else selection_inactive
 
     def _paint_truncated(
-        self, mut canvas: Canvas, x: Int, y: Int, right_excl: Int,
+        self, mut canvas: Canvas, x: Int, y: Int, right_end: Int,
         text: String, attr: Attr,
     ):
-        """Left-truncate ``text`` so it fits in ``[x, right_excl)``,
+        """Left-truncate ``text`` so it fits in ``[x, right_end)``,
         marking truncation with a leading ``…`` so the basename / sha
         / subject end stays visible."""
-        var avail = right_excl - x
+        var avail = right_end - x
         if avail <= 0:
             return
         if display_columns(text) <= avail:
-            _ = canvas.put_text(Point(x, y), text, attr, right_excl)
+            _ = canvas.put_text(Point(x, y), text, attr, right_end)
             return
         canvas.set(x, y, Cell(String("…"), attr, 1))
         # The ellipsis took one column; fit the codepoint-aligned tail of
@@ -3468,7 +3468,7 @@ struct LocalChanges(Movable):
         _ = canvas.put_text(
             Point(x + 1, y),
             tail_to_columns(text, avail - 1),
-            attr, right_excl,
+            attr, right_end,
         )
 
     def _paint_files(
@@ -3589,18 +3589,18 @@ struct LocalChanges(Movable):
             canvas.fill(
                 Rect(left, y, right + 1, y + 1), String(" "), attr,
             )
-            var br = self.branches[index]
+            var branch_info = self.branches[index]
             # Remote-tracking rows are faded: dark gray text, kept on the
             # selection bar too (over the bar's background) so the row
             # still reads as remote while it's the one being acted on.
             var name_attr = attr
-            if br.is_remote():
+            if branch_info.is_remote():
                 name_attr = Attr(DARK_GRAY, attr.bg)
             if narrow:
                 self._paint_truncated(
                     canvas, left + 1, y, right + 1,
-                    (String("* ") if br.is_current else String("  "))
-                    + br.name,
+                    (String("* ") if branch_info.is_current else String("  "))
+                    + branch_info.name,
                     name_attr,
                 )
                 continue
@@ -3609,11 +3609,11 @@ struct LocalChanges(Movable):
             # takes the selection bar so the bar reads as one block.
             var gutter = String("*")
             var gutter_attr = attr
-            if not br.is_current:
-                if br.committer_unix <= 0:
+            if not branch_info.is_current:
+                if branch_info.committer_unix <= 0:
                     gutter = String("")
                 else:
-                    gutter = format_age(now - br.committer_unix)
+                    gutter = format_age(now - branch_info.committer_unix)
                     gutter_attr = attr if is_selected else dim_attr.with_bg(attr.bg)
             if len(gutter.as_bytes()) > 0:
                 _ = canvas.put_text(
@@ -3621,7 +3621,7 @@ struct LocalChanges(Movable):
                     gutter_attr, right + 1,
                 )
             self._paint_truncated(
-                canvas, name_x, y, right + 1, br.name, name_attr,
+                canvas, name_x, y, right + 1, branch_info.name, name_attr,
             )
 
     def _paint_commits(
@@ -3668,13 +3668,13 @@ struct LocalChanges(Movable):
             canvas.fill(
                 Rect(left, y, right + 1, y + 1), String(" "), row_attr,
             )
-            var co = self.commits[index]
-            var seg_sha    = sha_pushed if co.is_pushed else sha_local
+            var commit = self.commits[index]
+            var seg_sha    = sha_pushed if commit.is_pushed else sha_local
             # Per-committer color so the same author's rows stand out down
             # the log.
-            var seg_author = Attr(_author_color(co.author), EDITOR_BG)
+            var seg_author = Attr(_author_color(commit.author), EDITOR_BG)
             var seg_tags   = tag_attr
-            var seg_subj   = subject_attr
+            var subject_segment   = subject_attr
             if is_selected:
                 # On the selected row, keep the *foreground* color coding —
                 # the sha's pushed/unpushed tint and the per-author color —
@@ -3686,7 +3686,7 @@ struct LocalChanges(Movable):
                 seg_sha = seg_sha.with_bg(selected_bg)
                 seg_author = seg_author.with_bg(selected_bg)
                 seg_tags = seg_tags.with_bg(selected_bg)
-                seg_subj = row_attr
+                subject_segment = row_attr
             # Layout: ``<sha> <AB> <subject>`` painted in three
             # passes; each ``put_text`` clips at ``right + 1`` so a
             # segment that runs out of room is hard-cut at the edge
@@ -3698,30 +3698,30 @@ struct LocalChanges(Movable):
             # Unpushed marker, always painted (even on the selected row). A
             # space for pushed commits keeps the SHA column aligned. On the
             # selected row it keeps its red tint over the selection bg.
-            var mark = String(" ") if co.is_pushed else String("↑")
+            var mark = String(" ") if commit.is_pushed else String("↑")
             var mark_attr = sha_local.with_bg(row_attr.bg) if is_selected else sha_local
             x += canvas.put_text(Point(x, y), mark, mark_attr, stop)
             if x >= stop: continue
             x += canvas.put_text(
-                Point(x, y), co.short_sha, seg_sha, stop,
+                Point(x, y), commit.short_sha, seg_sha, stop,
             )
             if x >= stop: continue
             x += canvas.put_text(Point(x, y), String(" "), row_attr, stop)
             if x >= stop: continue
             x += canvas.put_text(
-                Point(x, y), _author_abbrev(co.author), seg_author, stop,
+                Point(x, y), _author_abbrev(commit.author), seg_author, stop,
             )
             if x >= stop: continue
             # Tags, in their own color, between the author and the subject.
-            if len(co.tags.as_bytes()) > 0:
+            if len(commit.tags.as_bytes()) > 0:
                 x += canvas.put_text(Point(x, y), String(" "), row_attr, stop)
                 if x >= stop: continue
-                x += canvas.put_text(Point(x, y), co.tags, seg_tags, stop)
+                x += canvas.put_text(Point(x, y), commit.tags, seg_tags, stop)
                 if x >= stop: continue
             x += canvas.put_text(Point(x, y), String(" "), row_attr, stop)
             if x >= stop: continue
             _ = canvas.put_text(
-                Point(x, y), co.subject, seg_subj, stop,
+                Point(x, y), commit.subject, subject_segment, stop,
             )
 
     def _paint_right_side(
@@ -3735,19 +3735,19 @@ struct LocalChanges(Movable):
         # ``_diff_right`` historically returned the border column itself
         # (``container_bounds.b.x - 1``). The panels and splitters then used ``+1``
         # tricks that ended up writing one cell *past* the content area
-        # — straight onto the modal's right border. Treat ``right_excl``
+        # — straight onto the modal's right border. Treat ``right_end``
         # as the panel's exclusive right edge instead, anchored one cell
         # short of the border so the Painter clip naturally protects the
         # frame.
-        var right_excl = self._diff_right(container_bounds)
-        if right_excl <= left:
+        var right_end = self._diff_right(container_bounds)
+        if right_end <= left:
             return
         var driving = self._driving_pane()
         if driving == _PANE_FILES:
-            var rp = self._right_panes(container_bounds)
+            var panes = self._right_panes(container_bounds)
             self._paint_panel_with_header(
                 canvas,
-                Rect(left, rp[0], right_excl, rp[0] + rp[1]),
+                Rect(left, panes[0], right_end, panes[0] + panes[1]),
                 String("Unstaged"), _PANE_RIGHT_UNSTAGED,
                 self.unstaged,
                 section_attr,
@@ -3756,7 +3756,7 @@ struct LocalChanges(Movable):
             self._unstaged_split.paint(canvas, splitter_attr)
             self._paint_panel_with_header(
                 canvas,
-                Rect(left, rp[2], right_excl, rp[2] + rp[3]),
+                Rect(left, panes[2], right_end, panes[2] + panes[3]),
                 String("Staged"), _PANE_RIGHT_STAGED,
                 self.staged,
                 section_attr,
@@ -3771,7 +3771,7 @@ struct LocalChanges(Movable):
             info_title = String("Commit details")
         self._paint_panel_with_header(
             canvas,
-            Rect(left, top, right_excl, bottom),
+            Rect(left, top, right_end, bottom),
             info_title, _PANE_RIGHT_INFO,
             self.info,
             section_attr,
@@ -3833,7 +3833,7 @@ struct LocalChanges(Movable):
         # band even at a glance — easier to spot than a fg-only glyph
         # against the panel's blue background.
         var add_gutter_attr = Attr(BLACK, LIGHT_GREEN)
-        var rem_gutter_attr = Attr(BLACK, LIGHT_RED)
+        var removed_gutter_attr = Attr(BLACK, LIGHT_RED)
         var reindent_gutter_attr = Attr(BLACK, LIGHT_CYAN)
         # Explicit body fill — the outer ``LocalChanges.paint`` sets
         # every screen cell to ``YELLOW`` on ``EDITOR_BG``, but per-cell
@@ -3850,7 +3850,7 @@ struct LocalChanges(Movable):
         # ``index_highlights`` (run by ``paint`` once the panels are
         # built) ordered the highlights by row, so each body row reads
         # its own run instead of the paint scanning the whole list.
-        var hl_ready = len(panel.hl_row_start) == len(panel.lines) + 1
+        var highlights_ready = len(panel.highlight_row_start) == len(panel.lines) + 1
         # Gutter occupies a single column at the panel's left edge for
         # diff body rows; banners / blanks / info rows render with no
         # gutter and start at the panel edge.
@@ -3893,7 +3893,7 @@ struct LocalChanges(Movable):
             elif k == _LINE_REM:
                 line_attr = body_bg
                 gutter_glyph = String("-")
-                gutter_attr = rem_gutter_attr
+                gutter_attr = removed_gutter_attr
                 has_gutter = True
             elif k == _LINE_REINDENT:
                 line_attr = body_bg
@@ -3967,29 +3967,29 @@ struct LocalChanges(Movable):
             # tokenization, ``+`` and context rows pull from the
             # after-file — the populate step already routed them to
             # the right side via ``display_to_*_row``.
-            var hl_lo = panel.hl_row_start[index] if hl_ready else 0
-            var hl_hi = panel.hl_row_start[index + 1] if hl_ready else 0
-            if has_gutter and hl_hi > hl_lo:
+            var highlight_lo = panel.highlight_row_start[index] if highlights_ready else 0
+            var highlight_hi = panel.highlight_row_start[index + 1] if highlights_ready else 0
+            if has_gutter and highlight_hi > highlight_lo:
                 var byte_to_cell = utf8_byte_cell_map(line)
                 var byte_count = len(line.as_bytes())
                 var cell_count = text_cells(line)
-                for hi in range(hl_lo, hl_hi):
-                    var hl = panel.highlights[hi]
-                    var hl_byte_lo = max(hl.col_start, 0)
-                    var hl_byte_hi = min(hl.col_end, byte_count)
-                    if hl_byte_lo >= hl_byte_hi:
+                for hi in range(highlight_lo, highlight_hi):
+                    var highlight = panel.highlights[hi]
+                    var highlight_byte_lo = max(highlight.col_start, 0)
+                    var highlight_byte_hi = min(highlight.col_end, byte_count)
+                    if highlight_byte_lo >= highlight_byte_hi:
                         continue
-                    var hl_cell_lo = byte_to_cell[hl_byte_lo]
-                    var hl_cell_hi: Int
-                    if hl_byte_hi < byte_count:
-                        hl_cell_hi = byte_to_cell[hl_byte_hi]
+                    var highlight_cell_lo = byte_to_cell[highlight_byte_lo]
+                    var highlight_cell_hi: Int
+                    if highlight_byte_hi < byte_count:
+                        highlight_cell_hi = byte_to_cell[highlight_byte_hi]
                     else:
-                        hl_cell_hi = cell_count
-                    for c in range(hl_cell_lo, hl_cell_hi):
-                        var sx = body_x + c
-                        if sx >= area.b.x:
+                        highlight_cell_hi = cell_count
+                    for c in range(highlight_cell_lo, highlight_cell_hi):
+                        var glyph_x = body_x + c
+                        if glyph_x >= area.b.x:
                             break
-                        painter.set_attr(canvas, sx, y, hl.attr)
+                        painter.set_attr(canvas, glyph_x, y, highlight.attr)
             # URL spans in info rows (commit message / branch log) paint
             # as underlined links last, so they win over the base kind
             # color. Only info rows ever carry links — see ``_emit_info``.
@@ -4126,10 +4126,10 @@ struct LocalChanges(Movable):
         """Body height (heading row excluded) of one right-side panel."""
         if pane == _PANE_RIGHT_INFO:
             return self._list_height(container_bounds) - 1
-        var rp = self._right_panes(container_bounds)
+        var panes = self._right_panes(container_bounds)
         if pane == _PANE_RIGHT_UNSTAGED:
-            return rp[1] - 1
-        return rp[3] - 1
+            return panes[1] - 1
+        return panes[3] - 1
 
     def _focused_right_panel_height(self, container_bounds: Rect) -> Int:
         return self._right_panel_height(self.focus, container_bounds)
@@ -5121,27 +5121,27 @@ struct LocalChanges(Movable):
         if self.selected_branch < 0 or self.selected_branch >= len(self.branches):
             self._show_status(String("No branch selected."), False)
             return
-        var br = self.branches[self.selected_branch]
-        if br.is_current:
+        var branch_info = self.branches[self.selected_branch]
+        if branch_info.is_current:
             self._show_status(
-                String("Already on ") + br.name, True,
+                String("Already on ") + branch_info.name, True,
             )
             return
         var argv = string_list(String("checkout"))
-        if br.is_remote():
+        if branch_info.is_remote():
             # Checking out ``origin/x`` itself would detach HEAD. Switch to
             # the local branch of that name, creating it to track this
             # one when there isn't one yet.
-            var local = br.remote_branch_name()
+            var local = branch_info.remote_branch_name()
             if not self._has_local_branch(local):
                 argv.append(String("--track"))
-                argv.append(br.name)
+                argv.append(branch_info.name)
             else:
                 argv.append(local)
             self._git_checkout_branch = local^
         else:
-            argv.append(br.name)
-            self._git_checkout_branch = br.name.copy()
+            argv.append(branch_info.name)
+            self._git_checkout_branch = branch_info.name.copy()
         self._start_git_op(
             _GITOP_CHECKOUT, String("git checkout"), argv,
         )
@@ -5198,30 +5198,30 @@ struct LocalChanges(Movable):
         if self.selected_branch < 0 or self.selected_branch >= len(self.branches):
             self._show_status(String("No branch selected."), False)
             return False
-        var br = self.branches[self.selected_branch]
-        if br.is_current:
+        var branch_info = self.branches[self.selected_branch]
+        if branch_info.is_current:
             self._show_status(
-                String("Can't merge ") + br.name + String(" into itself."),
+                String("Can't merge ") + branch_info.name + String(" into itself."),
                 False,
             )
             return False
-        if br.is_remote():
+        if branch_info.is_remote():
             # The rebase chain checks the selected branch out and rewrites
             # it, which a remote-tracking ref can't be.
             self._show_status(
-                br.name + String(" is a remote branch — Space checks out")
+                branch_info.name + String(" is a remote branch — Space checks out")
                 + String(" a local one to merge or rebase."),
                 False,
             )
             return False
         if self._refuse_if_git_busy():
             return False
-        self._git_merge_branch = br.name.copy()
+        self._git_merge_branch = branch_info.name.copy()
         # Whether the selected branch is the main line, so the choice box
         # can name the branch the straight-history answer rewrites without
         # spawning git every frame. ``_confirm_merge_rebase`` does its own
         # check — this one only decides what the user is shown.
-        self._merge_branch_is_main = br.name == main_line_branch(self.root)
+        self._merge_branch_is_main = branch_info.name == main_line_branch(self.root)
         return True
 
     def _run_rebase(mut self):
@@ -5416,37 +5416,37 @@ struct LocalChanges(Movable):
         if self.selected_branch < 0 or self.selected_branch >= len(self.branches):
             self._show_status(String("No branch selected."), False)
             return
-        var br = self.branches[self.selected_branch]
-        if br.is_remote():
-            self._delete_selected_remote_branch(br)
+        var branch_info = self.branches[self.selected_branch]
+        if branch_info.is_remote():
+            self._delete_selected_remote_branch(branch_info)
             return
-        if br.is_current:
+        if branch_info.is_current:
             self._show_status(
-                String("Can't delete the checked-out branch ") + br.name
+                String("Can't delete the checked-out branch ") + branch_info.name
                 + String("."),
                 False,
             )
             return
-        if branch_is_merged(self.root, br.name):
-            self._start_branch_delete(br.name)
+        if branch_is_merged(self.root, branch_info.name):
+            self._start_branch_delete(branch_info.name)
             return
-        self._git_delete_branch = br.name.copy()
+        self._git_delete_branch = branch_info.name.copy()
         self.overlay = _OVERLAY_DELETE_BRANCH_CONFIRM
         self.overlay_input = TextField()
         self.overlay_action = String("delete")
         var main = main_line_branch(self.root)
         if len(main.as_bytes()) == 0:
-            self.overlay_message = String("Delete ") + br.name \
+            self.overlay_message = String("Delete ") + branch_info.name \
                 + String("? No main/master to check it against.")
-        elif main == br.name:
-            self.overlay_message = String("Delete ") + br.name \
+        elif main == branch_info.name:
+            self.overlay_message = String("Delete ") + branch_info.name \
                 + String(" — this repo's main branch?")
         else:
-            self.overlay_message = String("Delete ") + br.name \
+            self.overlay_message = String("Delete ") + branch_info.name \
                 + String("? NOT merged into ") + main \
                 + String("; commits will be lost.")
 
-    def _delete_selected_remote_branch(mut self, br: GitBranch):
+    def _delete_selected_remote_branch(mut self, branch_info: GitBranch):
         """``d`` on a remote-tracking row: delete the branch on its remote.
 
         Never without asking — this reaches past the local repo, and
@@ -5459,32 +5459,32 @@ struct LocalChanges(Movable):
         ``branch_is_merged`` compares against the local main line by
         name, so ``origin/main`` would look merged into ``main``; the
         remote's own main line is forced down the typed path."""
-        var short = br.remote_branch_name()
-        self._git_delete_branch = br.name.copy()
-        self._git_delete_remote = br.remote.copy()
+        var short = branch_info.remote_branch_name()
+        self._git_delete_branch = branch_info.name.copy()
+        self._git_delete_remote = branch_info.remote.copy()
         self.overlay_input = TextField()
         var main = main_line_branch(self.root)
         var is_main = short == String("main") or short == String("master") \
             or short == main
-        if not is_main and branch_is_merged(self.root, br.name):
+        if not is_main and branch_is_merged(self.root, branch_info.name):
             self.overlay = _OVERLAY_DELETE_BRANCH_CONFIRM
             self.overlay_action = String("delete")
             self.overlay_message = String("Delete ") + short \
-                + String(" on ") + br.remote + String("? Merged into ") \
+                + String(" on ") + branch_info.remote + String("? Merged into ") \
                 + main + String(".")
             return
         self.overlay = _OVERLAY_DELETE_REMOTE_TYPED
         if is_main:
             self.overlay_message = String("Delete ") + short \
-                + String(" on ") + br.remote \
+                + String(" on ") + branch_info.remote \
                 + String(" — the main branch?")
         elif len(main.as_bytes()) == 0:
             self.overlay_message = String("Delete ") + short \
-                + String(" on ") + br.remote \
+                + String(" on ") + branch_info.remote \
                 + String("? No main/master to check it against.")
         else:
             self.overlay_message = String("Delete ") + short \
-                + String(" on ") + br.remote + String("? NOT merged into ") \
+                + String(" on ") + branch_info.remote + String("? NOT merged into ") \
                 + main + String(".")
 
     def _remote_delete_prefix(self) -> String:
@@ -5522,16 +5522,16 @@ struct LocalChanges(Movable):
         if self.selected_branch < 0 or self.selected_branch >= len(self.branches):
             self._show_status(String("No branch selected."), False)
             return
-        var br = self.branches[self.selected_branch]
-        var short = br.remote_branch_name()
+        var branch_info = self.branches[self.selected_branch]
+        var short = branch_info.remote_branch_name()
         if short == String("main") or short == String("master"):
             self._show_status(
-                String("Nothing to compare — ") + br.name
+                String("Nothing to compare — ") + branch_info.name
                 + String(" is the base branch."),
                 False,
             )
             return
-        var url = github_compare_url(self.root, short, br.remote)
+        var url = github_compare_url(self.root, short, branch_info.remote)
         if len(url.as_bytes()) == 0:
             self._show_status(
                 String("No GitHub remote for this repo."), False,
@@ -5539,7 +5539,7 @@ struct LocalChanges(Movable):
             return
         self.pending_open_url = url^
         self._show_status(
-            String("Opening compare for ") + br.name + String("…"), True,
+            String("Opening compare for ") + branch_info.name + String("…"), True,
         )
 
     def _confirm_delete_branch(mut self):
@@ -5722,7 +5722,7 @@ struct LocalChanges(Movable):
         if not maybe:
             return
         var r = maybe.value()
-        var op = self._git_op
+        var finished = self._git_op
         self._git_op = _GITOP_NONE
         # Modal closed mid-op: reap and drop. Nothing to flash and
         # ``_refresh_full`` would re-fetch state we no longer display;
@@ -5761,32 +5761,32 @@ struct LocalChanges(Movable):
             # which reads like the wrong thing happened.
             summary = String("") if routine else _last_nonempty_line(r.output)
         var fallback: String
-        if op == _GITOP_COMMIT:
+        if finished == _GITOP_COMMIT:
             fallback = String("commit ok") if ok else String("commit failed")
-        elif op == _GITOP_AMEND:
+        elif finished == _GITOP_AMEND:
             fallback = String("amend ok") if ok else String("amend failed")
-        elif op == _GITOP_PULL:
+        elif finished == _GITOP_PULL:
             fallback = String("pull ok") if ok else String("pull failed")
-        elif op == _GITOP_PUSH:
+        elif finished == _GITOP_PUSH:
             fallback = String("push ok") if ok else String("push failed")
-        elif op == _GITOP_REVERT:
+        elif finished == _GITOP_REVERT:
             if ok and self._git_revert_untracked:
                 fallback = String("removed untracked file")
             elif ok:
                 fallback = String("reverted ") + self._git_revert_path
             else:
                 fallback = String("revert failed")
-        elif op == _GITOP_CHECKOUT:
+        elif finished == _GITOP_CHECKOUT:
             if ok:
                 fallback = String("switched to ") + self._git_checkout_branch
             else:
                 fallback = String("checkout failed")
-        elif op == _GITOP_MERGE:
+        elif finished == _GITOP_MERGE:
             if ok:
                 fallback = String("merged ") + self._git_merge_branch
             else:
                 fallback = String("merge failed")
-        elif op == _GITOP_REBASE:
+        elif finished == _GITOP_REBASE:
             if ok:
                 # Name the branch that actually moved — the two shapes
                 # rewrite opposite sides of the pair.
@@ -5798,17 +5798,17 @@ struct LocalChanges(Movable):
                         + String(" into ") + self._rebase_start_branch
             else:
                 fallback = String("rebase failed")
-        elif op == _GITOP_REWORD:
+        elif finished == _GITOP_REWORD:
             if ok:
                 fallback = String("reworded ") + self._reword_sha
             else:
                 fallback = String("reword failed")
-        elif op == _GITOP_BRANCH_DELETE:
+        elif finished == _GITOP_BRANCH_DELETE:
             if ok:
                 fallback = String("deleted ") + self._git_delete_branch
             else:
                 fallback = String("delete failed")
-        elif op == _GITOP_REMOTE_BRANCH_DELETE:
+        elif finished == _GITOP_REMOTE_BRANCH_DELETE:
             if ok:
                 fallback = String("deleted ") + self._git_delete_branch \
                     + String(" on the remote")
@@ -5828,9 +5828,9 @@ struct LocalChanges(Movable):
             msg = fallback^
         if ok:
             self._refresh_full()
-        if op == _GITOP_COMMIT and ok:
+        if finished == _GITOP_COMMIT and ok:
             self._pending_commit_message = String("")
-        if op == _GITOP_CHECKOUT and ok:
+        if finished == _GITOP_CHECKOUT and ok:
             # Branches sort by most recent commit, so the refreshed list
             # can have moved the row we just checked out — follow it by
             # name rather than leaving the cursor on whatever slid in.
@@ -5847,18 +5847,18 @@ struct LocalChanges(Movable):
             # diagnostic): our own one-liner is all there is to show.
             self._show_status(msg^, False)
         self._git_op_label = String("")
-        if op == _GITOP_REVERT:
+        if finished == _GITOP_REVERT:
             self._git_revert_path = String("")
             self._git_revert_untracked = False
-        if op == _GITOP_CHECKOUT:
+        if finished == _GITOP_CHECKOUT:
             self._git_checkout_branch = String("")
-        if op == _GITOP_MERGE or op == _GITOP_REBASE:
+        if finished == _GITOP_MERGE or finished == _GITOP_REBASE:
             self._git_merge_branch = String("")
             self._rebase_start_branch = String("")
-        if op == _GITOP_BRANCH_DELETE or op == _GITOP_REMOTE_BRANCH_DELETE:
+        if finished == _GITOP_BRANCH_DELETE or finished == _GITOP_REMOTE_BRANCH_DELETE:
             self._git_delete_branch = String("")
             self._git_delete_remote = String("")
-        if op == _GITOP_REWORD:
+        if finished == _GITOP_REWORD:
             self._reword_sha = String("")
             self._reword_is_head = False
 
@@ -6005,8 +6005,8 @@ struct LocalChanges(Movable):
     def _pane_at(self, pos: Point, container_bounds: Rect) -> Int:
         """Return which sidebar pane (or -1 for "right pane / outside /
         on a splitter row") the cursor position falls in."""
-        var sw = self._sidebar_width(container_bounds)
-        var sidebar_right = container_bounds.a.x + sw
+        var sidebar_width = self._sidebar_width(container_bounds)
+        var sidebar_right = container_bounds.a.x + sidebar_width
         if pos.x >= sidebar_right or pos.x < container_bounds.a.x:
             return -1
         var rows = self._pane_rows(container_bounds)
@@ -6050,13 +6050,13 @@ struct LocalChanges(Movable):
         var top: Int
         var height: Int
         var left: Int
-        var right_excl: Int
+        var right_end: Int
         if pane <= _PANE_COMMITS:
             var rows = self._pane_rows(bounds)
             top = rows[2 * pane]
             height = self._pane_view_height(pane, bounds)
             left = bounds.a.x + 1
-            right_excl = bounds.a.x + self._sidebar_width(bounds)
+            right_end = bounds.a.x + self._sidebar_width(bounds)
         else:
             var shows_file = self._driving_pane() == _PANE_FILES
             if (pane == _PANE_RIGHT_INFO) == shows_file:
@@ -6064,14 +6064,14 @@ struct LocalChanges(Movable):
             if pane == _PANE_RIGHT_INFO:
                 top = self._list_top(bounds)
             else:
-                var rp = self._right_panes(bounds)
-                top = rp[0] if pane == _PANE_RIGHT_UNSTAGED else rp[2]
+                var panes = self._right_panes(bounds)
+                top = panes[0] if pane == _PANE_RIGHT_UNSTAGED else panes[2]
             height = self._right_panel_height(pane, bounds)
             left = self._diff_left(bounds)
-            right_excl = self._diff_right(bounds)
-        if height <= 0 or right_excl <= left:
+            right_end = self._diff_right(bounds)
+        if height <= 0 or right_end <= left:
             return Rect(0, 0, 0, 0)
-        return Rect(left, top + 1, right_excl, top + 1 + height)
+        return Rect(left, top + 1, right_end, top + 1 + height)
 
     def _pane_scroll_state(self, pane: Int) -> Tuple[Int, Int]:
         """``(row count, first visible row)`` of a pane."""
@@ -6144,8 +6144,8 @@ struct LocalChanges(Movable):
         """Return _PANE_RIGHT_UNSTAGED / _PANE_RIGHT_STAGED /
         _PANE_RIGHT_INFO based on which sub-panel ``pos`` falls in. -1
         when ``pos`` is outside the right side or on the splitter row."""
-        var sw = self._sidebar_width(container_bounds)
-        var sep_x = container_bounds.a.x + sw
+        var sidebar_width = self._sidebar_width(container_bounds)
+        var sep_x = container_bounds.a.x + sidebar_width
         if pos.x <= sep_x or pos.x > container_bounds.b.x - 1:
             return -1
         var top = self._list_top(container_bounds)
@@ -6154,10 +6154,10 @@ struct LocalChanges(Movable):
             return -1
         if self._driving_pane() != _PANE_FILES:
             return _PANE_RIGHT_INFO
-        var rp = self._right_panes(container_bounds)
-        if pos.y >= rp[0] and pos.y < rp[0] + rp[1]:
+        var panes = self._right_panes(container_bounds)
+        if pos.y >= panes[0] and pos.y < panes[0] + panes[1]:
             return _PANE_RIGHT_UNSTAGED
-        if pos.y >= rp[2] and pos.y < rp[2] + rp[3]:
+        if pos.y >= panes[2] and pos.y < panes[2] + panes[3]:
             return _PANE_RIGHT_STAGED
         return -1
 
@@ -6226,26 +6226,26 @@ struct LocalChanges(Movable):
         (``merge`` / ``rebase`` for the merge question); ``text`` carries
         the commit message, the reworded message, the chosen remote's
         index, or the typed branch prefix."""
-        var ov = self.overlay
-        if ov == _OVERLAY_NONE:
+        var override = self.overlay
+        if override == _OVERLAY_NONE:
             return
-        if choice == String("cancel") or ov == _OVERLAY_STATUS \
-                or ov == _OVERLAY_OUTPUT:
+        if choice == String("cancel") or override == _OVERLAY_STATUS \
+                or override == _OVERLAY_OUTPUT:
             self._close_overlay()
             return
-        if ov == _OVERLAY_COMMIT:
+        if override == _OVERLAY_COMMIT:
             self.overlay_input.set_text(text^)
             self._submit_commit()
-        elif ov == _OVERLAY_MERGE_CHOICE:
+        elif override == _OVERLAY_MERGE_CHOICE:
             if choice == String("rebase"):
                 self._confirm_merge_rebase()
             else:
                 self._confirm_merge_commit()
-        elif ov == _OVERLAY_EDIT_MSG:
+        elif override == _OVERLAY_EDIT_MSG:
             self.overlay_editor.release_search_cache()
             self.overlay_editor = self._message_editor_for(text)
             self._submit_reword()
-        elif ov == _OVERLAY_REMOTE_PICK:
+        elif override == _OVERLAY_REMOTE_PICK:
             try:
                 var remote_index = Int(text)
                 if remote_index >= 0 and remote_index < len(self._remotes):
@@ -6253,7 +6253,7 @@ struct LocalChanges(Movable):
                     self._push_to_selected_remote()
             except:
                 pass
-        elif ov == _OVERLAY_DELETE_REMOTE_TYPED:
+        elif override == _OVERLAY_DELETE_REMOTE_TYPED:
             if text == self._remote_delete_prefix():
                 self._confirm_delete_branch()
         else:
@@ -6505,42 +6505,42 @@ struct LocalChanges(Movable):
                 or self._branches_split.handle_mouse(event) \
                 or self._unstaged_split.handle_mouse(event):
             return True
-        var sw = self._sidebar_width(bounds)
-        var sidebar_right = bounds.a.x + sw
+        var sidebar_width = self._sidebar_width(bounds)
+        var sidebar_right = bounds.a.x + sidebar_width
         # Wheel: forward to whichever pane the cursor sits over.
         if event.button == MOUSE_WHEEL_UP \
                 or event.button == MOUSE_WHEEL_DOWN:
-            var dy = -1 if event.button == MOUSE_WHEEL_UP else 1
+            var step = -1 if event.button == MOUSE_WHEEL_UP else 1
             if pos.x > sidebar_right:
                 # Right side — scroll the sub-panel under the cursor.
-                var rpane = self._right_pane_at(pos, bounds)
-                if rpane < 0:
+                var right_pane = self._right_pane_at(pos, bounds)
+                if right_pane < 0:
                     return True
-                if self.focus != rpane:
+                if self.focus != right_pane:
                     if not self._is_right_focus():
                         self.last_sidebar_focus = self.focus
-                    self.focus = rpane
-                self._scroll_focused_right(3 * dy, bounds)
+                    self.focus = right_pane
+                self._scroll_focused_right(3 * step, bounds)
                 return True
             var pane = self._pane_at(pos, bounds)
             if pane < 0:
                 return True
-            self._scroll_pane_view(pane, 3 * dy, bounds)
+            self._scroll_pane_view(pane, 3 * step, bounds)
             return True
         # --- left-button press: drag-start, focus or selection ----------
         if event.button == MOUSE_BUTTON_LEFT and event.pressed \
                 and not event.motion:
             # Right-side click: focus the sub-panel and jump line cursor.
             if pos.x > sidebar_right:
-                var rpane = self._right_pane_at(pos, bounds)
-                if rpane < 0:
+                var right_pane = self._right_pane_at(pos, bounds)
+                if right_pane < 0:
                     return True
                 if not self._is_right_focus():
                     self.last_sidebar_focus = self.focus
-                self.focus = rpane
+                self.focus = right_pane
                 self._ensure_right_panels(registry, bounds)
                 # Determine which panel + its top to jump cursor.
-                if rpane == _PANE_RIGHT_INFO:
+                if right_pane == _PANE_RIGHT_INFO:
                     var top = self._list_top(bounds)
                     # Header is one row; clicking on header is a no-op.
                     if pos.y == top:
@@ -6563,7 +6563,7 @@ struct LocalChanges(Movable):
                             var target = self.info.file_line[li]
                             _scroll_panel(
                                 self.info, target - self.info.scroll,
-                                self._right_panel_height(rpane, bounds),
+                                self._right_panel_height(right_pane, bounds),
                             )
                             self.info.cursor = target
                             return True
@@ -6574,11 +6574,11 @@ struct LocalChanges(Movable):
                             self._submit_jump_target(self.info.jump_target(li))
                     return True
                 # Unstaged or Staged: its heading row, then its body.
-                var rp = self._right_panes(bounds)
-                var head = rp[0] if rpane == _PANE_RIGHT_UNSTAGED else rp[2]
+                var panes = self._right_panes(bounds)
+                var head = panes[0] if right_pane == _PANE_RIGHT_UNSTAGED else panes[2]
                 if pos.y == head:
                     return True
-                ref panel = self._panel(rpane)
+                ref panel = self._panel(right_pane)
                 var li = panel.scroll + (pos.y - head - 1)
                 if 0 <= li and li < len(panel.lines):
                     panel.cursor = li

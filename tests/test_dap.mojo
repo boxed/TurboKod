@@ -302,11 +302,11 @@ def test_pytest_link_opens_project_relative_file() raises:
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
     var rel = String("foo__tests.py")
-    var fpath = dir + String("/") + rel
+    var file_path = dir + String("/") + rel
     var content = String("L0")
     for number in range(1, 1400):
         content += "\n" + String("L") + String(number)
-    assert_true(write_file(fpath, content))
+    assert_true(write_file(file_path, content))
     var desktop = Desktop()
     desktop._set_project(dir)
     var screen = Rect(0, 0, 120, 50)
@@ -316,11 +316,11 @@ def test_pytest_link_opens_project_relative_file() raises:
     desktop.test_pane.link_click.path = rel
     desktop.test_pane.link_click.line = 1289
     desktop.dap_tick(screen)
-    var index = desktop._find_window_for_path(fpath)
+    var index = desktop._find_window_for_path(file_path)
     assert_true(index >= 0)             # opened the real project file
     desktop.paint(canvas, screen)
-    assert_true(desktop._find_window_for_path(fpath) >= 0)   # and it survived
-    _ = external_call["unlink", Int32]((fpath + String("\0")).unsafe_ptr())
+    assert_true(desktop._find_window_for_path(file_path) >= 0)   # and it survived
+    _ = external_call["unlink", Int32]((file_path + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
 
 
@@ -342,12 +342,12 @@ def test_dap_classify_response() raises:
 
 
 def test_dap_classify_event() raises:
-    var ev = parse_json(String(
+    var event = parse_json(String(
         "{\"seq\":4,\"type\":\"event\",\"event\":\"stopped\","
         + "\"body\":{\"reason\":\"breakpoint\",\"threadId\":1,"
         + "\"allThreadsStopped\":true}}"
     ))
-    var c = classify_dap_message(ev^)
+    var c = classify_dap_message(event^)
     assert_equal(c.kind, DAP_EVENT)
     assert_equal(c.seq, 4)
     assert_equal(c.event.value(), String("stopped"))
@@ -355,11 +355,11 @@ def test_dap_classify_event() raises:
 
 
 def test_dap_classify_reverse_request() raises:
-    var rq = parse_json(String(
+    var request = parse_json(String(
         "{\"seq\":5,\"type\":\"request\",\"command\":\"runInTerminal\","
         + "\"arguments\":{\"args\":[\"/usr/bin/echo\"]}}"
     ))
-    var c = classify_dap_message(rq^)
+    var c = classify_dap_message(request^)
     assert_equal(c.kind, DAP_REQUEST)
     assert_equal(c.command.value(), String("runInTerminal"))
     assert_true(Bool(c.arguments))
@@ -388,9 +388,9 @@ def test_dap_initialize_arguments_shape() raises:
     assert_true(args.object_has(String("adapterID")))
     var aid = args.object_get(String("adapterID"))
     assert_equal(aid.value().as_str(), String("debugpy"))
-    var lstart = args.object_get(String("linesStartAt1"))
-    assert_true(lstart.value().is_bool())
-    assert_false(lstart.value().as_bool())
+    var lines_start = args.object_get(String("linesStartAt1"))
+    assert_true(lines_start.value().is_bool())
+    assert_false(lines_start.value().as_bool())
 
 
 def test_dap_seq_autoincrement_via_cat() raises:
@@ -452,9 +452,9 @@ def test_dap_parse_scopes_and_variables() raises:
 def test_dap_registry_lookup() raises:
     var debs = built_in_debuggers()
     assert_true(len(debs) >= 3)
-    var py = catalog_by_language(debs, String("python"))
-    assert_true(py >= 0)
-    assert_equal(debs[py].name, String("debugpy"))
+    var python_index = catalog_by_language(debs, String("python"))
+    assert_true(python_index >= 0)
+    assert_equal(debs[python_index].name, String("debugpy"))
     var unknown = catalog_by_language(debs, String("ada"))
     assert_equal(unknown, -1)
 
@@ -906,12 +906,12 @@ def test_test_pane_resize_preserves_content() raises:
     # pass must unwrap it again.
     var wide = Rect(Point(0, 0), Point(50, 10))
     var narrow = Rect(Point(0, 0), Point(20, 10))
-    var cw = Canvas(50, 10)
-    pane.paint(cw, wide)
-    var cn = Canvas(20, 10)
-    pane.paint(cn, narrow)
-    var cw2 = Canvas(50, 10)
-    pane.paint(cw2, wide)
+    var code_canvas = Canvas(50, 10)
+    pane.paint(code_canvas, wide)
+    var narrow_canvas = Canvas(20, 10)
+    pane.paint(narrow_canvas, narrow)
+    var second_canvas = Canvas(50, 10)
+    pane.paint(second_canvas, wide)
     # A pane rendered straight to the wide size is the reference.
     var direct = TestPane()
     direct.visible = True
@@ -947,10 +947,10 @@ def test_test_pane_detects_traceback_link() raises:
     assert_equal(link.path, String("app/models.py"))
     assert_equal(link.line, 7)
     # Clicking inside the span produces an open request.
-    var clickx = (link.x_start + link.x_end) // 2
+    var click_x = (link.x_start + link.x_end) // 2
     _ = pane.handle_mouse(
         Event.mouse_event(
-            Point(clickx, link.y), MOUSE_BUTTON_LEFT, True, False,
+            Point(click_x, link.y), MOUSE_BUTTON_LEFT, True, False,
         ),
         panel,
     )
@@ -1458,26 +1458,26 @@ def test_debug_pane_drag_selects_output_text() raises:
     pane.paint(canvas, panel)
     # Find the row 'h' landed on.
     var hy = -1
-    var hx = -1
+    var hit_x = -1
     for y in range(1, 8):
         var x = _find_glyph_x(canvas, y, String("h"))
         if x >= 0:
             hy = y
-            hx = x
+            hit_x = x
             break
     assert_true(hy >= 0)
     # Press at 'h', drag to one cell past 'd' (cell 11 -> selecting
     # the whole line).
     _ = pane.handle_mouse(
-        Event.mouse_event(Point(hx, hy), MOUSE_BUTTON_LEFT, True, False),
+        Event.mouse_event(Point(hit_x, hy), MOUSE_BUTTON_LEFT, True, False),
         panel,
     )
     _ = pane.handle_mouse(
-        Event.mouse_event(Point(hx + 11, hy), MOUSE_BUTTON_LEFT, True, True),
+        Event.mouse_event(Point(hit_x + 11, hy), MOUSE_BUTTON_LEFT, True, True),
         panel,
     )
     _ = pane.handle_mouse(
-        Event.mouse_event(Point(hx + 11, hy), MOUSE_BUTTON_LEFT, False, False),
+        Event.mouse_event(Point(hit_x + 11, hy), MOUSE_BUTTON_LEFT, False, False),
         panel,
     )
     assert_true(pane.has_selection())
@@ -1495,21 +1495,21 @@ def test_debug_pane_double_click_selects_word() raises:
     var canvas = Canvas(40, 8)
     pane.paint(canvas, panel)
     var hy = -1
-    var hx = -1
+    var hit_x = -1
     for y in range(1, 8):
         var x = _find_glyph_x(canvas, y, String("h"))
         if x >= 0:
             hy = y
-            hx = x
+            hit_x = x
             break
     assert_true(hy >= 0)
     # Double-click inside "world" (8 cells past line start).
     _ = pane.handle_mouse(
-        Event.mouse_event(Point(hx + 8, hy), MOUSE_BUTTON_LEFT, True, False,
+        Event.mouse_event(Point(hit_x + 8, hy), MOUSE_BUTTON_LEFT, True, False,
                           MOD_NONE, 2), panel,
     )
     _ = pane.handle_mouse(
-        Event.mouse_event(Point(hx + 8, hy), MOUSE_BUTTON_LEFT, False, False),
+        Event.mouse_event(Point(hit_x + 8, hy), MOUSE_BUTTON_LEFT, False, False),
         panel,
     )
     assert_true(pane.has_selection())
@@ -1526,26 +1526,26 @@ def test_debug_pane_double_click_drag_extends_by_word() raises:
     var canvas = Canvas(40, 8)
     pane.paint(canvas, panel)
     var hy = -1
-    var hx = -1
+    var hit_x = -1
     for y in range(1, 8):
         var x = _find_glyph_x(canvas, y, String("h"))
         if x >= 0:
             hy = y
-            hx = x
+            hit_x = x
             break
     assert_true(hy >= 0)
     _ = pane.handle_mouse(
-        Event.mouse_event(Point(hx + 8, hy), MOUSE_BUTTON_LEFT, True, False,
+        Event.mouse_event(Point(hit_x + 8, hy), MOUSE_BUTTON_LEFT, True, False,
                           MOD_NONE, 2), panel,
     )
     # Drag onto "bar" (col 17) — even a partial-word hover selects the
     # whole word.
     _ = pane.handle_mouse(
-        Event.mouse_event(Point(hx + 17, hy), MOUSE_BUTTON_LEFT, True, True),
+        Event.mouse_event(Point(hit_x + 17, hy), MOUSE_BUTTON_LEFT, True, True),
         panel,
     )
     _ = pane.handle_mouse(
-        Event.mouse_event(Point(hx + 17, hy), MOUSE_BUTTON_LEFT, False, False),
+        Event.mouse_event(Point(hit_x + 17, hy), MOUSE_BUTTON_LEFT, False, False),
         panel,
     )
     assert_equal(pane.selected_text(), String("world foo bar"))
@@ -1599,34 +1599,34 @@ def test_debug_pane_selection_spans_multiple_lines() raises:
     var canvas = Canvas(40, 8)
     pane.paint(canvas, panel)
     # Find both lines on the canvas.
-    var fy = -1
-    var sy = -1
-    var fx = -1
-    var sx = -1
+    var first_y = -1
+    var second_y = -1
+    var first_x = -1
+    var second_x = -1
     for y in range(1, 8):
-        var fx_try = _find_glyph_x(canvas, y, String("f"))
-        if fx_try >= 0 and canvas.get(fx_try + 1, y).glyph == String("i"):
-            fy = y
-            fx = fx_try
-        var sx_try = _find_glyph_x(canvas, y, String("s"))
-        if sx_try >= 0 and canvas.get(sx_try + 1, y).glyph == String("e"):
-            sy = y
-            sx = sx_try
-    assert_true(fy >= 0)
-    assert_true(sy >= 0)
+        var found_first_x = _find_glyph_x(canvas, y, String("f"))
+        if found_first_x >= 0 and canvas.get(found_first_x + 1, y).glyph == String("i"):
+            first_y = y
+            first_x = found_first_x
+        var found_second_x = _find_glyph_x(canvas, y, String("s"))
+        if found_second_x >= 0 and canvas.get(found_second_x + 1, y).glyph == String("e"):
+            second_y = y
+            second_x = found_second_x
+    assert_true(first_y >= 0)
+    assert_true(second_y >= 0)
     _ = pane.handle_mouse(
-        Event.mouse_event(Point(fx, fy), MOUSE_BUTTON_LEFT, True, False),
+        Event.mouse_event(Point(first_x, first_y), MOUSE_BUTTON_LEFT, True, False),
         panel,
     )
     _ = pane.handle_mouse(
         Event.mouse_event(
-            Point(sx + 11, sy), MOUSE_BUTTON_LEFT, True, True,
+            Point(second_x + 11, second_y), MOUSE_BUTTON_LEFT, True, True,
         ),
         panel,
     )
     _ = pane.handle_mouse(
         Event.mouse_event(
-            Point(sx + 11, sy), MOUSE_BUTTON_LEFT, False, False,
+            Point(second_x + 11, second_y), MOUSE_BUTTON_LEFT, False, False,
         ),
         panel,
     )
@@ -1647,20 +1647,20 @@ def test_debug_pane_plain_click_selects_nothing() raises:
     var canvas = Canvas(40, 8)
     pane.paint(canvas, panel)
     var hy = -1
-    var hx = -1
+    var hit_x = -1
     for y in range(1, 8):
         var x = _find_glyph_x(canvas, y, String("h"))
         if x >= 0:
             hy = y
-            hx = x
+            hit_x = x
             break
     assert_true(hy >= 0)
     _ = pane.handle_mouse(
-        Event.mouse_event(Point(hx + 2, hy), MOUSE_BUTTON_LEFT, True, False),
+        Event.mouse_event(Point(hit_x + 2, hy), MOUSE_BUTTON_LEFT, True, False),
         panel,
     )
     _ = pane.handle_mouse(
-        Event.mouse_event(Point(hx + 2, hy), MOUSE_BUTTON_LEFT, False, False),
+        Event.mouse_event(Point(hit_x + 2, hy), MOUSE_BUTTON_LEFT, False, False),
         panel,
     )
     assert_true(not pane.has_selection())
@@ -2029,11 +2029,11 @@ def test_dap_reset_for_restart_closes_the_previous_sessions_fds() raises:
     var sub_pair = pipe_pair()
     var sub_read = sub_pair[0]
     var sub_write = sub_pair[1]
-    var mgr2 = DapManager()
-    mgr2._subprocess.client = DapClient(LspProcess.from_socket(sub_read))
-    mgr2._subprocess.state = _STATE_TERMINATED
-    mgr2.state = _STATE_TERMINATED
-    mgr2.reset_for_restart()
+    var second_manager = DapManager()
+    second_manager._subprocess.client = DapClient(LspProcess.from_socket(sub_read))
+    second_manager._subprocess.state = _STATE_TERMINATED
+    second_manager.state = _STATE_TERMINATED
+    second_manager.reset_for_restart()
     assert_equal(Int(close_fd(sub_read)), -1)
 
     _ = close_fd(write_fd)

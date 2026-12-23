@@ -82,10 +82,10 @@ def _blame(short_sha: String, author: String) -> BlameLine:
     """A ``BlameLine`` carrying just what the gutter paints. The commit
     metadata the detail popup shows (full sha, mail, time, summary) is left
     empty — tests that need it fill the fields in directly."""
-    var bl = BlameLine()
-    bl.short_sha = short_sha
-    bl.author = author
-    return bl^
+    var blame = BlameLine()
+    blame.short_sha = short_sha
+    blame.author = author
+    return blame^
 
 
 def _empty_menu(label: String) -> Menu:
@@ -124,7 +124,7 @@ def _key(key: UInt32, mods: UInt8 = MOD_NONE) -> Event:
 
 
 def _ps_open(
-    var lib: List[OnSaveAction], var pa: List[OnSaveAction],
+    var library: List[OnSaveAction], var pa: List[OnSaveAction],
 ) -> ProjectSettings:
     """Open a ProjectSettings view on an in-memory on-save library +
     project-enabled set (no disk). The project root is a dummy — these
@@ -132,7 +132,7 @@ def _ps_open(
     var ps = ProjectSettings()
     ps.open(
         _temp_path(String("_ps_unit")), ProjectTargets(),
-        List[GrammarOverride](), lib^, pa^,
+        List[GrammarOverride](), library^, pa^,
     )
     return ps^
 

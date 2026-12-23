@@ -442,13 +442,13 @@ def _arrange(node: UINode, rect: Rect, mut out: List[_Placed]):
             # Right-aligned label, controls sharing one left edge.
             var lab = UINode(UI_LABEL)
             lab.text = _form_label(row.text)
-            var lw = display_columns(lab.text)
+            var label_width = display_columns(lab.text)
             if not row.children[0].enabled():
                 lab.flags = UI_SECONDARY
-            out.append(_Placed(lab^, Rect(rect.a.x + label_w - lw, y, rect.a.x + label_w, y + 1)))
-            var cx = rect.a.x + label_w + _LABEL_GAP
-            var cw = rect.b.x - cx if _stretches(row.children[0]) else c[0]
-            _arrange(row.children[0], Rect(cx, y, min(cx + cw, rect.b.x), y + c[1]), out)
+            out.append(_Placed(lab^, Rect(rect.a.x + label_w - label_width, y, rect.a.x + label_w, y + 1)))
+            var control_x = rect.a.x + label_w + _LABEL_GAP
+            var control_width = rect.b.x - control_x if _stretches(row.children[0]) else c[0]
+            _arrange(row.children[0], Rect(control_x, y, min(control_x + control_width, rect.b.x), y + c[1]), out)
             y += c[1]
         return
     if k == UI_ROW:
@@ -469,11 +469,11 @@ def _arrange(node: UINode, rect: Rect, mut out: List[_Placed]):
         return
     if k == UI_TEXT and node.has(UI_BROWSE):
         var b = _browse_button(node)
-        var bw = _measure(b)[0]
-        var fw = max(1, rect.width() - bw - _LABEL_GAP)
-        out.append(_Placed(node.copy(), Rect(rect.a.x, rect.a.y, rect.a.x + fw, rect.a.y + 1)))
-        var bx = rect.a.x + fw + _LABEL_GAP
-        out.append(_Placed(b^, Rect(bx, rect.a.y, bx + bw, rect.a.y + 2)))
+        var button_width = _measure(b)[0]
+        var field_width = max(1, rect.width() - button_width - _LABEL_GAP)
+        out.append(_Placed(node.copy(), Rect(rect.a.x, rect.a.y, rect.a.x + field_width, rect.a.y + 1)))
+        var button_x = rect.a.x + field_width + _LABEL_GAP
+        out.append(_Placed(b^, Rect(button_x, rect.a.y, button_x + button_width, rect.a.y + 2)))
         return
     # Leaves keep their natural size unless they stretch.
     var m = _measure(node)
@@ -596,10 +596,10 @@ struct GridForm(Movable):
                 if self._lists[list_key_index].selected != node.number:
                     self._lists[list_key_index].set_selected(node.number)
                 return list_key_index
-        var lb = ListBox(False)
-        lb.set_selected(node.number)
+        var list_box = ListBox(False)
+        list_box.set_selected(node.number)
         self._list_keys.append(node.key)
-        self._lists.append(lb^)
+        self._lists.append(list_box^)
         # Parallel to ``_lists`` (a table has no mark, but a code view
         # after it indexes by the same slot).
         self._list_marks.append(-1)
@@ -614,9 +614,9 @@ struct GridForm(Movable):
                 if not code and self._selection_of(node, list_key_index) != node.text:
                     self._select(list_key_index, node)
                 return list_key_index
-        var lb = ListBox(node.has(UI_MULTI))
+        var list_box = ListBox(node.has(UI_MULTI))
         self._list_keys.append(node.key)
-        self._lists.append(lb^)
+        self._lists.append(list_box^)
         self._list_marks.append(-1)
         var list_index = len(self._lists) - 1
         if code:
@@ -627,10 +627,10 @@ struct GridForm(Movable):
 
     def _selection_of(self, node: UINode, index: Int) -> String:
         """List ``index``'s selection as its value (``ui_list_selection``)."""
-        ref lb = self._lists[index]
+        ref list_box = self._lists[index]
         if not node.has(UI_MULTI):
-            return String(lb.selected)
-        return ui_list_selection(lb.anchor(), lb.selected, lb.selected_indices())
+            return String(list_box.selected)
+        return ui_list_selection(list_box.anchor(), list_box.selected, list_box.selected_indices())
 
     def _select(mut self, index: Int, node: UINode):
         var row = node.number
@@ -772,9 +772,9 @@ struct GridForm(Movable):
                     )
             elif k == UI_CHECK:
                 if p.node.enabled():
-                    var cb = Checkbox(p.node.text, p.rect.a.x, p.rect.a.y, p.node.number != 0)
+                    var checkbox = Checkbox(p.node.text, p.rect.a.x, p.rect.a.y, p.node.number != 0)
                     paint_checkbox(
-                        canvas, cb, Attr(BLACK, CYAN), Attr(BLACK, GREEN), focused,
+                        canvas, checkbox, Attr(BLACK, CYAN), Attr(BLACK, GREEN), focused,
                         p.rect.b.x,
                     )
                 else:
@@ -801,11 +801,11 @@ struct GridForm(Movable):
                             Attr(DARK_GRAY, LIGHT_GRAY),
                         )
             elif k == UI_BUTTON:
-                var bi = self._button(p.node, p.rect)
+                var button_index = self._button(p.node, p.rect)
                 var face = button_face(focused, p.node.enabled())
                 if p.node.has(UI_DESTRUCTIVE) and p.node.enabled():
                     face = Attr(YELLOW if focused else WHITE, RED)
-                paint_shadow_button(canvas, self._buttons[bi], face, LIGHT_GRAY)
+                paint_shadow_button(canvas, self._buttons[button_index], face, LIGHT_GRAY)
             elif k == UI_SEPARATOR:
                 for x in range(p.rect.a.x, p.rect.b.x):
                     painter.set(canvas, x, p.rect.a.y, _sep_cell())
@@ -912,35 +912,35 @@ struct GridForm(Movable):
                     Attr(DARK_GRAY, body_attr.bg),
                 )
             for span_index in range(len(node.spans)):
-                ref sp = node.spans[span_index]
-                if sp.row != label_index or sp.col >= len(cells) or sp.col > 1:
+                ref span = node.spans[span_index]
+                if span.row != label_index or span.col >= len(cells) or span.col > 1:
                     continue
-                var text = cells[sp.col]
+                var text = cells[span.col]
                 var bytes = text.as_bytes()
-                var a = max(0, min(sp.start, len(bytes)))
-                var e = max(a, min(sp.end, len(bytes)))
+                var a = max(0, min(span.start, len(bytes)))
+                var e = max(a, min(span.end, len(bytes)))
                 if e <= a:
                     continue
-                var cell_x = rect.a.x + 1 + (0 if sp.col == 0 else w0 + 2)
+                var cell_x = rect.a.x + 1 + (0 if span.col == 0 else w0 + 2)
                 var x = cell_x + _code_columns(String(StringSpan(unsafe_from_utf8=bytes[:a])))
-                if sp.col == 0 and not code and x >= cell_x + w0:
+                if span.col == 0 and not code and x >= cell_x + w0:
                     continue
                 var attr = row_attr
-                if sp.fg >= UI_TONE:
+                if span.fg >= UI_TONE:
                     if not selection:
-                        attr = attr.with_fg(tone_color(sp.fg - UI_TONE))
-                elif sp.fg >= UI_RGB:
-                    attr = attr.with_fg_rgb(UInt32(sp.fg & 0xFFFFFF))
-                elif sp.fg >= 0 and not selection:
-                    attr = attr.with_fg(UInt8(sp.fg))
-                if sp.bg >= UI_RGB:
-                    attr = attr.with_bg_rgb(UInt32(sp.bg & 0xFFFFFF))
-                elif sp.bg >= 0:
-                    attr = attr.with_bg(UInt8(sp.bg))
+                        attr = attr.with_fg(tone_color(span.fg - UI_TONE))
+                elif span.fg >= UI_RGB:
+                    attr = attr.with_fg_rgb(UInt32(span.fg & 0xFFFFFF))
+                elif span.fg >= 0 and not selection:
+                    attr = attr.with_fg(UInt8(span.fg))
+                if span.bg >= UI_RGB:
+                    attr = attr.with_bg_rgb(UInt32(span.bg & 0xFFFFFF))
+                elif span.bg >= 0:
+                    attr = attr.with_bg(UInt8(span.bg))
                 var piece = String(StringSpan(unsafe_from_utf8=bytes[a:e])).replace(
                     String("\t"), String("    "),
                 )
-                if sp.col == 0 and not code:
+                if span.col == 0 and not code:
                     piece = truncate_to_columns(piece, max(0, cell_x + w0 - x))
                 _ = painter.put_text(canvas, Point(x, y), piece, attr)
 
@@ -949,10 +949,10 @@ struct GridForm(Movable):
         selection (with Shift on a ``UI_MULTI`` list, the range)."""
         var li = self._vlist(node)
         var before = self._selection_of(node, li)
-        var ev = event
+        var local_event = event
         if not node.has(UI_MULTI):
-            ev.mods = ev.mods & ~MOD_SHIFT
-        _ = self._lists[li].handle_nav_key(ev, node.count, page)
+            local_event.mods = local_event.mods & ~MOD_SHIFT
+        _ = self._lists[li].handle_nav_key(local_event, node.count, page)
         self._report_selection(node, li, before, out)
 
     def _report_selection(
@@ -1128,14 +1128,14 @@ struct GridForm(Movable):
         if kind == UI_TEXT and n.has(UI_NAV):
             var target = self._nav_list_index()
             if target >= 0:
-                var ln = self._placed[target].node.copy()
+                var list_node = self._placed[target].node.copy()
                 if key == KEY_UP or key == KEY_DOWN or key == KEY_PAGEUP \
                         or key == KEY_PAGEDOWN:
                     var page = max(self._placed[target].rect.height() - 1, 1)
-                    self._list_nav(ln, event, page, out)
+                    self._list_nav(list_node, event, page, out)
                     return
-                if key == KEY_ENTER and len(ln.value.as_bytes()) > 0:
-                    out.append(ui_act(ln.value))
+                if key == KEY_ENTER and len(list_node.value.as_bytes()) > 0:
+                    out.append(ui_act(list_node.value))
                     return
         if kind == UI_TEXT:
             if key == KEY_ENTER:
@@ -1224,8 +1224,8 @@ struct GridForm(Movable):
             var p = self._placed[placed_node_index].copy()
             if p.node.kind != UI_BUTTON or not p.node.enabled():
                 continue
-            var bi = self._button(p.node, p.rect)
-            if self._buttons[bi].handle_mouse(event) == BUTTON_FIRED:
+            var button_index = self._button(p.node, p.rect)
+            if self._buttons[button_index].handle_mouse(event) == BUTTON_FIRED:
                 self.focus_key = p.node.key
                 out.append(ui_act(p.node.key))
                 return
@@ -1258,9 +1258,9 @@ struct GridForm(Movable):
         # A drag continues in the field it started in.
         var fi = self._focused()
         if event.motion and fi >= 0 and self._placed[fi].node.kind == UI_TEXT:
-            var fp = self._placed[fi].copy()
-            var field_index = self._field(fp.node)
-            _ = self._fields[field_index].handle_mouse(event, fp.rect)
+            var focused = self._placed[fi].copy()
+            var field_index = self._field(focused.node)
+            _ = self._fields[field_index].handle_mouse(event, focused.rect)
             return
         var press = event.button == MOUSE_BUTTON_LEFT and event.pressed and not event.motion
         for placed_node_index in range(len(self._placed) - 1, -1, -1):
@@ -1307,8 +1307,8 @@ struct GridForm(Movable):
                 continue
             if kind == UI_TEXT:
                 self.focus_key = p.node.key
-                var fx = self._field(p.node)
-                _ = self._fields[fx].handle_mouse(event, p.rect)
+                var input_index = self._field(p.node)
+                _ = self._fields[input_index].handle_mouse(event, p.rect)
                 return
             if kind == UI_CHECK:
                 self.focus_key = p.node.key

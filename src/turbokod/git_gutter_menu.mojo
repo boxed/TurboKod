@@ -101,9 +101,9 @@ struct GitGutterMenu(Movable):
         Revert label or any old-code line."""
         var width = display_columns(_LABEL_REVERT)
         for ref head_line in self.req.head_lines:
-            var lw = display_columns(head_line)
-            if lw > width:
-                width = lw
+            var line_width = display_columns(head_line)
+            if line_width > width:
+                width = line_width
         return width
 
     def _layout(self, container: Rect) -> _GutterLayout:
@@ -166,17 +166,17 @@ struct GitGutterMenu(Movable):
         var painter = Painter(rect)
         # Old code reads as "removed": white-on-red, with a ``-`` marker in
         # the gutter column, matching the diff convention used elsewhere.
-        var rem_attr = Attr(WHITE, RED)
+        var removed_attr = Attr(WHITE, RED)
         var length = len(self.req.head_lines)
         for head_line_index in range(length):
-            var ry = lay.old_start + head_line_index
+            var removed_y = lay.old_start + head_line_index
             painter.fill(
-                canvas, Rect(rect.a.x, ry, rect.b.x, ry + 1),
-                String(" "), rem_attr,
+                canvas, Rect(rect.a.x, removed_y, rect.b.x, removed_y + 1),
+                String(" "), removed_attr,
             )
-            painter.set(canvas, rect.a.x, ry, Cell(String("-"), rem_attr, 1))
+            painter.set(canvas, rect.a.x, removed_y, Cell(String("-"), removed_attr, 1))
             _ = painter.put_text(
-                canvas, Point(self.req.text_x, ry), self.req.head_lines[head_line_index], rem_attr,
+                canvas, Point(self.req.text_x, removed_y), self.req.head_lines[head_line_index], removed_attr,
             )
         # Header / Revert bar — a green button so it reads as the action.
         var header_attr = Attr(BLACK, GREEN)

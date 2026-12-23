@@ -111,11 +111,11 @@ def detect_claude_state(lines: List[String]) -> ClaudeState:
 
     # Build a lower-cased view of the tail rows once. Both the per-row
     # and the concatenated-rows checks read from this.
-    var rows_lc = List[String]()
+    var rows_lower = List[String]()
     for line_index in range(start, length):
-        rows_lc.append(fold_ascii(lines[line_index]))
+        rows_lower.append(fold_ascii(lines[line_index]))
     var joined_bytes = List[UInt8]()
-    for ref row in rows_lc:
+    for ref row in rows_lower:
         var bytes = row.as_bytes()
         for ref byte in bytes:
             joined_bytes.append(byte)
@@ -136,20 +136,20 @@ def detect_claude_state(lines: List[String]) -> ClaudeState:
     # glyph isn't ``✻``. The open-paren guard is what keeps the older
     # welcome banner (``✻ Welcome to Claude Code!`` — no parens) from
     # being misclassified as working.
-    if _any_spinner_row(rows_lc):
+    if _any_spinner_row(rows_lower):
         has_working_marker = True
         has_generic_marker = True
     # Fallback text markers for the status block. These still fire
     # when the spinner glyph is in a frame we don't recognize, or
     # when the row wrapped so the glyph sits on the previous line
     # (per-row check above can't see across the wrap; ``joined`` can).
-    if _any_contains(rows_lc, joined, String("esc to interrupt")):
+    if _any_contains(rows_lower, joined, String("esc to interrupt")):
         has_working_marker = True
         has_generic_marker = True
-    if _any_contains(rows_lc, joined, String("ctrl+t to show todos")):
+    if _any_contains(rows_lower, joined, String("ctrl+t to show todos")):
         has_working_marker = True
         has_generic_marker = True
-    if _any_contains(rows_lc, joined, String("to interrupt)")):
+    if _any_contains(rows_lower, joined, String("to interrupt)")):
         has_working_marker = True
         has_generic_marker = True
     # --- clean / welcome ----------------------------------------------
@@ -160,26 +160,26 @@ def detect_claude_state(lines: List[String]) -> ClaudeState:
     # model line. The ``claude code v`` fragment is the stable anchor
     # across both shapes — it's the version string and only appears on
     # the mascot banner, not in normal session output.
-    if _any_contains(rows_lc, joined, String("claude code v")):
+    if _any_contains(rows_lower, joined, String("claude code v")):
         has_clean_marker = True
         has_generic_marker = True
-    if _any_contains(rows_lc, joined, String("welcome to claude code")):
+    if _any_contains(rows_lower, joined, String("welcome to claude code")):
         has_clean_marker = True
         has_generic_marker = True
     # ``/help for help`` is on the second welcome row; a separate match
     # catches the case where the first row scrolled past but the help
     # hint is still visible.
-    if _any_contains(rows_lc, joined, String("/help for help")):
+    if _any_contains(rows_lower, joined, String("/help for help")):
         has_clean_marker = True
         has_generic_marker = True
     # --- waiting ------------------------------------------------------
     # The shortcut strip below the idle prompt. The exact wording has
     # churned (``? for shortcuts``, ``shift+tab to cycle``, ``bypass
     # permissions``); we match the most stable fragments.
-    if _any_contains(rows_lc, joined, String("? for shortcuts")):
+    if _any_contains(rows_lower, joined, String("? for shortcuts")):
         has_waiting_marker = True
         has_generic_marker = True
-    if _any_contains(rows_lc, joined, String("shift+tab to")):
+    if _any_contains(rows_lower, joined, String("shift+tab to")):
         has_waiting_marker = True
         has_generic_marker = True
     # --- generic Claude marker ----------------------------------------
@@ -188,7 +188,7 @@ def detect_claude_state(lines: List[String]) -> ClaudeState:
     # it doesn't tell us *which* state we're in, but it does tell us
     # Claude is somewhere on screen — enough to label the title bar as
     # ``active`` if no precise marker matches.
-    if _any_contains(rows_lc, joined, String("✻")):
+    if _any_contains(rows_lower, joined, String("✻")):
         has_generic_marker = True
 
     if has_working_marker:
@@ -314,25 +314,25 @@ def _join_lines(lines: List[String]) -> String:
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))
 
 
-def _any_contains(rows_lc: List[String], joined: String, needle_lc: String) -> Bool:
-    """True if ``needle_lc`` is in any individual row or in the
+def _any_contains(rows_lower: List[String], joined: String, needle_lower: String) -> Bool:
+    """True if ``needle_lower`` is in any individual row or in the
     concatenation of all rows. Caller passes the lowercased needle and
     the prepared lowercased haystacks so we don't redo that work per
     marker. The joined check catches markers that wrapped across rows
     in a narrow pane."""
-    for ref row in rows_lc:
-        if needle_lc in row:
+    for ref row in rows_lower:
+        if needle_lower in row:
             return True
-    return needle_lc in joined
+    return needle_lower in joined
 
 
-def _any_spinner_row(rows_lc: List[String]) -> Bool:
+def _any_spinner_row(rows_lower: List[String]) -> Bool:
     """True if any tail row begins with a known spinner glyph followed
     by a space AND contains an open paren. The two-part test is what
     distinguishes the working spinner row from the older welcome
     banner: both start with ``✻ ``, but only the spinner row carries
     the parenthesized timer block ``(Ns · …)``."""
-    for ref row in rows_lc:
+    for ref row in rows_lower:
         if String("(") not in row:
             continue
         if _row_starts_with_any_spinner(row):
@@ -340,41 +340,41 @@ def _any_spinner_row(rows_lc: List[String]) -> Bool:
     return False
 
 
-def _row_starts_with_any_spinner(row_lc: String) -> Bool:
-    """True if ``row_lc`` begins (after leading ASCII spaces) with one
+def _row_starts_with_any_spinner(row_lower: String) -> Bool:
+    """True if ``row_lower`` begins (after leading ASCII spaces) with one
     of the rotating spinner glyphs followed by a space. The set covers
     the throbbing-asterisk frames Claude Code cycles through; new
     frames degrade gracefully via the text-marker fallbacks above."""
-    if _row_starts_with_glyph_space(row_lc, String("✻")): return True
-    if _row_starts_with_glyph_space(row_lc, String("✺")): return True
-    if _row_starts_with_glyph_space(row_lc, String("✼")): return True
-    if _row_starts_with_glyph_space(row_lc, String("✽")): return True
-    if _row_starts_with_glyph_space(row_lc, String("✶")): return True
-    if _row_starts_with_glyph_space(row_lc, String("✱")): return True
-    if _row_starts_with_glyph_space(row_lc, String("✲")): return True
-    if _row_starts_with_glyph_space(row_lc, String("✳")): return True
-    if _row_starts_with_glyph_space(row_lc, String("·")): return True
+    if _row_starts_with_glyph_space(row_lower, String("✻")): return True
+    if _row_starts_with_glyph_space(row_lower, String("✺")): return True
+    if _row_starts_with_glyph_space(row_lower, String("✼")): return True
+    if _row_starts_with_glyph_space(row_lower, String("✽")): return True
+    if _row_starts_with_glyph_space(row_lower, String("✶")): return True
+    if _row_starts_with_glyph_space(row_lower, String("✱")): return True
+    if _row_starts_with_glyph_space(row_lower, String("✲")): return True
+    if _row_starts_with_glyph_space(row_lower, String("✳")): return True
+    if _row_starts_with_glyph_space(row_lower, String("·")): return True
     return False
 
 
-def _row_starts_with_glyph_space(row_lc: String, glyph: String) -> Bool:
-    """True if ``row_lc``, after skipping leading ASCII spaces, begins
+def _row_starts_with_glyph_space(row_lower: String, glyph: String) -> Bool:
+    """True if ``row_lower``, after skipping leading ASCII spaces, begins
     with the bytes of ``glyph`` immediately followed by an ASCII space.
     Spinner glyphs are multibyte UTF-8 (``✻`` is three bytes, ``·`` is
     two), so the check works at the byte level — matching the same
     pattern the rest of the detector uses."""
-    var row_lc_bytes = row_lc.as_bytes()
+    var row_lower_bytes = row_lower.as_bytes()
     var glyph_bytes = glyph.as_bytes()
-    var length = len(row_lc_bytes)
-    var gl = len(glyph_bytes)
+    var length = len(row_lower_bytes)
+    var glyph_length = len(glyph_bytes)
     var offset = 0
-    while offset < length and row_lc_bytes[offset] == UInt8(0x20):
+    while offset < length and row_lower_bytes[offset] == UInt8(0x20):
         offset += 1
-    if offset + gl + 1 > length:
+    if offset + glyph_length + 1 > length:
         return False
-    for byte_offset in range(gl):
-        if row_lc_bytes[offset + byte_offset] != glyph_bytes[byte_offset]:
+    for byte_offset in range(glyph_length):
+        if row_lower_bytes[offset + byte_offset] != glyph_bytes[byte_offset]:
             return False
-    return row_lc_bytes[offset + gl] == UInt8(0x20)
+    return row_lower_bytes[offset + glyph_length] == UInt8(0x20)
 
 

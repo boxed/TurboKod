@@ -257,8 +257,8 @@ struct Canvas(Copyable, Movable):
     def sub_grid_size(self, slot: UInt8, rect: Rect) -> Tuple[Int, Int]:
         """How many of area ``slot``'s cells fit in ``rect``: its own
         size, unless the area has a cell size of its own."""
-        var sc = self.scale_of(slot)
-        return grid_dims(rect, sc[0], sc[1])
+        var scale = self.scale_of(slot)
+        return grid_dims(rect, scale[0], scale[1])
 
     def place_sub_grid(mut self, slot: UInt8, rect: Rect, var grid: Canvas):
         """Show ``grid`` (painted at ``sub_grid_size(slot, rect)``) in
@@ -266,33 +266,33 @@ struct Canvas(Copyable, Movable):
         frontend without area sizes never sees a sub-grid. Otherwise it's
         kept for the host, and ``rect``'s cells are marked as showing it
         until something paints over them."""
-        var sc = self.scale_of(slot)
+        var scale = self.scale_of(slot)
         # The grid's host chrome, from its cells into this canvas's.
         for ref host_item in grid.host_items:
             var it = host_item.copy()
-            it.x = rect.a.x * SCALE_ONE + it.x * sc[0] // SCALE_ONE
-            it.y = rect.a.y * SCALE_ONE + it.y * sc[1] // SCALE_ONE
-            it.w = it.w * sc[0] // SCALE_ONE
-            it.h = it.h * sc[1] // SCALE_ONE
+            it.x = rect.a.x * SCALE_ONE + it.x * scale[0] // SCALE_ONE
+            it.y = rect.a.y * SCALE_ONE + it.y * scale[1] // SCALE_ONE
+            it.w = it.w * scale[0] // SCALE_ONE
+            it.h = it.h * scale[1] // SCALE_ONE
             if it.kind == HOST_HSCROLL:
-                it.knob_a = rect.a.x * SCALE_ONE + it.knob_a * sc[0] // SCALE_ONE
-                it.knob_b = rect.a.x * SCALE_ONE + it.knob_b * sc[0] // SCALE_ONE
+                it.knob_a = rect.a.x * SCALE_ONE + it.knob_a * scale[0] // SCALE_ONE
+                it.knob_b = rect.a.x * SCALE_ONE + it.knob_b * scale[0] // SCALE_ONE
             else:
-                it.knob_a = rect.a.y * SCALE_ONE + it.knob_a * sc[1] // SCALE_ONE
-                it.knob_b = rect.a.y * SCALE_ONE + it.knob_b * sc[1] // SCALE_ONE
+                it.knob_a = rect.a.y * SCALE_ONE + it.knob_a * scale[1] // SCALE_ONE
+                it.knob_b = rect.a.y * SCALE_ONE + it.knob_b * scale[1] // SCALE_ONE
             self.host_items.append(it^)
-        if (sc[0] == SCALE_ONE and sc[1] == SCALE_ONE) \
+        if (scale[0] == SCALE_ONE and scale[1] == SCALE_ONE) \
                 or len(self.sub_grids) >= MAX_SUB_GRIDS:
             var clip = rect.intersect(self.bounds())
             for y in range(clip.a.y, clip.b.y):
-                var gy = y - rect.a.y
-                if gy >= grid.height:
+                var grid_y = y - rect.a.y
+                if grid_y >= grid.height:
                     break
                 for x in range(clip.a.x, clip.b.x):
-                    var gx = x - rect.a.x
-                    if gx >= grid.width:
+                    var grid_x = x - rect.a.x
+                    if grid_x >= grid.width:
                         break
-                    self.cells[self._index(x, y)] = grid.cells[gy * grid.width + gx]
+                    self.cells[self._index(x, y)] = grid.cells[grid_y * grid.width + grid_x]
             return
         var cells = List[Cell]()
         swap(cells, grid.cells)
@@ -527,32 +527,32 @@ struct Canvas(Copyable, Movable):
     def draw_box(mut self, rect: Rect, attr: Attr, double_line: Bool = False):
         if rect.width() < 2 or rect.height() < 2:
             return
-        var tl: String
-        var tr: String
-        var bl: String
-        var br: String
-        var hz: String
+        var top_left: String
+        var top_right: String
+        var bottom_left: String
+        var bottom_right: String
+        var horizontal: String
         var vt: String
         if double_line:
-            tl = String("╔"); tr = String("╗"); bl = String("╚"); br = String("╝")
-            hz = String("═"); vt = String("║")
+            top_left = String("╔"); top_right = String("╗"); bottom_left = String("╚"); bottom_right = String("╝")
+            horizontal = String("═"); vt = String("║")
         else:
-            tl = String("┌"); tr = String("┐"); bl = String("└"); br = String("┘")
-            hz = String("─"); vt = String("│")
+            top_left = String("┌"); top_right = String("┐"); bottom_left = String("└"); bottom_right = String("┘")
+            horizontal = String("─"); vt = String("│")
         var x0 = rect.a.x
         var y0 = rect.a.y
         var x1 = rect.b.x - 1
         var y1 = rect.b.y - 1
         for x in range(x0 + 1, x1):
-            self.set(x, y0, Cell(hz, attr, 1))
-            self.set(x, y1, Cell(hz, attr, 1))
+            self.set(x, y0, Cell(horizontal, attr, 1))
+            self.set(x, y1, Cell(horizontal, attr, 1))
         for y in range(y0 + 1, y1):
             self.set(x0, y, Cell(vt, attr, 1))
             self.set(x1, y, Cell(vt, attr, 1))
-        self.set(x0, y0, Cell(tl, attr, 1))
-        self.set(x1, y0, Cell(tr, attr, 1))
-        self.set(x0, y1, Cell(bl, attr, 1))
-        self.set(x1, y1, Cell(br, attr, 1))
+        self.set(x0, y0, Cell(top_left, attr, 1))
+        self.set(x1, y0, Cell(top_right, attr, 1))
+        self.set(x0, y1, Cell(bottom_left, attr, 1))
+        self.set(x1, y1, Cell(bottom_right, attr, 1))
 
 
 
@@ -683,33 +683,33 @@ def wrap_to_width(text: String, width: Int) -> List[String]:
     # are kept as their own marker codepoint; other ASCII whitespace
     # (\r, \t) is folded to a regular space so wrap-break logic and
     # the canvas writer both treat it as plain whitespace.
-    var cps = List[String]()
+    var codepoints = List[String]()
     var offset = 0
     while offset < length:
         var b = Int(bytes[offset])
         if b == 0x0A:
-            cps.append(String("\n"))
+            codepoints.append(String("\n"))
             offset += 1
             continue
         if b == 0x0D or b == 0x09:
-            cps.append(String(" "))
+            codepoints.append(String(" "))
             offset += 1
             continue
         var seq_len = utf8_codepoint_size(b)
         if offset + seq_len > length:
             seq_len = length - offset
-        cps.append(String(StringSpan(unsafe_from_utf8=bytes[offset:offset+seq_len])))
+        codepoints.append(String(StringSpan(unsafe_from_utf8=bytes[offset:offset+seq_len])))
         offset += seq_len
-    var nc = len(cps)
+    var codepoint_count = len(codepoints)
     var pos = 0
-    while pos < nc:
+    while pos < codepoint_count:
         # Collapse leading spaces on every line after the first — a
         # wrap boundary already implies the break, so leaving the
         # space behind would push the next line one cell to the right.
         if pos > 0:
-            while pos < nc and cps[pos] == String(" "):
+            while pos < codepoint_count and codepoints[pos] == String(" "):
                 pos += 1
-            if pos >= nc:
+            if pos >= codepoint_count:
                 break
         # Walk forward up to ``width`` cells; remember the last space
         # we passed so we can fall back to a soft break. A ``\n``
@@ -722,30 +722,30 @@ def wrap_to_width(text: String, width: Int) -> List[String]:
         var cells_used = 0
         var last_space = -1
         var hard_break = False
-        while end < nc:
-            if cps[end] == String("\n"):
+        while end < codepoint_count:
+            if codepoints[end] == String("\n"):
                 hard_break = True
                 break
-            var cw = char_width(codepoint_at(cps[end], 0)[0])
-            if cells_used + cw > width and end > pos:
+            var codepoint_width = char_width(codepoint_at(codepoints[end], 0)[0])
+            if cells_used + codepoint_width > width and end > pos:
                 break
-            if cps[end] == String(" "):
+            if codepoints[end] == String(" "):
                 last_space = end
-            cells_used += cw
+            cells_used += codepoint_width
             end += 1
         if hard_break:
             var line = String("")
             for codepoint_index in range(pos, end):
-                line = line + cps[codepoint_index]
+                line = line + codepoints[codepoint_index]
             lines.append(line)
             pos = end + 1   # skip the \n itself
             continue
-        if end >= nc:
+        if end >= codepoint_count:
             var tail = String("")
-            for codepoint_index in range(pos, nc):
-                tail = tail + cps[codepoint_index]
+            for codepoint_index in range(pos, codepoint_count):
+                tail = tail + codepoints[codepoint_index]
             lines.append(tail)
-            pos = nc
+            pos = codepoint_count
             continue
         var break_at: Int
         if last_space > pos:
@@ -756,9 +756,9 @@ def wrap_to_width(text: String, width: Int) -> List[String]:
             break_at = end
         var line = String("")
         for codepoint_index in range(pos, break_at):
-            line = line + cps[codepoint_index]
+            line = line + codepoints[codepoint_index]
         lines.append(line)
-        if break_at < nc and cps[break_at] == String(" "):
+        if break_at < codepoint_count and codepoints[break_at] == String(" "):
             pos = break_at + 1
         else:
             pos = break_at

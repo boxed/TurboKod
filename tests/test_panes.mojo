@@ -458,9 +458,9 @@ def test_terminal_parses_shift_tab() raises:
     assert_true((bare[0].mods & MOD_SHIFT) != 0)
     assert_equal(bare[1], 3)
 
-    var modreport = parse_input(String("\x1b[1;2Z"))
-    assert_true(modreport[0].key == KEY_TAB)
-    assert_true((modreport[0].mods & MOD_SHIFT) != 0)
+    var modified_tab = parse_input(String("\x1b[1;2Z"))
+    assert_true(modified_tab[0].key == KEY_TAB)
+    assert_true((modified_tab[0].mods & MOD_SHIFT) != 0)
 
 
 def test_terminal_parses_alt_letter_as_letter() raises:

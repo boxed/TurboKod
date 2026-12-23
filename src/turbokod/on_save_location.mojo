@@ -77,12 +77,12 @@ def _line_col_after(bytes: Span[UInt8, _], start: Int) -> Tuple[Int, Int, Int]:
         if is_ascii_digit(bytes[offset]) and offset > 0 \
                 and (bytes[offset - 1] == 0x20 or bytes[offset - 1] == 0x28):
             var p = offset
-            var ln = scan_decimal(bytes, p)
+            var line_number = scan_decimal(bytes, p)
             if p < len(bytes) and bytes[p] == 0x3A:
                 p += 1
                 var col = scan_decimal(bytes, p)
                 if col >= 0:
-                    return (ln, col, p)
+                    return (line_number, col, p)
             offset = p
             continue
         offset += 1
@@ -97,36 +97,36 @@ def _locate_in_line(line: String, saved_path: String) -> OnSaveLocation:
         if not _is_path_byte(bytes[offset]):
             offset += 1
             continue
-        var tok_start = offset
+        var token_start = offset
         while offset < length and _is_path_byte(bytes[offset]):
             offset += 1
-        var token = String(line[byte=tok_start:offset])
+        var token = String(line[byte=token_start:offset])
         if not _matches_saved(token, saved_path):
             continue
         var p = offset
         # path:LINE[:COL]
         if p < length and bytes[p] == 0x3A:
             p += 1
-            var ln = scan_decimal(bytes, p)
-            if ln > 0:
+            var line_number = scan_decimal(bytes, p)
+            if line_number > 0:
                 var col = 0
                 if p + 1 < length and bytes[p] == 0x3A and is_ascii_digit(bytes[p + 1]):
                     p += 1
                     col = scan_decimal(bytes, p)
-                return OnSaveLocation(ln, col, _rest(line, p))
+                return OnSaveLocation(line_number, col, _rest(line, p))
         p = offset
         # path(LINE[,COL])
         if p < length and bytes[p] == 0x28:
             p += 1
-            var ln = scan_decimal(bytes, p)
-            if ln > 0:
+            var line_number = scan_decimal(bytes, p)
+            if line_number > 0:
                 var col = 0
                 if p < length and bytes[p] == 0x2C:
                     p += 1
                     col = max(scan_decimal(bytes, p), 0)
                 if p < length and bytes[p] == 0x29:
                     p += 1
-                return OnSaveLocation(ln, col, _rest(line, p))
+                return OnSaveLocation(line_number, col, _rest(line, p))
         # File "path", line LINE — a traceback frame; what follows is
         # the function name, so the message is left to the caller.
         p = offset
@@ -134,13 +134,13 @@ def _locate_in_line(line: String, saved_path: String) -> OnSaveLocation:
             p += 1
         if line[byte=p:].startswith(", line "):
             p += 7
-            var ln = scan_decimal(bytes, p)
-            if ln > 0:
-                return OnSaveLocation(ln, 0, String(""))
+            var line_number = scan_decimal(bytes, p)
+            if line_number > 0:
+                return OnSaveLocation(line_number, 0, String(""))
         # path ... LINE:COL (black, prettier)
-        var lc = _line_col_after(bytes, offset)
-        if lc[0] > 0:
-            return OnSaveLocation(lc[0], lc[1], _rest(line, lc[2]))
+        var position = _line_col_after(bytes, offset)
+        if position[0] > 0:
+            return OnSaveLocation(position[0], position[1], _rest(line, position[2]))
     return OnSaveLocation(0, 0, String(""))
 
 

@@ -52,16 +52,16 @@ def _collated_order(
     rows: List[String], locale: String,
 ) -> Optional[List[Int]]:
     var length = len(rows)
-    var ptrs = List[Int](capacity=length)
+    var pointers = List[Int](capacity=length)
     var lens = List[Int](capacity=length)
     for row_index in range(length):
         var bytes = rows[row_index].as_bytes()
-        ptrs.append(Int(bytes.unsafe_ptr()))
+        pointers.append(Int(bytes.unsafe_ptr()))
         lens.append(len(bytes))
     var perm = List[Int](length=length, fill=0)
     var bytes = locale.as_bytes()
     var ok = external_call["tk_collate_sort", Int32](
-        ptrs.unsafe_ptr(), lens.unsafe_ptr(), length,
+        pointers.unsafe_ptr(), lens.unsafe_ptr(), length,
         bytes.unsafe_ptr(), len(bytes), perm.unsafe_ptr(),
     )
     if ok == 0:

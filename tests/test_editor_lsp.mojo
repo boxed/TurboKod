@@ -39,10 +39,10 @@ def test_editor_meta_click_emits_definition_request() raises:
     _ = editor.handle_mouse(event, Rect(0, 0, 40, 5))
     var request = editor.consume_definition_request()
     assert_true(Bool(request))
-    var dr = request.value()
-    assert_equal(dr.row, 0)
-    assert_equal(dr.col, 4)
-    assert_equal(dr.word, String("bar"))
+    var request_value = request.value()
+    assert_equal(request_value.row, 0)
+    assert_equal(request_value.col, 4)
+    assert_equal(request_value.word, String("bar"))
     # The cursor must NOT have moved (Cmd+click is non-mutating).
     assert_equal(editor.selections[0].col, 0)
     # And the slot is consumed: a second poll returns empty.
@@ -346,13 +346,13 @@ def test_editor_accept_completion_applies_additional_text_edits() raises:
     # replace ``foo`` with ``foo_func``; the auxiliary edit inserts an
     # ``import foo_func\n`` line at row 0 col 0.
     editor.move_to(2, 3, False)
-    var aux = List[TextEditEntry]()
-    aux.append(TextEditEntry(0, 0, 0, 0, String("import foo_func\n")))
+    var extra_edits = List[TextEditEntry]()
+    extra_edits.append(TextEditEntry(0, 0, 0, 0, String("import foo_func\n")))
     var items = List[CompletionItem]()
     items.append(CompletionItem(
         String("foo_func"), String("foo_func"), 3, String(""),
         String("foo_func"), False, 0, 0, 0, 0,
-        aux^,
+        extra_edits^,
     ))
     editor.set_completions(items^, 2, 0)  # word-boundary anchor at start of ``foo``
     var ok = editor.accept_completion()
