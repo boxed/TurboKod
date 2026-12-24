@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 
 // The home-screen widget of open projects, their bells and where Claude is
-// working: what it shows, kept in the app group by the app (`WidgetStore`),
+// working or needs the user: what it shows, kept in the app group by the app (`WidgetStore`),
 // and its views. The widget extension (TurboKodWidget) compiles this file too.
 
 /// An open project, as the widget keeps it.
@@ -14,16 +14,20 @@ struct WidgetProject: Codable, Hashable {
     var bell: Bool
     /// Claude is in the middle of a turn.
     var working = false
+    /// Claude can't go on until the user answers.
+    var blocked = false
 }
 
 extension WidgetProject {
-    /// `working` is missing from what an older version of the app kept.
+    /// `working` and `blocked` are missing from what an older version of the
+    /// app kept.
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         self.init(root: try values.decode(String.self, forKey: .root),
                   group: try values.decode(String.self, forKey: .group),
                   bell: try values.decode(Bool.self, forKey: .bell),
-                  working: try values.decodeIfPresent(Bool.self, forKey: .working) ?? false)
+                  working: try values.decodeIfPresent(Bool.self, forKey: .working) ?? false,
+                  blocked: try values.decodeIfPresent(Bool.self, forKey: .blocked) ?? false)
     }
 }
 
@@ -42,7 +46,10 @@ struct WidgetMac: Codable, Hashable {
 /// tasks) when `root` is nil; with `terminal`, on to that one. Only the
 /// widget opens these, so the scheme isn't registered.
 struct ProjectLink: Hashable {
-    enum Terminal: String {
+    /// The one that most wants the user first.
+    enum Terminal: String, CaseIterable {
+        /// The one where Claude needs the user.
+        case blocked
         /// The one with an unseen ping.
         case bell
         /// The one where Claude is working.
@@ -90,12 +97,13 @@ struct WidgetRow: Hashable {
     var mac: String
     var bell: Bool
     var working: Bool
+    var blocked: Bool
     var link: ProjectLink
 
-    /// One row per repository, the ones with a bell first, then the ones
-    /// where Claude is working. A tap opens the terminal with the bell, or
-    /// where Claude is working; else the only checkout open, or the
-    /// repository.
+    /// One row per repository: the ones where Claude needs the user first,
+    /// then the ones with a bell, then the ones where Claude is working. A
+    /// tap opens the terminal that's about; else the only checkout open, or
+    /// the repository.
     static func rows(_ macs: [WidgetMac]) -> [WidgetRow] {
         var rows: [WidgetRow] = []
         for mac in macs {
@@ -105,17 +113,23 @@ struct WidgetRow: Hashable {
                 let open = mac.projects.filter { $0.group == group }
                 let pinged = open.filter(\.bell)
                 let working = open.filter(\.working)
-                let wanted = pinged.isEmpty ? working : pinged
+                let blocked = open.filter(\.blocked)
+                let (terminal, wanted): (ProjectLink.Terminal?, [WidgetProject]) =
+                    !blocked.isEmpty ? (.blocked, blocked)
+                    : !pinged.isEmpty ? (.bell, pinged)
+                    : !working.isEmpty ? (.working, working) : (nil, [])
                 let target = wanted.count == 1 ? wanted[0] : open.count == 1 ? open[0] : nil
                 rows.append(WidgetRow(
                     name: (group as NSString).lastPathComponent,
                     task: target.flatMap { $0.root == group ? nil : ($0.root as NSString).lastPathComponent },
                     mac: mac.name, bell: !pinged.isEmpty, working: !working.isEmpty,
+                    blocked: !blocked.isEmpty,
                     link: ProjectLink(host: mac.host, group: group, root: target?.root,
-                                      terminal: !pinged.isEmpty ? .bell : !working.isEmpty ? .working : nil)))
+                                      terminal: terminal)))
             }
         }
-        return rows.filter(\.bell) + rows.filter { !$0.bell && $0.working } + rows.filter { !$0.bell && !$0.working }
+        let order: [ProjectLink.Terminal?] = ProjectLink.Terminal.allCases + [nil]
+        return order.flatMap { terminal in rows.filter { $0.link.terminal == terminal } }
     }
 }
 
@@ -162,7 +176,8 @@ enum WidgetStore {
             guard let root = project["root"] as? String else { return nil }
             return WidgetProject(root: root, group: project["group"] as? String ?? root,
                                  bell: project["bell"] as? Bool ?? false,
-                                 working: project["working"] as? Bool ?? false)
+                                 working: project["working"] as? Bool ?? false,
+                                 blocked: project["blocked"] as? Bool ?? false)
         }
         macs[index].updated = now
         save(macs)
@@ -241,23 +256,17 @@ struct ProjectsWidgetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// `narrow` leaves no room for the word "working", only its dots.
+    /// `narrow` leaves no room for the words, only the symbols.
     private func line(_ row: WidgetRow, narrow: Bool) -> some View {
         HStack(spacing: 6) {
-            Text(row.name).fontWeight(row.bell ? .bold : .regular).foregroundStyle(.white).layoutPriority(1)
+            Text(row.name).fontWeight(row.bell || row.blocked ? .bold : .regular).foregroundStyle(.white).layoutPriority(1)
             if family != .systemSmall {
                 let details = [row.task, macs.count > 1 ? row.mac : nil].compactMap { $0 }
-                Group {
-                    if narrow {
-                        // Whole or not at all: a letter or two of it is noise.
-                        ViewThatFits(in: .horizontal) {
-                            Text(details.joined(separator: " · "))
-                            Text(details.first ?? "")
-                            Color.clear.frame(width: 0, height: 0)
-                        }
-                    } else {
-                        Text(details.joined(separator: " · "))
-                    }
+                // Whole or not at all: a letter or two of it is noise.
+                ViewThatFits(in: .horizontal) {
+                    Text(details.joined(separator: " · "))
+                    Text(details.first ?? "")
+                    Color.clear.frame(width: 0, height: 0)
                 }
                 .font(.caption).foregroundStyle(.white.opacity(0.7))
             }
@@ -272,6 +281,22 @@ struct ProjectsWidgetView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Claude is working")
             }
+            if row.blocked {
+                Group {
+                    if narrow {
+                        Image(systemName: "exclamationmark.circle.fill")
+                            .symbolRenderingMode(.palette).foregroundStyle(.white, .red)
+                    } else {
+                        Text("needs you").fontWeight(.semibold).foregroundStyle(.white)
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(.red, in: Capsule())
+                    }
+                }
+                .font(.caption)
+                .fixedSize()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Claude needs you")
+            }
             if row.bell {
                 Image(systemName: "bell.fill").font(.caption).foregroundStyle(.yellow)
                     .accessibilityLabel("Unseen ping")
@@ -284,8 +309,8 @@ struct ProjectsWidgetView: View {
     }
 
     /// Where a tap outside the rows goes, and any on the small widget: the
-    /// first project, when it has a bell or Claude is working there; else
-    /// just the app.
+    /// first project, when there's a terminal to go to; else just the
+    /// app.
     static func tapURL(_ macs: [WidgetMac]) -> URL? {
         WidgetRow.rows(macs).first.flatMap { $0.link.terminal != nil ? $0.link.url : nil }
     }

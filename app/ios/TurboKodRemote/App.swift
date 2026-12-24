@@ -76,7 +76,7 @@ struct RootView: View {
     }
 
     /// On from the project to the terminal that pinged, or where Claude is
-    /// working, unless the user has gone elsewhere meanwhile. The Mac says
+    /// working or needs the user, unless the user has gone elsewhere meanwhile. The Mac says
     /// which it is now: what the widget shows can be old. A link that died in the background fails the
     /// question once that's noticed, so it's asked again on the next one.
     private func openTerminal(_ wanted: ProjectLink.Terminal, _ link: ProjectLink, from start: NavigationPath,
@@ -86,7 +86,8 @@ struct RootView: View {
             let remote = connection.remote
             let found = switch wanted {
             case .bell: try? await remote?.pinged(group: link.group, root: link.root)
-            case .working: try? await remote?.working(group: link.group, root: link.root)
+            case .blocked, .working:
+                try? await remote?.claude(wanted.rawValue, group: link.group, root: link.root)
             }
             guard !Task.isCancelled, path == start else { return }
             if let found {
@@ -192,7 +193,7 @@ final class Connection: ObservableObject {
     }
 
     /// Keep the Mac's open projects, their bells and where Claude is
-    /// working for the widget.
+    /// working or needs the user for the widget.
     func refreshWidget() async {
         guard let remote, let projects = try? await remote.projects() else { return }
         showInWidget(projects)
@@ -202,7 +203,8 @@ final class Connection: ObservableObject {
         WidgetStore.update(WidgetMac(
             host: host.id, hostname: hello?.hostname ?? host.hostname, name: host.displayName,
             projects: projects.map {
-                WidgetProject(root: $0.root, group: $0.group, bell: $0.unseen > 0, working: $0.claude == "working")
+                WidgetProject(root: $0.root, group: $0.group, bell: $0.unseen > 0, working: $0.claude == "working",
+                              blocked: $0.claude == "blocked")
             },
             updated: Date()))
     }

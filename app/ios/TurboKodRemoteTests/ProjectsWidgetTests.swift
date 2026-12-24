@@ -36,7 +36,7 @@ final class ProjectsWidgetTests: XCTestCase {
         // As `ClaudePush` sends it.
         let push: [AnyHashable: Any] = [
             "aps": ["content-available": 1], "kind": "projects", "host": "studio.local",
-            "projects": [["root": "/p/alpha", "working": true], ["root": "/p/beta.tasks/fix", "group": "/p/beta", "bell": true]],
+            "projects": [["root": "/p/alpha", "working": true], ["root": "/p/delta", "blocked": true], ["root": "/p/beta.tasks/fix", "group": "/p/beta", "bell": true]],
         ]
         XCTAssertFalse(WidgetStore.received(push), "a Mac the app doesn't know")
         XCTAssertEqual(WidgetStore.load(), [])
@@ -44,10 +44,11 @@ final class ProjectsWidgetTests: XCTestCase {
         XCTAssertTrue(WidgetStore.received(push, now: start + 60))
         XCTAssertEqual(WidgetStore.load(), [mac([
             WidgetProject(root: "/p/alpha", group: "/p/alpha", bell: false, working: true),
+            WidgetProject(root: "/p/delta", group: "/p/delta", bell: false, blocked: true),
             WidgetProject(root: "/p/beta.tasks/fix", group: "/p/beta", bell: true),
         ], at: start + 60)])
         XCTAssertFalse(WidgetStore.received(["kind": "keychain", "host": "studio.local"]))
-        XCTAssertEqual(WidgetStore.load()[0].projects.count, 2)
+        XCTAssertEqual(WidgetStore.load()[0].projects.count, 3)
     }
 
     func testReadsWhatAnOlderVersionKept() throws {
@@ -78,13 +79,17 @@ final class ProjectsWidgetTests: XCTestCase {
             WidgetProject(root: "/p/beta.tasks/fix", group: "/p/beta", bell: true),
             WidgetProject(root: "/p/gamma", group: "/p/gamma", bell: false),
             WidgetProject(root: "/p/gamma.tasks/one", group: "/p/gamma", bell: false, working: true),
+            WidgetProject(root: "/p/delta", group: "/p/delta", bell: true),
+            WidgetProject(root: "/p/delta.tasks/two", group: "/p/delta", bell: false, blocked: true),
         ])])
-        XCTAssertEqual(rows.map(\.name), ["beta", "gamma", "alpha"], "the bell first, then Claude working")
-        XCTAssertEqual(rows.map(\.bell), [true, false, false])
-        XCTAssertEqual(rows.map(\.working), [false, true, false])
-        XCTAssertEqual(rows.map(\.task), ["fix", "one", nil])
-        XCTAssertEqual(rows.map(\.link.root), ["/p/beta.tasks/fix", "/p/gamma.tasks/one", "/p/alpha"])
-        XCTAssertEqual(rows.map(\.link.terminal), [.bell, .working, nil])
+        XCTAssertEqual(rows.map(\.name), ["delta", "beta", "gamma", "alpha"],
+                       "Claude needing the user first, then the bell, then Claude working")
+        XCTAssertEqual(rows.map(\.blocked), [true, false, false, false])
+        XCTAssertEqual(rows.map(\.bell), [true, true, false, false])
+        XCTAssertEqual(rows.map(\.working), [false, false, true, false])
+        XCTAssertEqual(rows.map(\.task), ["two", "fix", "one", nil])
+        XCTAssertEqual(rows.map(\.link.root), ["/p/delta.tasks/two", "/p/beta.tasks/fix", "/p/gamma.tasks/one", "/p/alpha"])
+        XCTAssertEqual(rows.map(\.link.terminal), [.blocked, .bell, .working, nil])
         for row in rows { XCTAssertEqual(ProjectLink(row.link.url), row.link) }
         let odd = ProjectLink(host: studio, group: "/p/å & b=c+d #1", root: "/p/x?y%20z")
         XCTAssertEqual(ProjectLink(odd.url), odd)
@@ -109,7 +114,8 @@ final class ProjectsWidgetTests: XCTestCase {
     func testRenderTheWidget() throws {
         let names = ["turbokod", "dryft", "iommi", "a-project-with-quite-a-long-name", "notes", "website"]
         var projects = names.map { WidgetProject(root: "/p/" + $0, group: "/p/" + $0, bell: $0 == "iommi",
-                                                working: ["dryft", "a-project-with-quite-a-long-name"].contains($0)) }
+                                                working: ["dryft", "a-project-with-quite-a-long-name"].contains($0),
+                                                blocked: $0 == "website") }
         projects.append(WidgetProject(root: "/p/dryft.tasks/sentry", group: "/p/dryft", bell: true))
         let laptop = WidgetMac(host: UUID(), hostname: "laptop", name: "Laptop", projects: [
             WidgetProject(root: "/p/scratch", group: "/p/scratch", bell: false)], updated: start)

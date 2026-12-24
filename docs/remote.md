@@ -281,16 +281,17 @@ to AuthKey_….p8>"}`; without it nothing is sent. A debug build of the phone
 app registers for the sandbox APNs, a release one for production.
 
 The home-screen widget (`ProjectsWidget.swift`, compiled by the app and the
-widget extension) lists the open projects, one row per repository, the ones
-with an unseen ping first with their bell, then the ones where Claude is
-working (`working`; a row can have both). A tap on a
+widget extension) lists the open projects, one row per repository: first the
+ones where Claude needs the user (`blocked`), then the ones with an unseen ping
+(their bell), then the ones where Claude is working (`working`); a row can have
+several, and a tap goes by the first. A tap on a
 bell goes to the terminal that pinged: the app asks the Mac which one when it
 opens (`RemoteClient.pinged`, a question before a failure before a finished
 turn), and stops at the project if it's been seen since or came from the
-debugger. One where Claude is working goes to its terminal
-(`RemoteClient.working`), or to the bell if it has stopped since. Any other goes to the only checkout open, else to the repository's
+debugger. One where Claude is working or needs the
+user goes to its terminal (`RemoteClient.claude`), or to the bell if it has stopped since. Any other goes to the only checkout open, else to the repository's
 tasks (`ProjectLink`, a URL only the widget opens; `RootView.openProject`). The small size is one
-tap target: the first project, when it has a bell or Claude is working there. The wider two get a second
+tap target: the first project, when it has any of these. The wider two get a second
 column when the projects don't fit in one. The widget doesn't connect to
 anything itself. It draws what `WidgetStore` keeps in the app group
 (`group.net.kodare.turbokod`), and says from when that is. It's written by:

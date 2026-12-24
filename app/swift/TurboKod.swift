@@ -17894,8 +17894,8 @@ enum Handoff {
 /// `~/.config/turbokod/remote/push.json`), and the phones' Live Activity
 /// started, kept up to date and ended over APNs. The login keychain locking
 /// is pushed too, as an alert the phone opens on its unlock, and the open
-/// projects with their bells and where Claude is working, silently, for its
-/// widget. Nothing without an APNs key: `~/.config/turbokod/apns.json`, `{"team_id": …, "key_id": …,
+/// projects with their bells and where Claude is working or needs the
+/// user, silently, for its widget. Nothing without an APNs key: `~/.config/turbokod/apns.json`, `{"team_id": …, "key_id": …,
 /// "key": "<path to the AuthKey_….p8>"}`.
 final class ClaudePush {
     struct Phone: Decodable {
@@ -17947,7 +17947,7 @@ final class ClaudePush {
     private var projectsSent: [NSDictionary]?
     private var projectsSeen: [NSDictionary] = []
     private var projectsLooks = 0
-    /// The same count for the projects and bells alone, so Claude starting
+    /// The same count without where Claude is working, so Claude starting
     /// and stopping doesn't hold up a bell.
     private var bellsLooks = 0
     /// How many looks (one a second) the projects and their bells have to
@@ -18051,7 +18051,7 @@ final class ClaudePush {
 
     /// The open projects now: `root`, `group` when that's another folder
     /// (a task's repository), `bell` when it has an unseen ping, and
-    /// `working` when Claude is.
+    /// `working` or `blocked` when Claude is.
     private func lookAtProjects(ask: (String) -> Data?) {
         guard let data = ask(#"{"id": 0, "op": "projects"}"#),
               let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -18062,7 +18062,7 @@ final class ClaudePush {
             var entry: [String: Any] = ["root": root]
             if let group = project["group"] as? String, group != root { entry["group"] = group }
             if project["unseen"] as? Int ?? 0 > 0 { entry["bell"] = true }
-            if project["claude"] as? String == "working" { entry["working"] = true }
+            if let claude = project["claude"] as? String, ["working", "blocked"].contains(claude) { entry[claude] = true }
             return entry as NSDictionary
         }
         projectsLooks = now == projectsSeen ? projectsLooks + 1 : 1
@@ -18094,7 +18094,7 @@ final class ClaudePush {
     /// `aps` with the projects (`WidgetStore.received` on the phone), waking
     /// the phone's app to take them. APNs refuses more than 4096 bytes:
     /// the last projects with nothing to show go first, then the ones
-    /// without a bell.
+    /// where Claude is working, then the ones with a bell.
     private func projectsPayload(aps: [String: Any]) -> [String: Any] {
         var aps = aps
         aps["content-available"] = 1
@@ -18103,8 +18103,9 @@ final class ClaudePush {
             let payload: [String: Any] = ["aps": aps, "kind": "projects", "host": Handoff.hostname, "projects": projects]
             let size = (try? JSONSerialization.data(withJSONObject: payload))?.count ?? 0
             if size <= 4096 || projects.isEmpty { return payload }
-            projects.remove(at: projects.lastIndex { $0["bell"] == nil && $0["working"] == nil }
-                ?? projects.lastIndex { $0["bell"] == nil } ?? projects.count - 1)
+            projects.remove(at: projects.lastIndex { $0["blocked"] == nil && $0["bell"] == nil && $0["working"] == nil }
+                ?? projects.lastIndex { $0["blocked"] == nil && $0["bell"] == nil }
+                ?? projects.lastIndex { $0["blocked"] == nil } ?? projects.count - 1)
         }
     }
 

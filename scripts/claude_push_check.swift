@@ -247,9 +247,20 @@ for look in 0..<ClaudePush.projectsSettle {
 r = takeRequests()
 check(r.count == 1 && (r[0].body["projects"] as? [[String: Any]])?.first?["bell"] as? Bool == true,
       "the bell while Claude starts and stops, got \(r.count)")
-// Too many for a push: the ones with a bell, or Claude working, stay.
+// Claude needing the user is told as soon as a bell is, and so is its end.
+projects[1]["claude"] = "blocked"
+settle()
+r = takeRequests()
+check(r.count == 1 && (r[0].body["projects"] as? [[String: Any]])?.last?["blocked"] as? Bool == true,
+      "Claude needing the user, got \(r.count)")
+projects[1]["claude"] = "working"
+settle()
+r = takeRequests()
+check(r.count == 1 && (r[0].body["projects"] as? [[String: Any]])?.last?["blocked"] == nil,
+      "Claude going on, got \(r.count)")
+// Too many for a push: the ones with something to show stay.
 projects = (0..<100).map { project("/Users/someone/Projects/a-long-project-name-\($0)", unseen: $0 == 99 ? 1 : 0,
-                                  claude: $0 == 98 ? "working" : "none") }
+                                  claude: $0 == 98 ? "working" : $0 == 97 ? "blocked" : "none") }
 settle()
 r = takeRequests()
 let body = (try? JSONSerialization.data(withJSONObject: r.first?.body ?? [:])) ?? Data()
@@ -257,6 +268,7 @@ let kept = r.first?.body["projects"] as? [[String: Any]] ?? []
 check(body.count <= 4096 && kept.count > 20, "fits a push: \(body.count) bytes, \(kept.count) projects")
 check(kept.last?["bell"] as? Bool == true, "the bell is kept")
 check(kept.contains { $0["working"] as? Bool == true }, "Claude working is kept")
+check(kept.contains { $0["blocked"] as? Bool == true }, "Claude needing the user is kept")
 
 print(failures == 0 ? "claude_push_check: OK" : "claude_push_check: \(failures) failed")
 exit(failures == 0 ? 0 : 1)

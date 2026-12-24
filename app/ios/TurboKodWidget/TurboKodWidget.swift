@@ -4,8 +4,8 @@ import WidgetKit
 
 /// The phone app's widgets: the Live Activity of Claude sessions waiting
 /// (`ClaudeAttributes`, in the app's ClaudeActivity.swift), and the open
-/// projects with their bells and where Claude is working (the app's
-/// ProjectsWidget.swift).
+/// projects with their bells and where Claude is working or needs the
+/// user (the app's ProjectsWidget.swift).
 @main
 struct TurboKodWidgets: WidgetBundle {
     var body: some Widget {
@@ -42,7 +42,8 @@ struct ProjectsProvider: TimelineProvider {
     private static let example = ProjectsEntry(date: Date(), macs: [WidgetMac(
         host: UUID(), hostname: "", name: "Mac",
         projects: ["turbokod", "website", "notes"].map {
-            WidgetProject(root: "/" + $0, group: "/" + $0, bell: $0 == "website", working: $0 == "turbokod")
+            WidgetProject(root: "/" + $0, group: "/" + $0, bell: $0 == "website", working: $0 == "turbokod",
+                          blocked: $0 == "website")
         }, updated: Date())])
 }
 
@@ -52,7 +53,7 @@ struct ProjectsWidget: Widget {
             ProjectsEntryView(entry: entry)
         }
         .configurationDisplayName("Projects")
-        .description("The projects open on your Mac, with a bell on the ones that want you, and where Claude is working.")
+        .description("The projects open on your Mac, and where Claude needs you, has finished or is working.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

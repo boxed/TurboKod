@@ -319,7 +319,8 @@ final class RemoteE2ETests: XCTestCase {
     }
 
     /// A tap where Claude is working goes on to its terminal; once it has
-    /// stopped with a question, to the bell that raised.
+    /// stopped with a question, to the bell that raised. A tap where it needs
+    /// the user goes there though the bell has been seen.
     func testATapWhereClaudeIsWorking() async throws {
         let mac = try scratch()
         KnownHosts.set(mac.host.hostPort, mac.hostKey)
@@ -334,7 +335,11 @@ final class RemoteE2ETests: XCTestCase {
                                    text: "printf '\\033]7501;state=\(state):app=claude-code\\007'", keys: ["Enter"])
         }
         try await remote.terminalSeen(session: "proj-shell")
-        for (state, shot) in [("working", "widget-tap-working"), ("blocked", "widget-tap-worked")] {
+        let taps: [(state: String, wanted: ProjectLink.Terminal, shot: String)] = [
+            ("working", .working, "widget-tap-working"), ("blocked", .working, "widget-tap-worked"),
+            ("blocked", .blocked, "widget-tap-blocked"),
+        ]
+        for (state, wanted, shot) in taps {
             await report(state)
             var claude: String?
             for _ in 0..<30 where claude != state {
@@ -342,11 +347,11 @@ final class RemoteE2ETests: XCTestCase {
                 claude = try await remote.terminals(project: mac.project).first { $0.session == "proj-shell" }?.claude
             }
             XCTAssertEqual(claude, state)
-            let places = try await remote.working(group: mac.project, root: nil)
-            XCTAssertEqual(places.map(\.terminal?.session), ["proj-shell"], state)
+            let places = try await remote.claude(wanted.rawValue, group: mac.project, root: nil)
+            XCTAssertEqual(places.map(\.terminal?.session), ["proj-shell"], shot)
             let kind = try XCTUnwrap(places.first?.terminal?.kind)
             let tapped = TappedProject()
-            tapped.link = ProjectLink(host: mac.host.id, group: mac.project, root: mac.project, terminal: .working)
+            tapped.link = ProjectLink(host: mac.host.id, group: mac.project, root: mac.project, terminal: wanted)
             let view = RootView(hosts: [mac.host], tapped: tapped).environmentObject(HostStore(hosts: [mac.host]))
             try await screen(view, shot, seconds: 3) { window in
                 XCTAssertEqual(self.titles(window), ["TurboKod", "e2e", name, kind], shot)

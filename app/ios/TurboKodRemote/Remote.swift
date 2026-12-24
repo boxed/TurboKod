@@ -279,13 +279,13 @@ final class RemoteClient {
         }
         return found
     }
-    /// The terminals where Claude is working in a repository, or its checkout
-    /// `root`; the pings when none is any more: it finished, or has a
-    /// question.
-    func working(group: String, root: String?) async throws -> [(project: ProjectInfo, terminal: TerminalInfo?)] {
+    /// The terminals where Claude is `state` (as `ClaudeSession.claude`) in a
+    /// repository, or its checkout `root`; the pings when none is any more:
+    /// it finished, or has a question.
+    func claude(_ state: String, group: String, root: String?) async throws -> [(project: ProjectInfo, terminal: TerminalInfo?)] {
         var found: [(project: ProjectInfo, terminal: TerminalInfo?)] = []
         for project in try await projects() where project.group == group && project.root == root ?? project.root {
-            found += try await terminals(project: project.root).filter { $0.claude == "working" }.map { (project, $0) }
+            found += try await terminals(project: project.root).filter { $0.claude == state }.map { (project, $0) }
         }
         return found.isEmpty ? try await pinged(group: group, root: root) : found
     }
