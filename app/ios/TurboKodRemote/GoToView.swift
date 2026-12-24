@@ -76,6 +76,8 @@ struct GoToView: View {
     @State private var symbolsReady = true
     @State private var texts: [TextHit] = []
     @State private var searching = false
+    /// The search the Mac last answered: only its lack of hits means none.
+    @State private var answered: SearchKey?
     @State private var error: String?
     @State private var freshIndex = true
     @FocusState private var focused: Bool
@@ -197,7 +199,7 @@ struct GoToView: View {
     @ViewBuilder private var symbolRows: some View {
         if !symbolsReady {
             HStack { ProgressView(); Text("Indexing the project on the Mac…").foregroundStyle(.secondary) }
-        } else if symbols.isEmpty && !query.isEmpty && !searching {
+        } else if symbols.isEmpty && !query.isEmpty && answered == SearchKey(kind: kind, query: query) {
             Text("No symbol matches.").foregroundStyle(.secondary)
         }
         ForEach(symbols, id: \.self) { s in
@@ -219,7 +221,7 @@ struct GoToView: View {
     // MARK: text
 
     @ViewBuilder private var textRows: some View {
-        if texts.isEmpty && !query.isEmpty && !searching {
+        if texts.isEmpty && !query.isEmpty && answered == SearchKey(kind: kind, query: query) {
             Text("No text matches.").foregroundStyle(.secondary)
         }
         let byFile = Dictionary(grouping: texts, by: \.path)
@@ -278,6 +280,7 @@ struct GoToView: View {
                     symbolsReady = r.ready
                     if r.ready {
                         symbols = r.hits
+                        answered = SearchKey(kind: .symbols, query: q)
                         return
                     }
                     try await Task.sleep(for: .milliseconds(100))
@@ -305,6 +308,7 @@ struct GoToView: View {
                     if path.hasPrefix("./") { path.removeFirst(2) }
                     return TextHit(path: path, line: n, text: String(f[2]))
                 }
+                answered = SearchKey(kind: .text, query: q)
             } catch {
                 if !Task.isCancelled, connection.link == .up { self.error = error.localizedDescription }
             }

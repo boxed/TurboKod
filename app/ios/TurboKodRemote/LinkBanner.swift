@@ -1,5 +1,22 @@
 import SwiftUI
 
+/// In a list whose content the Mac hasn't sent yet. A list says it's empty
+/// only once the Mac has said so.
+struct LoadingRow: View {
+    @ObservedObject var connection: Connection
+
+    var body: some View {
+        if case .down = connection.link {
+            Text("Not loaded: there's no connection.").foregroundStyle(.secondary)
+        } else {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Loading…").foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
 /// What happened to the link to the Mac, on top of every screen under it:
 /// the countdown to each reconnect attempt, then, once they're spent, why
 /// and a button to try again (`Connection.Link`).

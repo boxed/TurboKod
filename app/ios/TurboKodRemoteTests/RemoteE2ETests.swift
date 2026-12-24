@@ -401,6 +401,16 @@ final class RemoteE2ETests: XCTestCase {
         "live-activity", seconds: 1)
     }
 
+    /// Screens the Mac hasn't answered: loading, not empty.
+    func testRenderLoading() async throws {
+        let connection = Connection(host: MacHost(name: "Sangha", hostname: "sangha.local", user: "u"))
+        let project = ProjectInfo(root: "/r/turbokod", name: "turbokod", group: "/r/turbokod", claude: "none",
+                                  unseen: 0, dirty: false, unpushed: 0, editors: 0)
+        try await screen(NavigationStack { ProjectView(connection: connection, project: project) }, "loading-project", seconds: 1)
+        try await screen(NavigationStack { ProjectsView(connection: connection) }, "loading-projects", seconds: 1)
+        try await screen(NavigationStack { GitView(connection: connection, project: project.root) }, "loading-git", seconds: 1)
+    }
+
     func testRenderTheInbox() async throws {
         let connection = Connection(host: MacHost(name: "Sangha", hostname: "sangha.local", user: "u"))
         let blocked = ClaudeCard(hostDisplayName: "Sangha", session: ClaudeSession(

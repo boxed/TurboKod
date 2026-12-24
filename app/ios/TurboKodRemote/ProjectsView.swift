@@ -109,6 +109,8 @@ func abbreviatedPath(_ path: String) -> String {
 struct ProjectsView: View {
     @ObservedObject var connection: Connection
     @State private var projects: [ProjectInfo] = []
+    /// The Mac has answered: no projects means none.
+    @State private var loaded = false
     @State private var recent: [RecentProject] = []
     @State private var error: String?
     @State private var browsing = false
@@ -135,7 +137,9 @@ struct ProjectsView: View {
             KeychainSection(connection: connection, state: $keychain)
             InboxSection(conns: [connection], showHost: false)
             Section("Open") {
-                if projects.isEmpty && error == nil {
+                if !loaded {
+                    if error == nil { LoadingRow(connection: connection) }
+                } else if projects.isEmpty {
                     Text("No project is open in TurboKod.").foregroundStyle(.secondary)
                 }
                 ForEach(repos, id: \.repo) { entry in
@@ -267,6 +271,7 @@ struct ProjectsView: View {
             async let p = remote.projects()
             async let r = remote.recentProjects()
             (projects, recent) = try await (p, r)
+            loaded = true
             connection.showInWidget(projects)
             keychain = try? await remote.keychain()
             error = nil
@@ -359,6 +364,7 @@ struct RepoView: View {
     @ObservedObject var connection: Connection
     let repo: RepoInfo
     @State private var tasks: [TaskInfo] = []
+    @State private var loaded = false
     @State private var error: String?
     @State private var newTask = false
     @State private var created: ProjectInfo?
@@ -366,6 +372,7 @@ struct RepoView: View {
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
+            if !loaded && error == nil { LoadingRow(connection: connection) }
             ForEach(tasks) { t in
                 if t.live {
                     NavigationLink(value: t.project(group: repo.group)) { TaskRow(task: t, current: false) }
@@ -392,6 +399,7 @@ struct RepoView: View {
         guard let remote = connection.remote else { return }
         do {
             tasks = try await remote.tasks(group: repo.group)
+            loaded = true
             error = nil
         } catch {
             if connection.link == .up { self.error = error.localizedDescription }
@@ -404,6 +412,8 @@ struct ProjectView: View {
     let project: ProjectInfo
     @State private var terminals: [TerminalInfo] = []
     @State private var editors: [EditorInfo] = []
+    /// The Mac has answered: no terminals means none.
+    @State private var loaded = false
     @State private var tasks: [TaskInfo] = []
     @State private var error: String?
     @State private var newTask = false
@@ -419,7 +429,9 @@ struct ProjectView: View {
             if let error { Text(error).foregroundStyle(.red) }
             KeychainSection(connection: connection, state: $keychain)
             Section("Terminals") {
-                if terminals.isEmpty {
+                if !loaded {
+                    if error == nil { LoadingRow(connection: connection) }
+                } else if terminals.isEmpty {
                     Text("No terminals. Only tmux-backed panes can be reached (Settings ▸ Terminal ▸ tmux on the Mac).")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -466,6 +478,7 @@ struct ProjectView: View {
                 .disabled(startingPane)
             }
             Section("Open files") {
+                if !loaded && error == nil { LoadingRow(connection: connection) }
                 ForEach(editors) { e in
                     NavigationLink {
                         CodeScreen(connection: connection, project: project.root, path: e.path, row: e.row)
@@ -574,6 +587,7 @@ struct ProjectView: View {
             async let e = remote.editors(project: project.root)
             async let k = remote.tasks(group: project.group)
             (terminals, editors, tasks) = try await (t, e, k)
+            loaded = true
             keychain = try? await remote.keychain()
             error = nil
         } catch {
@@ -600,13 +614,19 @@ struct DirectoryView: View {
     @ObservedObject var connection: Connection
     let project: String
     let dir: String
-    @State private var entries: [Entry] = []
+    /// Nil until the Mac has answered.
+    @State private var entries: [Entry]?
     @State private var error: String?
 
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
-            ForEach(entries) { e in
+            if let entries {
+                if entries.isEmpty { Text("This folder is empty.").foregroundStyle(.secondary) }
+            } else if error == nil {
+                LoadingRow(connection: connection)
+            }
+            ForEach(entries ?? []) { e in
                 let path = dir.isEmpty ? e.name : dir + "/" + e.name
                 NavigationLink {
                     if e.dir {

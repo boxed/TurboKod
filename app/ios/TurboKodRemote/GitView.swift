@@ -100,7 +100,7 @@ struct GitView: View {
     let project: String
     @State private var tab = Tab.unstaged
     @State private var changes: GitChanges?
-    @State private var log: [GitCommit] = []
+    @State private var log: [GitCommit]?
     @State private var error: String?
 
     private var git: String { "cd \(shq(project)) && git -c core.quotepath=on" }
@@ -119,8 +119,8 @@ struct GitView: View {
             Picker("Changes", selection: $tab) {
                 ForEach(Tab.allCases, id: \.self) { t in
                     switch t {
-                    case .unstaged: Text("Unstaged \(changes?.unstaged.count ?? 0)")
-                    case .staged: Text("Staged \(changes?.staged.count ?? 0)")
+                    case .unstaged: Text(changes.map { "Unstaged \($0.unstaged.count)" } ?? "Unstaged")
+                    case .staged: Text(changes.map { "Staged \($0.staged.count)" } ?? "Staged")
                     case .log: Text("Log")
                     }
                 }
@@ -160,12 +160,17 @@ struct GitView: View {
                 }
             }
         } else if error == nil {
-            ProgressView()
+            LoadingRow(connection: connection)
         }
     }
 
     @ViewBuilder private var logRows: some View {
-        ForEach(log, id: \.self) { c in
+        if let log {
+            if log.isEmpty { Text("No commits.").foregroundStyle(.secondary) }
+        } else if error == nil {
+            LoadingRow(connection: connection)
+        }
+        ForEach(log ?? [], id: \.self) { c in
             NavigationLink {
                 DiffScreen(connection: connection, title: c.hash,
                            command: "\(git) show --stat --patch --format=fuller \(shq(c.hash))")
