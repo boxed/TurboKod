@@ -15,6 +15,33 @@ struct TurboKodRemoteApp: App {
 @MainActor
 final class TappedProject: ObservableObject {
     @Published var link: ProjectLink?
+    /// The screen (its value on the path) waiting to go on to a terminal;
+    /// nil once the user has moved on from it themselves. `path` doesn't
+    /// tell: most of what a project's screen opens isn't on it.
+    var waiting: AnyHashable?
+}
+
+private struct TappedProjectKey: EnvironmentKey {
+    static let defaultValue: TappedProject? = nil
+}
+
+extension EnvironmentValues {
+    /// The window's, for screens to say that the user moved on.
+    var tappedProject: TappedProject? {
+        get { self[TappedProjectKey.self] }
+        set { self[TappedProjectKey.self] = newValue }
+    }
+}
+
+/// On a screen a widget tap waits on: something opened over it, or going
+/// back, ends the wait. Only its own: the screen a tap replaces goes too.
+struct EndsWait: ViewModifier {
+    let screen: AnyHashable
+    @Environment(\.tappedProject) private var tapped
+
+    func body(content: Content) -> some View {
+        content.onDisappear { if tapped?.waiting == screen { tapped?.waiting = nil } }
+    }
 }
 
 struct RootView: View {
@@ -40,6 +67,7 @@ struct RootView: View {
         NavigationStack(path: $path) {
             HostsView()
         }
+        .environment(\.tappedProject, tapped)
         .onContinueUserActivity(Handoff.type) { handoff = HandoffRequest($0) }
         .onOpenURL { tapped.link = ProjectLink($0) }
         .task(id: tapped.link) { await openProject() }
@@ -66,19 +94,25 @@ struct RootView: View {
         }
         var destination = NavigationPath([host])
         if let root = link.root {
-            destination.append(ProjectInfo(root: root, name: (root as NSString).lastPathComponent, group: link.group,
-                                           claude: "none", unseen: 0, dirty: false, unpushed: 0, editors: 0))
+            let project = ProjectInfo(root: root, name: (root as NSString).lastPathComponent, group: link.group,
+                                      claude: "none", unseen: 0, dirty: false, unpushed: 0, editors: 0)
+            destination.append(project)
+            tapped.waiting = project
         } else {
-            destination.append(RepoInfo(group: link.group))
+            let repo = RepoInfo(group: link.group)
+            destination.append(repo)
+            tapped.waiting = repo
         }
+        defer { if tapped.link == link { tapped.waiting = nil } }
         path = destination
         if let wanted = link.terminal { await openTerminal(wanted, link, from: destination, on: connection) }
     }
 
     /// On from the project to the terminal that pinged, or where Claude is
-    /// working or needs the user, unless the user has gone elsewhere meanwhile. The Mac says
-    /// which it is now: what the widget shows can be old. A link that died in the background fails the
-    /// question once that's noticed, so it's asked again on the next one.
+    /// working or needs the user, unless the user has gone elsewhere
+    /// meanwhile. The Mac says which it is now: what the widget shows can be
+    /// old. A link that died in the background fails the question once
+    /// that's noticed, so it's asked again on the next one.
     private func openTerminal(_ wanted: ProjectLink.Terminal, _ link: ProjectLink, from start: NavigationPath,
                               on connection: Connection) async {
         let deadline = Date() + 15
@@ -89,7 +123,8 @@ struct RootView: View {
             case .blocked, .working:
                 try? await remote?.claude(wanted.rawValue, group: link.group, root: link.root)
             }
-            guard !Task.isCancelled, path == start else { return }
+            guard !Task.isCancelled, path == start, tapped.waiting != nil, handoff == nil, route.keychain == nil
+            else { return }
             if let found {
                 guard let place = found.first else { return }
                 var destination = NavigationPath([connection.host])

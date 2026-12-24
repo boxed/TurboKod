@@ -318,6 +318,82 @@ final class RemoteE2ETests: XCTestCase {
         }
     }
 
+    private func list(_ view: UIView?) -> UICollectionView? {
+        guard let view else { return nil }
+        if let found = view as? UICollectionView { return found }
+        return view.subviews.lazy.compactMap { self.list($0) }.first
+    }
+
+    /// With the link down, a tap on a bell waits at the project: on to the
+    /// terminal once it's back, but not from a screen the user has opened
+    /// from there meanwhile. Another tap goes there from that screen too.
+    func testALateBellDoesNotTakeTheUserAway() async throws {
+        let mac = try scratch()
+        KnownHosts.set(mac.host.hostPort, mac.hostKey)
+        let connection = Connection(host: mac.host)
+        connection.softwareKeyPEM = mac.pem
+        Connections.shared.adopt(connection)
+        await connection.connect()
+        let name = (mac.project as NSString).lastPathComponent
+        try await connection.remote?.terminalSeen(session: "proj-shell")
+        await ClaudePanes.send(connection, "proj-shell", text: "printf '\\033]7501;state=blocked\\007'", keys: ["Enter"])
+        for _ in 0..<30 where try await connection.remote?.pinged(group: mac.project, root: nil).isEmpty != false {
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        connection.backoff = [4]
+        let link = ProjectLink(host: mac.host.id, group: mac.project, root: mac.project, terminal: .bell)
+        func drop() async throws {
+            connection.ssh?.close()
+            for _ in 0..<50 where connection.link == .up { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertNotEqual(connection.link, .up)
+        }
+        func back() async throws {
+            for _ in 0..<100 where connection.link != .up { try await Task.sleep(for: .milliseconds(100)) }
+            XCTAssertEqual(connection.link, .up)
+            try await Task.sleep(for: .seconds(2))
+        }
+        let tapped = TappedProject()
+        let view = RootView(hosts: [mac.host], tapped: tapped).environmentObject(HostStore(hosts: [mac.host]))
+        try await screen(view, "widget-tap-late", seconds: 1) { window in
+            try await drop()
+            tapped.link = link
+            try await Task.sleep(for: .milliseconds(1500))
+            XCTAssertEqual(self.titles(window), ["TurboKod", "e2e", name], "waiting at the project")
+            // The second row of "Open files", a file or "Go to".
+            let rows = try XCTUnwrap(self.list(self.navigation(window.rootViewController)?.topViewController?.view))
+            let row = IndexPath(item: 1, section: 1)
+            rows.selectItem(at: row, animated: false, scrollPosition: [])
+            rows.delegate?.collectionView?(rows, didSelectItemAt: row)
+            try await Task.sleep(for: .seconds(1))
+            let opened = self.titles(window)
+            XCTAssertEqual(opened.count, 4, "\(opened)")
+            XCTAssertNotEqual(connection.link, .up, "opened while waiting")
+            try await back()
+            XCTAssertEqual(self.titles(window), opened, "stays where the user went")
+            XCTAssertNil(tapped.link)
+            tapped.link = link
+            try await Task.sleep(for: .seconds(2))
+            XCTAssertEqual(self.titles(window), ["TurboKod", "e2e", name, "shell"], "from the opened screen")
+            // Off the terminal, or it'd see the next bell.
+            self.navigation(window.rootViewController)?.popToRootViewController(animated: false)
+            try await Task.sleep(for: .seconds(1))
+        }
+        // And without the user doing anything, on once the link is back.
+        await ClaudePanes.send(connection, "proj-shell", text: "printf '\\033]7501;state=clear\\007'", keys: ["Enter"])
+        try await Task.sleep(for: .milliseconds(500))
+        await ClaudePanes.send(connection, "proj-shell", text: "printf '\\033]7501;state=blocked\\007'", keys: ["Enter"])
+        try await Task.sleep(for: .seconds(1))
+        let again = RootView(hosts: [mac.host], tapped: tapped).environmentObject(HostStore(hosts: [mac.host]))
+        try await screen(again, "widget-tap-late-on", seconds: 1) { window in
+            try await drop()
+            tapped.link = link
+            try await back()
+            XCTAssertEqual(self.titles(window), ["TurboKod", "e2e", name, "shell"], "on once the link is back")
+        }
+        await ClaudePanes.send(connection, "proj-shell", text: "printf '\\033]7501;state=clear\\007'", keys: ["Enter"])
+        try await Task.sleep(for: .milliseconds(500))
+    }
+
     /// A tap where Claude is working goes on to its terminal; once it has
     /// stopped with a question, to the bell that raised. A tap where it needs
     /// the user goes there though the bell has been seen.

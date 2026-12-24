@@ -155,8 +155,12 @@ struct ConnectionView: View {
         .navigationTitle(connection.host.displayName)
         // Here, not on the project list: the list is replaced when the
         // connection fails, and a pushed project must keep its destination.
-        .navigationDestination(for: ProjectInfo.self) { ProjectView(connection: connection, project: $0) }
-        .navigationDestination(for: RepoInfo.self) { RepoView(connection: connection, repo: $0) }
+        .navigationDestination(for: ProjectInfo.self) {
+            ProjectView(connection: connection, project: $0).modifier(EndsWait(screen: $0))
+        }
+        .navigationDestination(for: RepoInfo.self) {
+            RepoView(connection: connection, repo: $0).modifier(EndsWait(screen: $0))
+        }
         .navigationDestination(for: TerminalInfo.self) { TerminalPage(connection: connection, terminal: $0) }
         .task { await connection.start() }
         // No disconnect on disappear: pushing a project hides this view too.

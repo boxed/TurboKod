@@ -289,7 +289,9 @@ bell goes to the terminal that pinged: the app asks the Mac which one when it
 opens (`RemoteClient.pinged`, a question before a failure before a finished
 turn), and stops at the project if it's been seen since or came from the
 debugger. One where Claude is working or needs the
-user goes to its terminal (`RemoteClient.claude`), or to the bell if it has stopped since. Any other goes to the only checkout open, else to the repository's
+user goes to its terminal (`RemoteClient.claude`), or to the bell if it has stopped since. The app waits at the
+project for the answer, up to 15 s on a bad link, and stays put if the user opens
+anything meanwhile (`EndsWait`). Any other goes to the only checkout open, else to the repository's
 tasks (`ProjectLink`, a URL only the widget opens; `RootView.openProject`). The small size is one
 tap target: the first project, when it has any of these. The wider two get a second
 column when the projects don't fit in one. The widget doesn't connect to
@@ -356,7 +358,8 @@ then runs in the simulator:
   project both on a Mac not connected yet and on one that is
   (`testATapOnTheWidget`), one on a bell to its terminal
   (`testATapOnABell`), one where Claude is working to that one
-  (`testATapWhereClaudeIsWorking`). `ProjectsWidgetTests` (no Mac needed) checks
+  (`testATapWhereClaudeIsWorking`), and not once the user has opened
+  something else (`testALateBellDoesNotTakeTheUserAway`). `ProjectsWidgetTests` (no Mac needed) checks
   the store, the rows and the links, and renders every size
   (`widget-*.png`); `claude_push_check.sh` checks the Mac's pushes
 - Handoff: matching a Mac and a project (`testHandoffFindsTheMacAndTheProject`),

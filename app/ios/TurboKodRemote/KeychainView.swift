@@ -14,6 +14,7 @@ struct KeychainSection: View {
     @State private var unlocking = false
     @State private var saved = false
     @State private var working = false
+    @Environment(\.tappedProject) private var tapped
     /// Why the sheet opened on its own: the saved password didn't work.
     @State private var note: String?
 
@@ -46,6 +47,7 @@ struct KeychainSection: View {
                 }
             }
             .task(id: state) { saved = MacPasswords.has(connection.host.id) }
+            .onChange(of: unlocking) { tapped?.waiting = nil }
             .sheet(isPresented: $unlocking, onDismiss: { saved = MacPasswords.has(connection.host.id) }) {
                 UnlockKeychainSheet(connection: connection, note: note) { self.state = $0 }
             }

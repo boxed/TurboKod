@@ -3,7 +3,7 @@
 # app/ios/e2e/host.py (sshd on 127.0.0.1:2222, `tk --remote`, a headless
 # TurboKod, tmux — all under tmp/ios_e2e), run the XCTest in the simulator
 # named by $1, stop both. Renders of the terminal and code views land in
-# tmp/ios_e2e/shots/.
+# tmp/ios_e2e/shots/. ONLY=<Class>/<testName> runs just that test.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 sim="${1:-iPhone 17 Pro}"
@@ -27,10 +27,12 @@ done
 source "$state/env.sh"
 cd app/ios
 status=0
+only=()
+[ -n "${ONLY:-}" ] && only=("-only-testing:TurboKodRemoteTests/$ONLY")
 xcodebuild test -project TurboKodRemote.xcodeproj -scheme TurboKodRemote \
   -destination "platform=iOS Simulator,name=$sim" \
   -derivedDataPath build -clonedSourcePackagesDirPath build/packages \
-  > "$state/test.log" 2>&1 || status=$?
+  ${only[@]+"${only[@]}"} > "$state/test.log" 2>&1 || status=$?
 grep -E "error:|Test Case|never saw|Fatal" "$state/test.log" || true
 for f in $(sed -n 's/^SNAPSHOT //p' "$state/test.log"); do cp "$f" "$state/shots/"; done
 if [ "$status" -ne 0 ]; then
@@ -38,7 +40,7 @@ if [ "$status" -ne 0 ]; then
   exit 1
 fi
 # Without the scratch Mac its tests skip, which xcodebuild calls a success.
-if ! grep -q "Test Case.*testAgainstScratchMac.*passed" "$state/test.log"; then
+if [ -z "${ONLY:-}" ] && ! grep -q "Test Case.*testAgainstScratchMac.*passed" "$state/test.log"; then
   echo "==> ios-e2e: FAILED (the scratch Mac's tests didn't run); full log in $state/test.log" >&2
   exit 1
 fi

@@ -363,6 +363,7 @@ struct FolderView: View {
 struct RepoView: View {
     @ObservedObject var connection: Connection
     let repo: RepoInfo
+    @Environment(\.tappedProject) private var tapped
     @State private var tasks: [TaskInfo] = []
     @State private var loaded = false
     @State private var error: String?
@@ -391,6 +392,7 @@ struct RepoView: View {
             }
         }
         .navigationDestination(item: $created) { ProjectView(connection: connection, project: $0) }
+        .onChange(of: newTask) { tapped?.waiting = nil }
         .refreshable { await load() }
         .task { await poll(every: 3) { await load() } }
     }
@@ -423,6 +425,7 @@ struct ProjectView: View {
     @State private var startingPane = false
     /// A pane opened from here, once its session is up.
     @State private var startedPane: TerminalInfo?
+    @Environment(\.tappedProject) private var tapped
 
     var body: some View {
         List {
@@ -537,6 +540,7 @@ struct ProjectView: View {
                 startPane(claude: true, prompt: prompt)
             }
         }
+        .onChange(of: newTask || claudeSheet || startingPane) { tapped?.waiting = nil }
         .navigationDestination(item: $startedPane) { TerminalPage(connection: connection, terminal: $0) }
         .refreshable { await load() }
         .task { await poll(every: 3) { await load() } }
