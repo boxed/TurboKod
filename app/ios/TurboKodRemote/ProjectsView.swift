@@ -131,11 +131,13 @@ struct ProjectsView: View {
         return order.map { (RepoInfo(group: $0), by[$0]!) }
     }
 
+    @StateObject private var inbox = Inbox()
+
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
             KeychainSection(connection: connection, state: $keychain)
-            InboxSection(conns: [connection], showHost: false)
+            InboxSection(inbox: inbox, conns: [connection], showHost: false)
             Section("Open") {
                 if !loaded {
                     if error == nil { LoadingRow(connection: connection) }
@@ -203,6 +205,7 @@ struct ProjectsView: View {
             }
         }
         .linkBanner(connection)
+        .inbox(inbox, [connection])
         .refreshable { await load() }
         .task { await poll(every: 3) { await load() } }
         .sheet(isPresented: $browsing) {

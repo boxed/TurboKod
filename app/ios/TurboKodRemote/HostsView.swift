@@ -7,12 +7,14 @@ struct HostsView: View {
     /// The Macs connected, for "Needs you".
     @State private var live: [UUID] = []
     @State private var showSettings = false
+    @StateObject private var inbox = Inbox()
 
     var body: some View {
-        List {
+        let conns = Connections.shared.live(among: store.hosts)
+        return List {
             // What Claude needs, on every Mac this phone is connected to.
             if !live.isEmpty {
-                InboxSection(conns: Connections.shared.live(among: store.hosts), showHost: store.hosts.count > 1)
+                InboxSection(inbox: inbox, conns: conns, showHost: store.hosts.count > 1)
             }
             if store.hosts.isEmpty {
                 Text("Add your Mac: its name or address, and your user on it. The Mac needs Remote Login on (System Settings ▸ General ▸ Sharing), TurboKod running, and this phone's key in ~/.ssh/authorized_keys.")
@@ -34,6 +36,7 @@ struct HostsView: View {
                 }
             }
         }
+        .inbox(inbox, conns)
         .navigationTitle("TurboKod")
         .navigationDestination(for: MacHost.self) { ConnectionView(host: $0) }
         .task { Connections.shared.connectKnown(store.hosts) }

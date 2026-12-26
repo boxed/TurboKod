@@ -113,15 +113,51 @@ enum ClaudePanes {
     }
 }
 
+/// What `InboxSection` shows. Loaded from the list that has the section
+/// (`.inbox`): the section is nothing at all until something waits, and
+/// what isn't there runs no task.
+@MainActor
+final class Inbox: ObservableObject {
+    @Published fileprivate var cards: [ClaudeCard] = []
+    @Published fileprivate var working: [ClaudeCard] = []
+
+    func load(_ conns: [Connection]) async {
+        var waiting: [ClaudeCard] = []
+        var busy: [ClaudeCard] = []
+        for connection in conns {
+            guard let remote = connection.remote,
+                  let sessions = try? await remote.claudeSessions() else { continue }
+            let need = sessions.filter { $0.claude != "working" }
+            let panes = await ClaudePanes.capture(connection, need.map(\.session))
+            for s in sessions {
+                let card = ClaudeCard(hostDisplayName: connection.host.displayName, session: s, lines: panes[s.session] ?? [])
+                if s.claude == "working" { busy.append(card) } else { waiting.append(card) }
+            }
+        }
+        waiting.sort { waitingRank($0.session.claude) < waitingRank($1.session.claude) }
+        cards = waiting
+        working = busy
+    }
+}
+
+extension View {
+    /// Keep `inbox` up to date with the Macs of `conns` while on screen.
+    func inbox(_ inbox: Inbox, _ conns: [Connection]) -> some View {
+        task(id: conns.map(\.host.id)) { await poll(every: 3) { await inbox.load(conns) } }
+    }
+}
+
 /// "Needs you": the Claude sessions waiting for the user on the Macs of
 /// `conns` — answered here (a prompt's choices, Esc, or a reply) without
 /// opening the terminal — then the ones still working.
 struct InboxSection: View {
+    @ObservedObject var inbox: Inbox
     let conns: [Connection]
     /// Show which Mac a session is on.
     var showHost = true
-    @State private var cards: [ClaudeCard] = []
-    @State private var working: [ClaudeCard] = []
+
+    private var cards: [ClaudeCard] { inbox.cards }
+    private var working: [ClaudeCard] { inbox.working }
 
     var body: some View {
         Group {
@@ -129,7 +165,9 @@ struct InboxSection: View {
                 Section("Needs you") {
                     ForEach(cards) { card in
                         if let connection = connection(card) {
-                            ClaudeCardView(connection: connection, card: card, showHost: showHost) { await load() }
+                            ClaudeCardView(connection: connection, card: card, showHost: showHost) {
+                                await inbox.load(conns)
+                            }
                         }
                     }
                 }
@@ -152,29 +190,10 @@ struct InboxSection: View {
                 }
             }
         }
-        .task(id: conns.map(\.host.id)) { await poll(every: 3) { await load() } }
     }
 
     private func connection(_ card: ClaudeCard) -> Connection? {
         conns.first { $0.host.displayName == card.hostDisplayName }
-    }
-
-    private func load() async {
-        var waiting: [ClaudeCard] = []
-        var busy: [ClaudeCard] = []
-        for connection in conns {
-            guard let remote = connection.remote,
-                  let sessions = try? await remote.claudeSessions() else { continue }
-            let need = sessions.filter { $0.claude != "working" }
-            let panes = await ClaudePanes.capture(connection, need.map(\.session))
-            for s in sessions {
-                let card = ClaudeCard(hostDisplayName: connection.host.displayName, session: s, lines: panes[s.session] ?? [])
-                if s.claude == "working" { busy.append(card) } else { waiting.append(card) }
-            }
-        }
-        waiting.sort { waitingRank($0.session.claude) < waitingRank($1.session.claude) }
-        cards = waiting
-        working = busy
     }
 
     private func terminal(_ connection: Connection, _ card: ClaudeCard) -> some View {
