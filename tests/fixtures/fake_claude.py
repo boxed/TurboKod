@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """A scripted Claude Code speaking stream-json, for the relay and the chat
 pane (docs/claude-relay.md). What it does is picked by the message:
-``permission``, ``question``, ``table``, ``slow`` (until interrupted), ``die``;
+``permission``, ``question``, ``table``, ``slow`` (until interrupted), ``deaf`` (not even then), ``die``;
 anything else is said back."""
 
 import json
 import sys
+import time
 import uuid
 
 SESSION = "11111111-2222-3333-4444-555555555555"
@@ -71,6 +72,8 @@ def turn(text):
     if text == "die":
         print("fake claude fell over", file=sys.stderr)
         sys.exit(3)
+    if text == "deaf":
+        time.sleep(60)
     if text == "permission":
         response = ask("Bash", {"command": "rm -rf build", "description": "Remove the build folder"},
                        [{"type": "setMode", "mode": "acceptEdits", "destination": "session"}])

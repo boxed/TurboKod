@@ -17,6 +17,9 @@ use std::time::{Duration, Instant};
 /// session to serve.
 const ORPHAN_CHECK: Duration = Duration::from_secs(5);
 
+/// How long Claude has to answer an interrupt before it's ended instead.
+const INTERRUPT_PATIENCE: Duration = Duration::from_secs(5);
+
 /// Everything that happens reaches one thread through one channel, so
 /// events have one order and the state needs no locks.
 enum Message {
@@ -46,6 +49,11 @@ struct Session {
     /// Mode and model changes Claude hasn't confirmed: request id, and what
     /// to log once it has.
     changing: Vec<(String, Value)>,
+    /// An interrupt Claude hasn't answered: its request id, and until when
+    /// it may.
+    interrupting: Option<(String, Instant)>,
+    /// Claude is being ended for not answering one.
+    deaf: bool,
     outbox: Sender<Message>,
 }
 
@@ -111,7 +119,7 @@ impl Session {
         let mut session = Session {
             dir: dir.to_path_buf(), meta, log, log_file, streaming: Vec::new(), viewers: BTreeMap::new(),
             pending: Vec::new(), claude: None, run: 0, next_request: 1,
-            changing: Vec::new(), outbox,
+            changing: Vec::new(), interrupting: None, deaf: false, outbox,
         };
         if started {
             // The last daemon went (a restart of the Mac): so did its
@@ -138,7 +146,12 @@ impl Session {
 
     fn serve(&mut self, inbox: Receiver<Message>) {
         loop {
-            let message = match inbox.recv_timeout(ORPHAN_CHECK) {
+            let wait = self.interrupting.as_ref().map_or(ORPHAN_CHECK, |(_, deadline)| {
+                deadline.saturating_duration_since(Instant::now()).min(ORPHAN_CHECK)
+            });
+            let received = inbox.recv_timeout(wait);
+            self.end_if_deaf();
+            let message = match received {
                 Ok(message) => message,
                 // Its directory deleted: nobody can reach this any more.
                 Err(_) if !self.dir.join("meta.json").exists() => {
@@ -216,8 +229,10 @@ impl Session {
                 }
             }
             "answer" => self.answer(request),
-            "interrupt" => {
-                self.control(json!({"subtype": "interrupt"}));
+            // Asking again gives it no more time.
+            "interrupt" if self.interrupting.is_none() && self.claude.is_some() => {
+                let id = self.control(json!({"subtype": "interrupt"}));
+                self.interrupting = Some((id, Instant::now() + INTERRUPT_PATIENCE));
             }
             // Kept by the process, so there has to be one.
             "model" | "mode" => {
@@ -285,6 +300,10 @@ impl Session {
             self.pending.push(id);
         } else if kind == "control_response" {
             let response = &event["response"];
+            if self.interrupting.as_ref().is_some_and(|(id, _)| response["request_id"] == id.as_str()) {
+                self.interrupting = None;
+                return;
+            }
             let Some(index) = self.changing.iter().position(|(id, _)| response["request_id"] == id.as_str()) else {
                 return;
             };
@@ -352,6 +371,19 @@ impl Session {
         }
     }
 
+    /// End a Claude that doesn't answer an interrupt: the user wants it to
+    /// stop, and it isn't listening. The next message starts another.
+    fn end_if_deaf(&mut self) {
+        if !self.interrupting.as_ref().is_some_and(|(_, deadline)| Instant::now() >= *deadline) {
+            return;
+        }
+        self.interrupting = None;
+        if let Some((child, _)) = &self.claude {
+            unsafe { libc::kill(-(child.id() as i32), libc::SIGKILL) };
+            self.deaf = true;
+        }
+    }
+
     fn claude_ended(&mut self) {
         let Some((mut child, stdin)) = self.claude.take() else { return };
         drop(stdin);
@@ -359,8 +391,11 @@ impl Session {
         self.pending.clear();
         self.changing.clear();
         self.streaming.clear();
+        self.interrupting = None;
         let mut fields = vec![("status", status.into())];
-        if status != 0 {
+        if std::mem::take(&mut self.deaf) {
+            fields.push(("message", "it didn't answer, so it was ended".into()));
+        } else if status != 0 {
             let said = std::fs::read_to_string(self.dir.join("claude.log")).unwrap_or_default();
             let last: Vec<&str> = said.trim().lines().rev().take(5).collect();
             fields.push(("message", last.into_iter().rev().collect::<Vec<_>>().join("\n").into()));
@@ -433,11 +468,11 @@ fn spawn_claude(meta: &Value) -> std::io::Result<Child> {
             let fish = shell.ends_with("/fish");
             let mut command = Command::new(&shell);
             command.args(["-l", "-c"]);
-            // The arguments stay arguments, so none needs quoting.
+            // The arguments stay arguments, so none needs quoting. What
+            // follows the command is `$0` to most shells; fish has none and
+            // would take our options for its own.
             command.arg(if fish { "exec claude $argv" } else { "exec claude \"$@\"" });
-            if !fish {
-                command.arg("claude");
-            }
+            command.arg(if fish { "--" } else { "claude" });
             command
         }
     };

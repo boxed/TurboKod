@@ -54,10 +54,13 @@ viewer, one JSON object a line: `say`, `answer`, `interrupt`, `model`, `mode`,
 - **The user's messages come back as `said` events**, and a viewer shows only
   what the log says. That's what keeps screens the same.
 - **The first answer to a prompt wins.** `answered` clears it everywhere.
+- **An interrupt Claude doesn't answer in 5 seconds ends it**, and the next
+  message starts another.
 - `mode` and `model` are logged once Claude has accepted them; otherwise the
   viewers get `refused`.
 - Claude runs through the user's login shell, for the PATH and environment a
-  terminal would give it. `TK_CLAUDE` names another program (the tests').
+  terminal would give it (fish needs `--` before the arguments, or takes them
+  for its own). `TK_CLAUDE` names another program (the tests').
 
 ## The pane
 

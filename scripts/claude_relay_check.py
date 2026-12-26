@@ -26,11 +26,11 @@ ENVIRONMENT = {"TK_CLAUDE": FAKE, "CLAUDE_CONFIG_DIR": CONFIG}
 class Viewer:
     """One `tk-claude attach`, its events in the order they came."""
 
-    def __init__(self, session, *options, new=True):
+    def __init__(self, session, *options, new=True, environment=ENVIRONMENT):
         create = ["--project", WORK, "--cwd", WORK] if new else []
         self.process = subprocess.Popen(
             [RELAY, "attach", session, *create, *options], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-            env={**os.environ, **ENVIRONMENT})
+            env={**os.environ, **environment})
         self.lines = queue.Queue()
         self.numbers = []
         threading.Thread(target=self.read, daemon=True).start()
@@ -155,6 +155,55 @@ def check_interrupt(session, one, two):
     one.send(op="answer", request_id=request["request_id"], response={"behavior": "allow", "updatedInput": {}})
     one.nothing_more()
     two.until("result")
+
+
+def check_deaf(session, one, two):
+    """A Claude that doesn't answer an interrupt is ended, once, and the
+    next message gets another."""
+    one.say("deaf")
+    one.until("system")
+    one.send(op="interrupt")
+    one.send(op="interrupt")
+    started = time.time()
+    ended = one.next(timeout=10)
+    assert ended["event"] == "ended" and 4 < time.time() - started < 8, ended
+    assert "didn't answer" in ended["message"], ended
+    one.say("hello again")
+    assert text_of(one.until("result")) == ["You said: hello again"]
+    two.until("ended"), two.until("result")
+
+
+def check_shells():
+    """Started from the user's login shell, Claude gets every argument:
+    fish takes options after its command for its own."""
+    home = os.path.join(WORK, "home")
+    programs = os.path.join(home, "bin")
+    os.makedirs(programs)
+    os.makedirs(os.path.join(home, ".config/fish"))
+    os.symlink(FAKE, os.path.join(programs, "claude"))
+    with open(os.path.join(home, ".config/fish/config.fish"), "w") as f:
+        f.write(f"set -gx PATH {programs} $PATH\n")
+    for name in (".profile", ".bash_profile", ".zprofile"):
+        with open(os.path.join(home, name), "w") as f:
+            f.write(f"export PATH={programs}:$PATH\n")
+    for name in ("sh", "bash", "zsh", "fish"):
+        shell = shutil.which(name)
+        if not shell:
+            print(f"claude relay: no {name} here, not checked")
+            continue
+        session = os.path.join(WORK, "shell-" + name)
+        environment = {"TK_CLAUDE": "", "CLAUDE_CONFIG_DIR": CONFIG, "HOME": home, "ZDOTDIR": home, "SHELL": shell}
+        viewer = Viewer(session, "--resume", "aaaaaaaa-0000-0000-0000-000000000001", environment=environment)
+        viewer.until("live")
+        viewer.say("hi")
+        assert text_of(viewer.until("result")) == ["You said: hi"], name
+        claude = subprocess.run(["pgrep", "-P", str(daemons(session)[0])], capture_output=True, text=True).stdout
+        command = subprocess.run(["ps", "-ww", "-o", "command=", "-p", claude.strip()],
+                                 capture_output=True, text=True).stdout
+        assert command.strip().endswith(
+            "-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages"
+            " --permission-prompt-tool stdio --resume aaaaaaaa-0000-0000-0000-000000000001"), (name, command)
+        check_stop(session, viewer)
 
 
 def check_mode(one, two):
@@ -300,10 +349,12 @@ def main():
         check_first_answer_wins(one, two)
         check_question_survives_a_viewer(session, one, two)
         check_interrupt(session, one, two)
+        check_deaf(session, one, two)
         check_mode(one, two)
         check_claude_dies(one, two)
         check_stop(session, check_daemon_killed(session, one, two))
         check_resume_reads_the_transcript()
+        check_shells()
         check_many_at_once()
         check_stop_command()
         check_join()
