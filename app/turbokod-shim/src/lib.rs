@@ -509,6 +509,13 @@ pub extern "C" fn tk_pty_set_wake(cb: usize) {
     pty_wake::set(cb);
 }
 
+/// Watch another fd a pane reads (a chat pane's pipe) as a pty is. Closing
+/// it stops that.
+#[no_mangle]
+pub extern "C" fn tk_wake_watch(fd: std::ffi::c_int) {
+    pty_wake::watch(fd);
+}
+
 /// The host is about to drain: let the next wake through.
 #[no_mangle]
 pub extern "C" fn tk_pty_ack_wake() {

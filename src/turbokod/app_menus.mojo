@@ -44,7 +44,8 @@ from .desktop import (
     GIT_OPEN_ALL_CHANGED, GIT_REVIEW, GIT_REVIEW_NAMES,
     HELP_HOTKEYS,
     PROJECT_FIND, PROJECT_OPEN, PROJECT_REPLACE, PROJECT_TREE_ACTION,
-    TARGET_RUN, TARGET_TEST, TASKS_TOGGLE, TERMINAL_CLAUDE, TERMINAL_NEW,
+    TARGET_RUN, TARGET_TEST, TASKS_TOGGLE, TERMINAL_CHAT, TERMINAL_CLAUDE,
+    TERMINAL_NEW,
     WINDOW_CLOSE, WINDOW_CLOSE_ALL,
     WINDOW_ROTATE_NEXT, WINDOW_ROTATE_PREVIOUS,
     synth_key_action,
@@ -139,6 +140,7 @@ def build_menus(mut desktop: Desktop, native: Bool):
         f.append(MenuItem(String("New window"), NEW_WINDOW))
     f.append(MenuItem(String("New terminal pane"), TERMINAL_NEW, icon=String("terminal")))
     f.append(MenuItem(String("New Claude pane"), TERMINAL_CLAUDE))
+    f.append(MenuItem(String("New Claude chat"), TERMINAL_CHAT))
     f.append(MenuItem(String("New task..."), TASKS_NEW))
     f.append(MenuItem.separator())
     f.append(MenuItem(String("Open..."), EDITOR_OPEN, icon=String("folder")))

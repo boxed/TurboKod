@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""A scripted Claude Code speaking stream-json, for the relay and the chat
+pane (docs/claude-relay.md). What it does is picked by the message:
+``permission``, ``question``, ``table``, ``slow`` (until interrupted), ``die``;
+anything else is said back."""
+
+import json
+import sys
+import uuid
+
+SESSION = "11111111-2222-3333-4444-555555555555"
+
+
+def emit(**event):
+    print(json.dumps(event), flush=True)
+
+
+def read():
+    line = sys.stdin.readline()
+    if not line:
+        sys.exit(0)
+    return json.loads(line)
+
+
+def delta(text):
+    emit(type="stream_event", parent_tool_use_id=None,
+         event={"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": text}})
+
+
+def message(role, *content):
+    emit(type=role, parent_tool_use_id=None, session_id=SESSION,
+         message={"role": role, "id": "msg_" + uuid.uuid4().hex, "model": "claude-fake", "content": list(content)})
+
+
+def say(text):
+    emit(type="stream_event", parent_tool_use_id=None, event={"type": "message_start"})
+    half = len(text) // 2
+    delta(text[:half])
+    delta(text[half:])
+    message("assistant", {"type": "text", "text": text})
+
+
+def ask(name, tool_input, suggestions=()):
+    """A tool call that needs the user; their answer."""
+    tool_id = "toolu_" + uuid.uuid4().hex
+    message("assistant", {"type": "tool_use", "id": tool_id, "name": name, "input": tool_input})
+    request = uuid.uuid4().hex
+    emit(type="control_request", request_id=request,
+         request={"subtype": "can_use_tool", "tool_name": name, "input": tool_input, "tool_use_id": tool_id,
+                  "permission_suggestions": list(suggestions)})
+    while True:
+        answer = read()
+        if answer["type"] == "control_request":
+            emit(type="control_cancel_request", request_id=request)
+            interrupted(answer)
+            return None
+        if answer["type"] == "control_response" and answer["response"]["request_id"] == request:
+            response = answer["response"]["response"]
+            allowed = response["behavior"] == "allow"
+            message("user", {"type": "tool_result", "tool_use_id": tool_id, "is_error": not allowed,
+                             "content": "ok" if allowed else response.get("message", "denied")})
+            return response
+
+
+def interrupted(request):
+    emit(type="control_response", response={"subtype": "success", "request_id": request["request_id"]})
+    message("user", {"type": "text", "text": "[Request interrupted by user]"})
+
+
+def turn(text):
+    if text == "die":
+        print("fake claude fell over", file=sys.stderr)
+        sys.exit(3)
+    if text == "permission":
+        response = ask("Bash", {"command": "rm -rf build", "description": "Remove the build folder"},
+                       [{"type": "setMode", "mode": "acceptEdits", "destination": "session"}])
+        if response:
+            say("Behavior: " + response["behavior"])
+    elif text == "question":
+        response = ask("AskUserQuestion", {"questions": [
+            {"question": "Red or blue?", "header": "Color", "multiSelect": False,
+             "options": [{"label": "Red", "description": "Like a rose"},
+                         {"label": "Blue", "description": "Like the sky"}]}]})
+        if response:
+            say("Picked: " + json.dumps(response["updatedInput"]["answers"]))
+    elif text == "table":
+        say("# Files\n\nHere is a **table**:\n\n| Name | Size |\n|---|---:|\n| `a.py` | 12 |\n| bee.py | 3456 |\n\n"
+            "- one\n- two with `code`\n\n```python\ndef f():\n    return 1\n```\n")
+    elif text == "slow":
+        delta("Still ")
+        while True:
+            request = read()
+            if request["type"] == "control_request" and request["request"]["subtype"] == "interrupt":
+                return interrupted(request)
+    else:
+        say("You said: " + text)
+
+
+resumed = sys.argv[sys.argv.index("--resume") + 1] if "--resume" in sys.argv else None
+SESSION = resumed or SESSION
+while True:
+    request = read()
+    if request["type"] == "control_request" and request["request"].get("mode") == "nonsense":
+        emit(type="control_response", response={"subtype": "error", "request_id": request["request_id"],
+                                               "error": "no mode called nonsense"})
+    elif request["type"] == "control_request":
+        emit(type="control_response", response={"subtype": "success", "request_id": request["request_id"],
+                                               "response": {"commands": []}})
+    elif request["type"] == "user":
+        emit(type="system", subtype="init", session_id=SESSION, model="claude-fake", cwd="/", permissionMode="default",
+             slash_commands=["compact", "context"], tools=["Bash"] * 50)
+        turn(request["message"]["content"])
+        emit(type="result", subtype="success", is_error=False, duration_ms=5, result="…", session_id=SESSION)

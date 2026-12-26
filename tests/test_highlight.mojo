@@ -1643,7 +1643,7 @@ def test_embedded_language_extensions_collects_unique_languages() raises:
 
 
 def test_embedded_language_extensions_skips_unknown_languages() raises:
-    """An ``unknown`` language with no entry in ``_ext_for_language``
+    """An ``unknown`` language with no entry in ``language_extension``
     and no downloadable spec should be silently dropped — the
     install prompt only knows how to act on extensions in the
     grammar catalog."""

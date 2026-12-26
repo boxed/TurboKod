@@ -13,7 +13,7 @@ from std.collections.list import List
 from std.collections.optional import Optional
 
 from .lsp import LspProcess
-from .posix import DRAIN_EOF, drain_fd
+from .posix import DRAIN_EOF, drain_fd, poll_readable
 
 
 comptime _READ_CAP_PER_TICK = 65536
@@ -21,7 +21,8 @@ comptime _READ_CAP_PER_TICK = 65536
 frame; the rest stays in the kernel pipe buffer for the next tick."""
 
 
-struct LineStream(Movable):
+struct LineStream(Copyable, Movable):
+    """A copy is a fresh, idle stream, as an ``LspProcess``'s is."""
     var process: LspProcess
     var active: Bool
     var _buf: List[UInt8]
@@ -37,8 +38,21 @@ struct LineStream(Movable):
         self._buf = List[UInt8]()
         self._scan_pos = 0
 
+    def __copyinit__(mut self, copy: Self):
+        self = Self()
+
     def is_active(self) -> Bool:
         return self.active
+
+    def output_pending(self) -> Bool:
+        """The child wrote something ``tick`` hasn't read (or exited)."""
+        return self.active and poll_readable(self.process.stdout_fd, Int32(0))
+
+    def write_line(mut self, line: String):
+        """Queue ``line`` for the child's stdin; what the pipe can't take
+        now goes out with later ticks."""
+        if self.active:
+            self.process.write_raw_line(line)
 
     def start(mut self, argv: List[String]) -> Bool:
         """Cancel any running child, then spawn ``argv``. False when the
@@ -69,6 +83,7 @@ struct LineStream(Movable):
         var lines = List[String]()
         if not self.active:
             return (lines^, False)
+        self.process.pump_writes()
         var got_eof = drain_fd(
             self.process.stdout_fd, self._buf, _READ_CAP_PER_TICK, 8192,
         )[1] == DRAIN_EOF

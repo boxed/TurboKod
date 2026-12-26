@@ -42,6 +42,7 @@ entries=(examples/*.mojo bench/*.mojo)
 # The shim (and libghostty-vt under it) once, serially: every parallel
 # ``run.sh`` below would otherwise race to build it from a cold checkout.
 ensure_shim "$(basename "$0")" || exit 1
+ensure_relay "$(basename "$0")" || exit 1
 echo "==> building ${#entries[@]} entry point(s) with -j$JOBS"
 printf '%s\n' "${entries[@]}" \
   | python3 scripts/schedule_builds.py "$log_dir" .log "$JOBS" \
@@ -70,6 +71,12 @@ fi
 # gains one the baseline hasn't triaged. See docs/lsp-conformance.md.
 echo "==> auditing LSP spec coverage"
 python3 scripts/lsp_spec_coverage.py --check || fail=1
+
+# --- 4a. the Claude relay ------------------------------------------------
+echo "==> testing the Claude relay"
+( cd app/claude-relay && cargo test --release --quiet ) > "$log_dir/_relay.log" 2>&1 \
+  && scripts/claude_relay_check.py >> "$log_dir/_relay.log" 2>&1 \
+  || { tail -30 "$log_dir/_relay.log" >&2; fail=1; }
 
 # --- 4b. big structs destroy out of line ---------------------------------
 # An inlined destructor is copied into every cleanup path of every function

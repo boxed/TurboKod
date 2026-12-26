@@ -98,6 +98,7 @@ env_prefix="$(resolve_env_prefix)"
 # scripts/lib.sh). Rust gives us bounds-checking + safer allocator
 # semantics that matter for the intermittent crashes we chased before.
 ensure_shim run.sh || exit 1
+ensure_relay run.sh || exit 1
 shim_lib="$SHIM_LIB"
 
 # After ``ensure_shim``: a shim rebuild (or a libghostty-vt bump under it)

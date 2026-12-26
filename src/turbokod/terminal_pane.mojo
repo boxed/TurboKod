@@ -36,6 +36,8 @@ from std.collections.list import List
 
 from .canvas import Canvas
 from .cell import Cell
+from .claude_session import new_claude_session_dir, store_claude_dock
+from .claude_view import ClaudeView
 from .claude_detect import (
     CLAUDE_CLEAN, CLAUDE_NONE, CLAUDE_WAITING, CLAUDE_WORKING,
     ClaudeState, ClaudeStateTracker, claude_state_label,
@@ -51,6 +53,7 @@ from .geometry import Point, Rect
 from .program_status import ProgramState, ProgramStatus
 from .task_registry import TaskClaude
 from .output_links import LinkLatch, OutputLink
+from .highlight import GrammarRegistry
 from .painter import Painter
 from .posix import getenv_value, monotonic_ms
 from .pty import PtyProcess
@@ -96,6 +99,12 @@ close button (top-LEFT, painted by the shared bottom-dock chrome) is
 clicked. Public so the host (``Desktop.terminal_tick``) can recognize
 the click and remove the pane from its list — the pane can't pop
 itself off a container it doesn't know about."""
+
+comptime TERMINAL_PANE_TO_CHAT = String("terminal:to-chat")
+"""``[Chat]`` on a terminal Claude runs in: carry its session on in a chat
+pane. The host's, like closing."""
+comptime TERMINAL_PANE_FROM_CHAT = String("terminal:from-chat")
+"""``[Open in terminal]`` on a chat: the other way."""
 
 comptime _CLAUDE_PASTE_TIMEOUT_MS = 30000
 """How long ``send_to_claude`` waits for Claude to start in the pane."""
@@ -185,6 +194,11 @@ struct TerminalPane(Copyable, Movable):
     """The pane's live test report (see ``test_results.mojo``). A tests
     pane's is its run's; a shell's follows every pytest run in it — by
     hand, by Claude, by a git hook — and its progress joins the title."""
+    var chat: ClaudeView
+    """The conversation a chat pane (``is_chat``) shows instead of a
+    terminal: Claude runs behind the relay, not on ``pty``."""
+    var _offered_chat: Bool
+    """The title strip has ``[Chat]``."""
     var run_exited: Bool
     var run_exit_status: String
     """The exit status the run printed (``128+n`` for a signal)."""
@@ -274,6 +288,8 @@ struct TerminalPane(Copyable, Movable):
         self.run_env = List[String]()
         self.tests = False
         self.results = TestResultsView()
+        self.chat = ClaudeView()
+        self._offered_chat = False
         self.run_exited = False
         self.run_exit_status = String("")
         self._run_exit_event = False
@@ -301,10 +317,14 @@ struct TerminalPane(Copyable, Movable):
     def consume_open_request(mut self) -> Tuple[String, Int]:
         """``(path, line)`` (1-based) of a freshly clicked traceback link
         in a run pane, or ``("", 0)``; clears it."""
+        if self.is_chat():
+            return self.chat.link_click.take_file()
         return self.link_click.take_file()
 
     def consume_open_url(mut self) -> String:
         """A freshly clicked URL in a run pane, or ""; clears it."""
+        if self.is_chat():
+            return self.chat.link_click.take_url()
         return self.link_click.take_url()
 
     # --- lifecycle -----------------------------------------------------
@@ -334,6 +354,36 @@ struct TerminalPane(Copyable, Movable):
         self.visible = False
         self.focused = False
         self.pty.terminate()
+        if self.is_chat():
+            if len(self.tmux_project.as_bytes()) == 0:
+                # No project to come back to it with.
+                self.chat.session.stop()
+            self.chat.session.detach()
+
+    def start_chat(mut self, project: String, cwd: String, resume: String = String("")):
+        """Make this a chat pane, on a new session: going on from Claude's
+        ``resume`` when that isn't empty. Before ``open``."""
+        self.tmux_project = project
+        self.chat.session.dir = new_claude_session_dir()
+        self.chat.session.project = project
+        self.chat.session.cwd = cwd
+        self.chat.session.resume = resume
+
+    def attach_chat(mut self, project: String, dir: String):
+        """Make this a chat pane on the session in ``dir``."""
+        self.tmux_project = project
+        self.chat.session.dir = dir
+        self.chat.session.project = project
+
+    def is_chat(self) -> Bool:
+        return len(self.chat.session.dir.as_bytes()) > 0
+
+    def store_dock(self):
+        """Record a chat's placement with its session."""
+        store_claude_dock(
+            self.chat.session.dir, dock_spec(self.dock.edge, self.dock.home_edge),
+            self.dock.auto_hide,
+        )
 
     def is_tmux(self) -> Bool:
         return len(self.tmux_session.as_bytes()) > 0
@@ -341,6 +391,8 @@ struct TerminalPane(Copyable, Movable):
     def kill_session(mut self):
         """End the tmux session behind the pane — the user closed the pane,
         as opposed to the app detaching on quit. No-op for a plain shell."""
+        if self.is_chat():
+            self.chat.session.stop()
         if self.is_tmux():
             tmux_kill_session(self.tmux_session)
         # The session's report goes with it; a detach (``release`` alone)
@@ -382,6 +434,10 @@ struct TerminalPane(Copyable, Movable):
         With a real pty the child sees ``isatty(0) == True`` so rc
         files run normally — we can pass the shell to itself without
         worrying about shell-specific flags."""
+        if self.is_chat():
+            if not self.chat.session.stream.is_active():
+                self.chat.session.start()
+            return
         if self.pty.alive and self.pty.pid > 0:
             return
         if self.is_tmux():
@@ -547,6 +603,8 @@ struct TerminalPane(Copyable, Movable):
 
     def output_pending(self) -> Bool:
         """The pty has bytes (or an EOF) ``tick`` hasn't read yet."""
+        if self.is_chat():
+            return self.chat.session.output_pending()
         return self.pty.output_pending()
 
     def tick(mut self):
@@ -554,6 +612,11 @@ struct TerminalPane(Copyable, Movable):
         into the emulator. Called by ``Desktop`` each frame so output
         appears live without the user pressing a key. Also flushes
         any DSR/DA/clipboard side-effects the parse may have queued."""
+        if self.is_chat():
+            self.chat.session.tick()
+            self.attention_events += self.chat.session.attention_events
+            self.chat.session.attention_events = 0
+            return
         self.results.poll()
         self._drag_scroll()
         if not self.pty.alive or self.pty.master_fd < 0:
@@ -632,12 +695,16 @@ struct TerminalPane(Copyable, Movable):
 
     def claude_state(self) -> ClaudeState:
         """What this pane shows of Claude Code (per the last ``tick``)."""
+        if self.is_chat():
+            return CLAUDE_WORKING if self.chat.session.busy else CLAUDE_WAITING
         return self._claude_title_state
 
     def task_claude(self) -> TaskClaude:
         """What this pane's Claude is doing, for a task's state: from its
         status reports (OSC 7501) when it sends them — which tell blocked
         and failed apart — else from its title."""
+        if self.is_chat():
+            return self.chat.session.task_claude()
         if self.status.present() and self.status.is_claude():
             if self.status.state == ProgramState.blocked:
                 return TaskClaude.blocked
@@ -655,6 +722,8 @@ struct TerminalPane(Copyable, Movable):
 
     def claude_running(self) -> Bool:
         """Claude Code is on screen in this pane (per the last ``tick``)."""
+        if self.is_chat():
+            return not self.chat.session.gone
         return self._claude_title_state != CLAUDE_NONE
 
     def send_to_claude(mut self, text: String):
@@ -662,6 +731,9 @@ struct TerminalPane(Copyable, Movable):
         otherwise as soon as it is (a pane just started with ``claude``
         is still a shell for the first second or two). Given up on after
         ``_CLAUDE_PASTE_TIMEOUT_MS``."""
+        if self.is_chat():
+            self.chat.draft.insert(text)
+            return
         self._claude_paste = text
         self._claude_paste_deadline_ms = (
             monotonic_ms() + _CLAUDE_PASTE_TIMEOUT_MS
@@ -767,6 +839,13 @@ struct TerminalPane(Copyable, Movable):
             out.append(TitleCommand(String("[■ Stop]"), _TERMINAL_STOP))
             out.append(TitleCommand(String("[↻ Restart]"), _TERMINAL_RESTART))
             return out^
+        if self.is_chat():
+            out.append(TitleCommand(
+                String("[Open in terminal]"), TERMINAL_PANE_FROM_CHAT,
+            ))
+            return out^
+        if self._offered_chat:
+            out.append(TitleCommand(String("[Chat]"), TERMINAL_PANE_TO_CHAT))
         out.append(TitleCommand(String("[Clear]"), _TERMINAL_CLEAR))
         out.append(TitleCommand(String("[Restart]"), _TERMINAL_RESTART))
         return out^
@@ -801,6 +880,18 @@ struct TerminalPane(Copyable, Movable):
         """The header's title: Claude's state, else the OSC title the child
         set, else "Terminal". A run pane says which target, and whether it
         exited."""
+        if self.is_chat():
+            var state = String("ready")
+            var claude = self.chat.session.task_claude()
+            if claude == TaskClaude.none:
+                state = String("ended")
+            elif claude == TaskClaude.blocked:
+                state = String("needs you")
+            elif claude == TaskClaude.working:
+                state = String("working")
+            elif claude == TaskClaude.failed:
+                state = String("failed")
+            return String("Claude chat · ") + state
         if self.tests:
             return tests_title(self.run_exited, self.run_exit_status) \
                 + self.results.title_suffix()
@@ -828,13 +919,23 @@ struct TerminalPane(Copyable, Movable):
         return displayed_title + self.results.title_suffix()
 
     def paint(mut self, mut canvas: Canvas, panel: Rect):
+        """Paint without a grammar registry, so a chat's code is only
+        colored for this one frame's cost: for tests."""
+        var registry = GrammarRegistry()
+        self.paint(canvas, panel, registry)
+        registry.release()
+
+    def paint(mut self, mut canvas: Canvas, panel: Rect, mut registry: GrammarRegistry):
         if not self.visible or panel.is_empty():
             return
         var bg = Attr(WHITE, PANE_BG)
         var painter = Painter(panel)
         painter.fill(canvas, panel, String(" "), bg)
         # A tests pane's toggle changes face with the view.
-        if len(self.dock.commands) == 0 or self.tests:
+        # Only a tmux pane's Claude session can be told apart from others.
+        var offers_chat = self.is_tmux() and not self.is_run() and self.claude_running()
+        if len(self.dock.commands) == 0 or self.tests or offers_chat != self._offered_chat:
+            self._offered_chat = offers_chat
             self.dock.commands = self.build_commands()
         # Title comes from (in order): Claude state when detected,
         # then the OSC title the child has set, then a static default.
@@ -847,6 +948,9 @@ struct TerminalPane(Copyable, Movable):
         )
         if body.is_empty():
             self.selection._last_body = Rect.empty()
+            return
+        if self.is_chat():
+            self.chat.paint(canvas, body, self.focused, registry)
             return
         # Sync the emulator's grid size to the body. Anything other
         # than a no-op here ALSO needs to push the new winsize to the
@@ -910,17 +1014,28 @@ struct TerminalPane(Copyable, Movable):
 
     # --- copy / selection delegates ------------------------------------
 
+    def selecting(self) -> Bool:
+        """A drag that has to keep getting the mouse is in flight."""
+        return self.chat.dragging() if self.is_chat() \
+            else self.selection.selection_dragging
+
     def has_selection(self) -> Bool:
+        if self.is_chat():
+            return self.chat.has_selection()
         if self._showing_results():
             return self.results.has_selection()
         return self.selection.has_selection()
 
     def selected_text(self) -> String:
+        if self.is_chat():
+            return self.chat.selected_text()
         if self._showing_results():
             return self.results.selected_text()
         return self.selection.selected_text(self._view())
 
     def copy_selection_to_clipboard(self) -> Bool:
+        if self.is_chat():
+            return self.chat.copy_selection_to_clipboard()
         if self._showing_results():
             return self.results.copy_selection_to_clipboard()
         return self.selection.copy_to_clipboard(self._view())
@@ -946,6 +1061,14 @@ struct TerminalPane(Copyable, Movable):
             if chrome_result.focus_request:
                 self.focused = True
             return True
+        if self.is_chat():
+            if not self.chat.dragging() and not panel.contains(event.pos):
+                if is_click_press(event):
+                    self.focused = False
+                return False
+            if is_click_press(event):
+                self.focused = True
+            return self.chat.handle_mouse(event)
         var delta = scrollback_bar_delta(
             self.scroll_bar, event, self._view(), self._scrollback(),
         )
@@ -1045,6 +1168,11 @@ struct TerminalPane(Copyable, Movable):
     def handle_key(mut self, event: Event) -> Bool:
         if not self.focused:
             return False
+        if self.is_chat():
+            # Cmd+W closes the pane, as below.
+            if event.key == UInt32(ord("w")) and event.mods == MOD_META:
+                return False
+            return self.chat.handle_key(event)
         if event.kind == EVENT_PASTE:
             # Bracketed paste (DECSET 2004): when the child has enabled
             # it, wrap the payload with ``ESC[200~`` / ``ESC[201~`` so

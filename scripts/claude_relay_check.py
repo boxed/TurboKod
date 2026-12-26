@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Check `tk-claude` (app/claude-relay, docs/claude-relay.md) against a
+scripted Claude (tests/fixtures/fake_claude.py), under tmp/claude_relay_check.
+
+    scripts/claude_relay_check.py             # builds the relay first
+"""
+
+import json
+import os
+import queue
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RELAY = os.path.join(ROOT, "app/claude-relay/target/release/tk-claude")
+FAKE = os.path.join(ROOT, "tests/fixtures/fake_claude.py")
+WORK = os.path.join(ROOT, "tmp/claude_relay_check")
+CONFIG = os.path.join(WORK, "claude")
+ENVIRONMENT = {"TK_CLAUDE": FAKE, "CLAUDE_CONFIG_DIR": CONFIG}
+
+
+class Viewer:
+    """One `tk-claude attach`, its events in the order they came."""
+
+    def __init__(self, session, *options, new=True):
+        create = ["--project", WORK, "--cwd", WORK] if new else []
+        self.process = subprocess.Popen(
+            [RELAY, "attach", session, *create, *options], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+            env={**os.environ, **ENVIRONMENT})
+        self.lines = queue.Queue()
+        self.numbers = []
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        for line in self.process.stdout:
+            self.lines.put(line)
+        self.lines.put(None)
+
+    def say(self, text):
+        self.send(op="say", text=text)
+
+    def send(self, **request):
+        self.process.stdin.write(json.dumps(request) + "\n")
+        self.process.stdin.flush()
+
+    def next(self, timeout=5):
+        line = self.lines.get(timeout=timeout)
+        if line is None:
+            return None
+        number, event = line.split("\t", 1)
+        if number != "-":
+            self.numbers.append(int(number))
+        return json.loads(event)
+
+    def until(self, kind, name=None):
+        """The events up to and including the first of `kind` (a type, or
+        a relay event's name)."""
+        seen = []
+        while True:
+            event = self.next()
+            assert event is not None, f"the stream ended before {kind}: {seen}"
+            seen.append(event)
+            if event["type"] == kind or (event["type"] == "relay" and event["event"] == kind):
+                return seen
+
+    def nothing_more(self):
+        time.sleep(0.3)
+        assert self.lines.empty(), self.lines.get()
+
+    def leave(self):
+        self.process.stdin.close()
+        self.process.wait(5)
+
+
+def text_of(events):
+    return [block["text"] for event in events if event["type"] == "assistant"
+            for block in event["message"]["content"] if block["type"] == "text"]
+
+
+def daemons(session):
+    out = subprocess.run(["pgrep", "-f", f"tk-claude serve {session}$"], capture_output=True, text=True).stdout
+    return [int(pid) for pid in out.split()]
+
+
+def check_two_viewers(session):
+    one = Viewer(session)
+    one.until("live")
+    one.say("hello")
+    seen = one.until("result")
+    assert text_of(seen) == ["You said: hello"], seen
+    assert any(event["type"] == "stream_event" for event in seen)
+    two = Viewer(session, new=False)
+    replayed = two.until("live")
+    assert text_of(replayed) == ["You said: hello"]
+    assert not any(event["type"] == "stream_event" for event in replayed), "a finished message isn't streamed again"
+    two.say("from the phone")
+    assert text_of(one.until("result")) == text_of(two.until("result")) == ["You said: from the phone"]
+    assert one.numbers == two.numbers == list(range(len(one.numbers)))
+    assert len(daemons(session)) == 1
+    # Only what's new for one that has the rest.
+    late = Viewer(session, "--from", str(len(one.numbers)), new=False)
+    assert [event["event"] for event in late.until("live")] == ["live"]
+    late.leave()
+    return one, two
+
+
+def check_first_answer_wins(one, two):
+    one.say("permission")
+    request = one.until("control_request")[-1]
+    assert two.until("control_request")[-1] == request
+    given = request["request"]["input"]
+    one.send(op="answer", request_id=request["request_id"], response={"behavior": "allow", "updatedInput": given})
+    two.send(op="answer", request_id=request["request_id"], response={"behavior": "deny", "message": "no"})
+    for viewer in (one, two):
+        seen = viewer.until("result")
+        assert len([event for event in seen if event.get("event") == "answered"]) == 1, seen
+    said = text_of(seen)
+    assert said in (["Behavior: allow"], ["Behavior: deny"]), said
+    one.nothing_more()
+
+
+def check_question_survives_a_viewer(session, one, two):
+    one.say("question")
+    two.until("control_request")
+    one.until("control_request")
+    late = Viewer(session, new=False)
+    pending = [event for event in late.until("live") if event["type"] == "control_request"][-1]
+    question = pending["request"]["input"]
+    late.send(op="answer", request_id=pending["request_id"], response={
+        "behavior": "allow", "updatedInput": {**question, "answers": {"Red or blue?": "Blue"}}})
+    assert text_of(late.until("result")) == ['Picked: {"Red or blue?": "Blue"}']
+    late.leave()
+    one.until("result"), two.until("result")
+
+
+def check_interrupt(session, one, two):
+    one.say("slow")
+    one.until("stream_event")
+    two.until("stream_event")
+    late = Viewer(session, new=False)
+    streamed = [event for event in late.until("live") if event["type"] == "stream_event"]
+    assert streamed[-1]["event"]["delta"]["text"] == "Still ", "joining mid-message shows its start"
+    late.leave()
+    two.send(op="interrupt")
+    one.until("result"), two.until("result")
+    one.say("permission")
+    request = one.until("control_request")[-1]
+    one.send(op="interrupt")
+    seen = one.until("result")
+    assert any(event["type"] == "control_cancel_request" for event in seen)
+    one.send(op="answer", request_id=request["request_id"], response={"behavior": "allow", "updatedInput": {}})
+    one.nothing_more()
+    two.until("result")
+
+
+def check_mode(one, two):
+    one.send(op="mode", mode="plan")
+    assert two.until("mode")[-1]["mode"] == "plan"
+    one.until("mode")
+    one.send(op="mode", mode="nonsense")
+    assert "nonsense" in two.until("refused")[-1]["message"]
+    one.until("refused")
+
+
+def check_claude_dies(one, two):
+    one.say("die")
+    ended = one.until("ended")[-1]
+    assert ended["status"] == 3 and "fell over" in ended["message"], ended
+    one.say("again")
+    assert text_of(one.until("result")) == ["You said: again"]
+    two.until("ended"), two.until("result")
+
+
+def check_daemon_killed(session, one, two):
+    count = len(one.numbers)
+    [pid] = daemons(session)
+    os.kill(pid, signal.SIGKILL)
+    for viewer in (one, two):
+        while viewer.next() is not None:
+            pass
+    back = Viewer(session, "--from", str(count), new=False)
+    seen = back.until("live")
+    assert [event["event"] for event in seen] == ["ended", "live"], seen
+    assert back.numbers == [count]
+    back.say("still there?")
+    assert text_of(back.until("result")) == ["You said: still there?"]
+    # SIGKILL to the daemon closed Claude's stdin, so the first one left too.
+    return back
+
+
+def check_stop(session, viewer):
+    viewer.send(op="stop")
+    while viewer.next() is not None:
+        pass
+    time.sleep(0.2)
+    assert not os.path.exists(session) and not daemons(session)
+
+
+def check_resume_reads_the_transcript():
+    session_id = "aaaaaaaa-0000-0000-0000-000000000001"
+    folder = os.path.join(CONFIG, "projects", "-somewhere")
+    os.makedirs(folder)
+    entries = [
+        {"type": "user", "message": {"role": "user", "content": "before compaction"}},
+        {"type": "system", "subtype": "compact_boundary"},
+        {"type": "user", "isMeta": True, "message": {"role": "user", "content": "meta"}},
+        {"type": "user", "message": {"role": "user", "content": "earlier"}},
+        {"type": "assistant", "isSidechain": True, "message": {"role": "assistant", "content": []}},
+        {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "answer"}]}},
+    ]
+    with open(os.path.join(folder, session_id + ".jsonl"), "w") as f:
+        f.writelines(json.dumps(entry) + "\n" for entry in entries)
+        f.write('{"type": "assistant", "mess')
+    session = os.path.join(WORK, "resumed")
+    viewer = Viewer(session, "--resume", session_id)
+    seen = viewer.until("live")
+    assert [event["type"] for event in seen] == ["system", "user", "assistant", "relay"], seen
+    viewer.say("more")
+    init = [event for event in viewer.until("result") if event.get("subtype") == "init"][0]
+    assert init["session_id"] == session_id and "tools" not in init
+    check_stop(session, viewer)
+
+
+def check_stop_command():
+    session = os.path.join(WORK, "stopped")
+    for kill_first in (False, True):
+        viewer = Viewer(session)
+        viewer.until("live")
+        if kill_first:
+            os.kill(daemons(session)[0], signal.SIGKILL)
+        subprocess.run([RELAY, "stop", session], check=True)
+        while viewer.next() is not None:
+            pass
+        time.sleep(0.3)
+        assert not os.path.exists(session), os.listdir(session)
+
+
+def check_orphan():
+    session = os.path.join(WORK, "orphan")
+    Viewer(session).until("live")
+    assert daemons(session)
+    shutil.rmtree(session)
+    deadline = time.time() + 12
+    while daemons(session):
+        assert time.time() < deadline, "still running without its directory"
+        time.sleep(0.1)
+
+
+def check_many_at_once():
+    """Viewers racing to start a session end up on one daemon."""
+    session = os.path.join(WORK, "race")
+    viewers = [Viewer(session) for _ in range(6)]
+    for viewer in viewers:
+        viewer.until("live")
+    assert len(daemons(session)) == 1, daemons(session)
+    viewers[0].say("hi")
+    for viewer in viewers:
+        assert text_of(viewer.until("result")) == ["You said: hi"]
+    check_stop(session, viewers[0])
+
+
+def main():
+    subprocess.run(["cargo", "build", "--release", "-q"], cwd=os.path.join(ROOT, "app/claude-relay"), check=True)
+    shutil.rmtree(WORK, ignore_errors=True)
+    os.makedirs(WORK)
+    session = os.path.join(WORK, "s")
+    try:
+        one, two = check_two_viewers(session)
+        check_first_answer_wins(one, two)
+        check_question_survives_a_viewer(session, one, two)
+        check_interrupt(session, one, two)
+        check_mode(one, two)
+        check_claude_dies(one, two)
+        check_stop(session, check_daemon_killed(session, one, two))
+        check_resume_reads_the_transcript()
+        check_many_at_once()
+        check_stop_command()
+        check_orphan()
+    finally:
+        subprocess.run(["pkill", "-f", f"tk-claude (serve|attach) {WORK}/"])
+    print("claude relay: ok")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

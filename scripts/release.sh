@@ -184,6 +184,7 @@ find "$frameworks" -name '*.dylib' -print0 | while IFS= read -r -d '' lib; do
   sign_binary "$lib"
 done
 [ -f "$contents/MacOS/tk-tui" ] && sign_binary "$contents/MacOS/tk-tui"
+sign_binary "$contents/MacOS/tk-claude"
 # ...then the bundle (which signs the main executable), with entitlements +
 # hardened runtime.
 codesign --force --options runtime --timestamp \

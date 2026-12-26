@@ -246,6 +246,19 @@ def _wrap_one_line_into(
     return cell_offset
 
 
+def wrap_range(
+    mut out: List[VisualLine], line_index: Int, line: String, lo: Int, hi: Int,
+    width: Int, hang: Int = 0,
+):
+    """Wrap bytes ``[lo, hi)`` of ``line`` at words into rows of ``width``
+    cells, the ones after the first indented ``hang`` cells: a list item's
+    under its text, a table cell's, a paragraph of a text with newlines."""
+    var cells = max(width, 1)
+    _ = _wrap_one_line_into(
+        out, line_index, line, lo, hi, cells, 0, min(hang, cells - 1), 0, True, -1,
+    )
+
+
 def wrap_lines(
     lines: List[String],
     content_w: Int,
@@ -1171,6 +1184,9 @@ struct TextLog(Copyable, Movable):
     with no newline between dots) on a single line. Discrete
     (non-streaming) appends — the IDE's own ``$ …`` console banners —
     always start and close their own row and reset this to False."""
+    var line_hangs: List[Int]
+    """Parallel to ``lines`` in a log written with ``push_rich``: how far
+    a line's wrapped rows are indented. Such a log wraps at words."""
     var _layout_w: Int
     """Content width (cells) the cached ``last_visual`` was built for,
     or -1 for "no layout, recompute" (the initial state, and what
@@ -1205,6 +1221,7 @@ struct TextLog(Copyable, Movable):
         self.last_first_visual = 0
         self.last_visible_count = 0
         self._last_line_open = False
+        self.line_hangs = List[Int]()
         self._layout_w = -1
 
     # --- mutation -------------------------------------------------------
@@ -1379,6 +1396,43 @@ struct TextLog(Copyable, Movable):
                         or self.selection.cursor_line < 0:
                     self.selection = Selection.empty()
 
+    def push_rich(
+        mut self, var line: String, attr: Attr, var runs: List[ColorRun],
+        hang: Int = 0,
+    ):
+        """Append one line as is (no SGR decoding, no trimming), wrapped at
+        words with ``hang``: for a view that lays out its own text and
+        rewrites its end (``truncate``)."""
+        self.lines.append(line^)
+        self.line_attrs.append(attr)
+        self.line_runs.append(runs^)
+        self.line_hangs.append(hang)
+        if self._layout_w >= 0:
+            self._wrap_rich(len(self.lines) - 1)
+
+    def _wrap_rich(mut self, line_index: Int):
+        wrap_range(
+            self.last_visual, line_index, self.lines[line_index], 0,
+            len(self.lines[line_index].as_bytes()), self._layout_w,
+            self.line_hangs[line_index],
+        )
+
+    def truncate(mut self, count: Int):
+        """Keep the first ``count`` lines of a ``push_rich`` log. A
+        selection reaching into the rest is dropped."""
+        if count >= len(self.lines):
+            return
+        self.lines.shrink(count)
+        self.line_attrs.shrink(count)
+        self.line_runs.shrink(count)
+        self.line_hangs.shrink(count)
+        var rows = len(self.last_visual)
+        while rows > 0 and self.last_visual[rows - 1].line_index >= count:
+            rows -= 1
+        self.last_visual.shrink(rows)
+        if self.selection.anchor_line >= count or self.selection.cursor_line >= count:
+            self.selection = Selection.empty()
+
     # --- query ----------------------------------------------------------
 
     def has_selection(self) -> Bool:
@@ -1413,9 +1467,15 @@ struct TextLog(Copyable, Movable):
         var content_w = view.b.x - view.a.x
         if content_w < 1:
             content_w = 1
+        var rich = len(self.line_hangs) > 0
         if self._layout_w != content_w:
-            self.last_visual = wrap_lines(self.lines, content_w)
             self._layout_w = content_w
+            if rich:
+                self.last_visual = List[VisualLine]()
+                for line_index in range(len(self.lines)):
+                    self._wrap_rich(line_index)
+            else:
+                self.last_visual = wrap_lines(self.lines, content_w)
         var visible = view.b.y - view.a.y
         if visible < 0:
             visible = 0
@@ -1423,6 +1483,9 @@ struct TextLog(Copyable, Movable):
         var first = self.scroll - visible + 1
         if self.autoscroll:
             first = len(self.last_visual) - visible
+        elif rich:
+            # Its end can have been rewritten shorter.
+            first = min(first, len(self.last_visual) - visible)
         if first < 0:
             first = 0
         self.last_first_visual = first

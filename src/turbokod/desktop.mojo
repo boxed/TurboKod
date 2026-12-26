@@ -274,7 +274,10 @@ from .find_symbol import (
 )
 from .symbol_index import SymbolIndex
 from .terminal import beep
-from .terminal_pane import TERMINAL_PANE_CLOSE, TerminalPane
+from .claude_session import claude_project_sessions, tmux_claude_session
+from .terminal_pane import (
+    TERMINAL_PANE_CLOSE, TERMINAL_PANE_FROM_CHAT, TERMINAL_PANE_TO_CHAT, TerminalPane,
+)
 from .tmux_session import (
     new_tmux_session_name, TESTS_RUN_TARGET, tmux_available, tmux_kind,
     tmux_kill_session, tmux_project_sessions, tmux_session_names,
@@ -660,6 +663,9 @@ comptime TERMINAL_FOCUS          = String("terminal:focus")
 # ``claude`` session instead of a bare shell prompt. Same pane
 # machinery as ``NEW``; only the spawned-shell startup command differs.
 comptime TERMINAL_CLAUDE         = String("terminal:claude")
+# A Claude session without a terminal: a pane of its own that draws the
+# conversation (``claude_view.mojo``, ``docs/claude-relay.md``).
+comptime TERMINAL_CHAT           = String("terminal:chat")
 # The Tasks panel (``tasks_pane.mojo``) on / off; ``TASKS_NEW`` (its
 # ``[New]``) is also the New task... menu item.
 comptime TASKS_TOGGLE            = String("tasks:toggle")
@@ -4528,6 +4534,9 @@ struct Desktop(Movable):
         back. A session not created yet gets it from its create command
         line instead (``tmux_attach_argv``)."""
         ref pane = self.terminal_panes[index]
+        if pane.is_chat():
+            pane.store_dock()
+            return
         if not pane.is_tmux():
             return
         tmux_set_dock(
@@ -4784,7 +4793,9 @@ struct Desktop(Movable):
 
     def _paint_slot(mut self, mut canvas: Canvas, slot: PanelSlot):
         if slot.kind == PANEL_KIND_TERMINAL:
-            self.terminal_panes[slot.index].paint(canvas, slot.rect)
+            self.terminal_panes[slot.index].paint(
+                canvas, slot.rect, self.grammar_registry,
+            )
         elif slot.kind == PANEL_KIND_DEBUG:
             self.debug_pane.paint(canvas, slot.rect)
         elif slot.kind == PANEL_KIND_FIND_RESULTS:
@@ -4849,7 +4860,7 @@ struct Desktop(Movable):
         """Whether a text-selection drag is in flight in the pty panel
         ``(kind, index)``."""
         if kind == PANEL_KIND_TERMINAL:
-            return self.terminal_panes[index].selection.selection_dragging
+            return self.terminal_panes[index].selecting()
         if kind == PANEL_KIND_TEST:
             return self.test_pane.selection.selection_dragging
         return False
@@ -8877,9 +8888,33 @@ struct Desktop(Movable):
                 dock.auto_hide = True
             elif session.auto_hide == String("0"):
                 dock.auto_hide = False
+        self._attach_claude_chats(root)
         # An auto-hide panel comes back rolled up, as it was: the editor
         # has the keyboard, and only the keyboard moving rolls one up.
         self._auto_hide_panels()
+
+    def _attach_claude_chats(mut self, root: String):
+        """A pane for each of the project's Claude chats, which go on
+        without the app as the tmux sessions do."""
+        for ref session in claude_project_sessions(root):
+            var attached = False
+            for ref pane in self.terminal_panes:
+                attached = attached or pane.chat.session.dir == session.dir
+            if attached:
+                continue
+            var pane = TerminalPane()
+            pane.cwd = root
+            pane.attach_chat(root, session.dir)
+            pane.open()
+            pane.focused = False
+            self.terminal_panes.append(pane^)
+            var at = len(self.terminal_panes) - 1
+            self._adopt_dock_default(PANEL_KIND_TERMINAL, at)
+            if len(session.dock.as_bytes()) > 0:
+                ref dock = self.terminal_panes[at].dock
+                dock.edge = dock_spec_edge(session.dock)
+                dock.home_edge = dock_spec_home(session.dock)
+                dock.auto_hide = session.auto_hide
 
     def _detach_tmux_panes(mut self):
         """Drop the panes attached to tmux sessions, leaving the sessions
@@ -8887,7 +8922,8 @@ struct Desktop(Movable):
         aren't the project's, so they stay."""
         var pane_index = 0
         while pane_index < len(self.terminal_panes):
-            if self.terminal_panes[pane_index].is_tmux():
+            if self.terminal_panes[pane_index].is_tmux() \
+                    or self.terminal_panes[pane_index].is_chat():
                 # Recorded on every move too; this catches a move made
                 # before the client had created the session.
                 self._store_terminal_dock(pane_index)
@@ -12589,6 +12625,9 @@ struct Desktop(Movable):
         if action == TERMINAL_CLAUDE:
             self._open_terminal_pane(String("claude"))
             return Optional[String]()
+        if action == TERMINAL_CHAT:
+            self._open_claude_chat()
+            return Optional[String]()
         if action == TASKS_TOGGLE:
             self.toggle_tasks_pane()
             return Optional[String]()
@@ -14447,6 +14486,12 @@ struct Desktop(Movable):
                     var removed = self.terminal_panes.pop(pane_index)
                     _ = removed
                     continue
+                if cmd == TERMINAL_PANE_TO_CHAT:
+                    self._claude_terminal_to_chat(pane_index)
+                    continue
+                if cmd == TERMINAL_PANE_FROM_CHAT:
+                    self._claude_chat_to_terminal(pane_index)
+                    continue
                 _ = self.terminal_panes[pane_index].handle_command(cmd)
             var request = self.terminal_panes[pane_index].consume_open_request()
             var url = self.terminal_panes[pane_index].consume_open_url()
@@ -15144,6 +15189,66 @@ struct Desktop(Movable):
         var at = len(self.terminal_panes) - 1
         self._focus_dock(DOCK_TERMINAL, at)
         self._key_window_for_pane(self._is_floating(self.terminal_panes[at].dock))
+
+    def _open_claude_chat(mut self, resume: String = String("")):
+        """A pane on a new Claude chat, going on from Claude's session
+        ``resume`` when given one."""
+        var pane = TerminalPane()
+        var root = self.project.value() if self.project else String("")
+        var cwd = root if self.project else getenv_value(String("HOME"))
+        pane.cwd = cwd
+        pane.start_chat(root, cwd, resume)
+        self.terminal_panes.append(pane^)
+        var at = len(self.terminal_panes) - 1
+        self._adopt_dock_default(PANEL_KIND_TERMINAL, at)
+        self.terminal_panes[at].open()
+        self._focus_dock(DOCK_TERMINAL, at)
+        self._key_window_for_pane(self._is_floating(self.terminal_panes[at].dock))
+
+    def _replace_pane(mut self, index: Int):
+        """End terminal pane ``index`` and put the last one, just opened,
+        in its place."""
+        self.terminal_panes[index].kill_session()
+        self.terminal_panes[index].close()
+        self.terminal_panes[index].release()
+        var replacement = self.terminal_panes.pop()
+        replacement.dock.edge = self.terminal_panes[index].dock.edge
+        replacement.dock.home_edge = self.terminal_panes[index].dock.home_edge
+        replacement.dock.auto_hide = self.terminal_panes[index].dock.auto_hide
+        replacement.dock.preferred_height = self.terminal_panes[index].dock.preferred_height
+        self.terminal_panes[index] = replacement^
+        self._store_terminal_dock(index)
+        self._focus_dock(DOCK_TERMINAL, index)
+
+    def _claude_terminal_to_chat(mut self, index: Int):
+        """``[Chat]``: the session of the Claude in terminal ``index``
+        goes on in a chat. Two Claudes can't share one, so not while it's
+        in the middle of something."""
+        var session = tmux_claude_session(self.terminal_panes[index].tmux_session)
+        if len(session[0].as_bytes()) == 0:
+            self._say_error(String("Can't tell which session this Claude is in"))
+            return
+        if session[1] != "idle":
+            self._say_error(String("Claude is busy: try again when it's done"))
+            return
+        # The terminal's Claude goes first: the chat resumes its session.
+        self.terminal_panes[index].kill_session()
+        self._open_claude_chat(session[0])
+        self._replace_pane(index)
+
+    def _claude_chat_to_terminal(mut self, index: Int):
+        """``[Open in terminal]``: the chat's session goes on in Claude's
+        own interface."""
+        if self.terminal_panes[index].chat.session.busy:
+            self._say_error(String("Claude is busy: try again when it's done"))
+            return
+        var command = String("claude")
+        var session_id = self.terminal_panes[index].chat.session.session_id
+        if len(session_id.as_bytes()) > 0:
+            command += " --resume " + session_id
+        self.terminal_panes[index].kill_session()
+        self._open_terminal_pane(command)
+        self._replace_pane(index)
 
     def _debug_pane_commands_state(self) -> Int:
         """Which strip ``_build_debug_pane_commands`` builds: a code per

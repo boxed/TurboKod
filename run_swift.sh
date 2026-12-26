@@ -20,6 +20,7 @@ tk_tui=".build/tk_tui"
 mkdir -p .build
 
 ensure_shim run_swift || exit 1
+ensure_relay run_swift || exit 1
 
 # Build the Mojo logic shared-lib when any Mojo source changed, or the
 # toolchain did (a Mojo bump rewrites ``pixi.lock``; without it the stale
@@ -112,6 +113,9 @@ cp "$swift_binary" "$contents/MacOS/TurboKod"
 # The terminal frontend, launched by the ``tk`` CLI helper (and over SSH).
 # It rpath-loads the same Contents/Frameworks/libturbokod.dylib as the Swift host.
 cp "$tk_tui" "$contents/MacOS/tk-tui"
+# Replaced, not written over: a chat's relay may be running from it.
+rm -f "$contents/MacOS/tk-claude"
+cp "$RELAY_BIN" "$contents/MacOS/tk-claude"
 # Embed the Mojo dylib so the .app is self-contained for it. The Swift
 # binary's rpath ``@executable_path/../Frameworks`` resolves to this
 # location regardless of where the .app is launched from.
@@ -128,6 +132,7 @@ cp app/assets/TurboKodVGA16x32.ttf "$resources/TurboKodVGA16x32.ttf"
 # every assembly is cheap (<100 ms) and makes the bundle always runnable.
 codesign --force --sign - "$frameworks/libturbokod.dylib" 2>/dev/null
 codesign --force --sign - "$contents/MacOS/tk-tui" 2>/dev/null
+codesign --force --sign - "$contents/MacOS/tk-claude" 2>/dev/null
 codesign --force --sign - "$app_dir" 2>/dev/null
 
 # ``TURBOKOD_BUILD_ONLY=1`` skips the launch — used by ``make app`` so

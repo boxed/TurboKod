@@ -184,7 +184,7 @@ def test_intellij_language_injection_unknown_language_no_op() raises:
     """A marker pointing at a language we don't have a grammar for
     is a silent no-op — the host grammar's highlights stay
     untouched. ``language=brainfuck`` has no entry in
-    ``_ext_for_language``, so the body keeps its plain Python
+    ``language_extension``, so the body keeps its plain Python
     string color."""
     var lines = string_list(
         String("# language=brainfuck"),
@@ -1953,6 +1953,15 @@ def test_install_runner_last_lines_picks_tail_skipping_blanks() raises:
     assert_equal(blanks[1], String("second"))
 
 
+def _wait_for_install(mut runner: InstallRunner, mut result: Optional[InstallResult]):
+    """Tick until the child has exited. By the clock: a number of ticks can
+    pass before a busy machine has even started it."""
+    var deadline = monotonic_ms() + 5000
+    while not result and monotonic_ms() < deadline:
+        result = runner.tick()
+        _ = external_call["usleep", Int32](UInt32(1000))
+
+
 def test_install_runner_runs_sh_command_to_completion() raises:
     """End-to-end: spawn ``sh -c "echo hello"`` via the runner and tick
     until the child reaps. The returned ``InstallResult`` should carry
@@ -1965,10 +1974,7 @@ def test_install_runner_runs_sh_command_to_completion() raises:
     var result_opt: Optional[InstallResult] = Optional[InstallResult]()
     # ``echo`` takes microseconds; the loop ceiling exists only to bound
     # the test if something goes wrong in the spawn / reap path.
-    for _ in range(2000):
-        result_opt = r.tick()
-        if result_opt:
-            break
+    _wait_for_install(r, result_opt)
     assert_true(Bool(result_opt))
     var result = result_opt.value()
     assert_true(result.ok())
@@ -1991,10 +1997,7 @@ def test_install_runner_failure_carries_nonzero_exit() raises:
     var r = InstallRunner()
     r.start(String("fail-smoke"), String("exit 7"))
     var result_opt: Optional[InstallResult] = Optional[InstallResult]()
-    for _ in range(200):
-        result_opt = r.tick()
-        if result_opt:
-            break
+    _wait_for_install(r, result_opt)
     assert_true(Bool(result_opt))
     var result = result_opt.value()
     assert_false(result.ok())

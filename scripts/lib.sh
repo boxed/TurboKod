@@ -56,6 +56,25 @@ ensure_shim() {
   fi
 }
 
+# The relay that runs Claude for the chat panes (docs/claude-relay.md): a
+# program of its own, started by the app, so nothing links it.
+RELAY_CRATE="app/claude-relay"
+RELAY_BIN="$RELAY_CRATE/target/release/tk-claude"
+ensure_relay() {
+  if [ -f "$RELAY_BIN" ] \
+      && ! find "$RELAY_CRATE/src" "$RELAY_CRATE/Cargo.toml" "$RELAY_CRATE/Cargo.lock" \
+      -newer "$RELAY_BIN" -print -quit 2>/dev/null | grep -q .; then
+    return 0
+  fi
+  echo "[$1] building the Claude relay -> $RELAY_BIN" >&2
+  if ! ( cd "$RELAY_CRATE" && cargo build --release ); then
+    echo "[$1] Claude relay build failed" >&2
+    return 1
+  fi
+  # cargo leaves an up-to-date binary's date alone.
+  touch "$RELAY_BIN"
+}
+
 # The cached binary ``run.sh`` builds for entry point ``$1`` (an absolute
 # path): basename + short hash of the path, so two files with the same
 # basename in different dirs don't clobber each other's binary.

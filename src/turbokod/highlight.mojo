@@ -2613,7 +2613,7 @@ def _scan_single_string(
     ))
 
 
-def _ext_for_language(language: String) -> String:
+def language_extension(language: String) -> String:
     """Map an IntelliJ language name to the file extension our
     grammar registry keys on. Empty string means "we don't have a
     grammar bundled for this language" — the marker becomes a
@@ -2681,7 +2681,7 @@ def embedded_language_extensions(lines: List[String]) -> List[String]:
         var marker_opt = _find_language_marker(lines[line_index])
         if not marker_opt:
             continue
-        var ext = _ext_for_language(marker_opt.value().language)
+        var ext = language_extension(marker_opt.value().language)
         if len(ext.as_bytes()) == 0:
             continue
         var already = False
@@ -2703,7 +2703,7 @@ def _inject_grammar(
     that overlap the body so the injected
     grammar's colors aren't muddied by the host's string-attr paint
     underneath."""
-    var ext = _ext_for_language(language)
+    var ext = language_extension(language)
     if len(ext.as_bytes()) == 0:
         return
     var resolved = _resolve_grammar_path(ext, registry)

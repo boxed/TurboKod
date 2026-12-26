@@ -511,6 +511,13 @@ struct LspProcess(Copyable, Movable):
             return
         self._try_flush_writes()
 
+    def write_raw_line(mut self, line: String):
+        """Queue ``line`` and a newline for the child's stdin, unframed:
+        for a child that reads JSON lines (``LineStream``)."""
+        append_string_bytes(self._pending_write, line)
+        append_string_bytes(self._pending_write, "\n")
+        self._try_flush_writes()
+
     def _try_flush_writes(mut self):
         """Drain ``_pending_write`` via non-blocking ``write(2)`` until
         either the queue is empty or the kernel returns < 0 (EAGAIN /

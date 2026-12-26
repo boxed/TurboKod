@@ -1,0 +1,458 @@
+//! The daemon: one Claude process, its log, and whoever is looking.
+
+use crate::{events, history};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::PermissionsExt;
+use std::os::unix::io::AsRawFd;
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::time::{Duration, Instant};
+
+/// How long without anything happening before checking there's still a
+/// session to serve.
+const ORPHAN_CHECK: Duration = Duration::from_secs(5);
+
+/// Everything that happens reaches one thread through one channel, so
+/// events have one order and the state needs no locks.
+enum Message {
+    Joined(u64, UnixStream),
+    Said(u64, Vec<u8>),
+    Left(u64),
+    /// A line from the Claude process of that number (`Session::run`).
+    Claude(u64, Vec<u8>),
+    ClaudeEnded(u64),
+}
+
+struct Session {
+    dir: PathBuf,
+    meta: Value,
+    log: Vec<String>,
+    log_file: std::fs::File,
+    /// Streamed text since the last whole message, for a viewer that
+    /// attaches in the middle of one.
+    streaming: Vec<String>,
+    viewers: BTreeMap<u64, Sender<String>>,
+    /// Permission prompts and questions nobody has answered: their ids.
+    pending: Vec<String>,
+    claude: Option<(Child, ChildStdin)>,
+    /// Which Claude process this is; a line from an older one is ignored.
+    run: u64,
+    next_request: u64,
+    /// Mode and model changes Claude hasn't confirmed: request id, and what
+    /// to log once it has.
+    changing: Vec<(String, Value)>,
+    outbox: Sender<Message>,
+}
+
+pub fn run(dir: &Path) -> Result<(), String> {
+    let text = std::fs::read_to_string(dir.join("meta.json")).map_err(|e| format!("meta.json: {e}"))?;
+    let meta: Value = serde_json::from_str(&text).map_err(|e| format!("meta.json: {e}"))?;
+
+    // One daemon a session, however many viewers start it at once.
+    let lock = std::fs::File::create(dir.join("lock")).map_err(|e| e.to_string())?;
+    if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+        return Ok(());
+    }
+    let socket = dir.join("sock");
+    let _ = std::fs::remove_file(&socket);
+
+    let (outbox, inbox) = channel();
+    let mut session = Session::load(dir, meta, outbox.clone())?;
+    let listener = UnixListener::bind(&socket).map_err(|e| format!("{}: {e}", socket.display()))?;
+    let _ = std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600));
+    std::thread::spawn(move || {
+        for (index, stream) in listener.incoming().flatten().enumerate() {
+            accept(index as u64, stream, &outbox);
+        }
+    });
+    session.begin();
+    session.serve(inbox);
+    Ok(())
+}
+
+fn accept(id: u64, stream: UnixStream, outbox: &Sender<Message>) {
+    let Ok(reader) = stream.try_clone() else { return };
+    let _ = outbox.send(Message::Joined(id, stream));
+    let outbox = outbox.clone();
+    std::thread::spawn(move || {
+        for line in BufReader::new(reader).split(b'\n').map_while(Result::ok) {
+            let _ = outbox.send(Message::Said(id, line));
+        }
+        let _ = outbox.send(Message::Left(id));
+    });
+}
+
+impl Session {
+    fn load(dir: &Path, mut meta: Value, outbox: Sender<Message>) -> Result<Session, String> {
+        let path = dir.join("log.jsonl");
+        let mut log: Vec<String> = std::fs::read_to_string(&path).unwrap_or_default()
+            .lines().filter(|line| serde_json::from_str::<Value>(line).is_ok()).map(String::from).collect();
+        let started = !log.is_empty();
+        if !started {
+            if let Some(transcript) = history::transcript(&claude_home(), meta["session"].as_str().unwrap_or("")) {
+                log = history::read(&transcript).iter().map(Value::to_string).collect();
+            } else {
+                // Nothing was ever said in it: Claude can't resume that.
+                meta["session"] = "".into();
+            }
+        }
+        // Written whole: a line cut off by a crash goes.
+        let mut text = log.join("\n");
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        std::fs::write(&path, text).map_err(|e| e.to_string())?;
+        let log_file = std::fs::OpenOptions::new().append(true).open(&path).map_err(|e| e.to_string())?;
+        let mut session = Session {
+            dir: dir.to_path_buf(), meta, log, log_file, streaming: Vec::new(), viewers: BTreeMap::new(),
+            pending: Vec::new(), claude: None, run: 0, next_request: 1,
+            changing: Vec::new(), outbox,
+        };
+        if started {
+            // The last daemon went (a restart of the Mac): so did its
+            // Claude, and whatever that was asking.
+            session.keep(events::relay("ended", &[("restarted", true.into())]));
+        }
+        Ok(session)
+    }
+
+    /// A new session's Claude starts at once; one with a conversation when
+    /// it's next spoken to, so reopening a project full of old ones starts
+    /// no processes.
+    fn begin(&mut self) {
+        let prompt = self.meta["prompt"].as_str().unwrap_or("").to_string();
+        if !self.log.is_empty() {
+            return;
+        }
+        if prompt.is_empty() {
+            self.start_claude();
+        } else {
+            self.say(&prompt);
+        }
+    }
+
+    fn serve(&mut self, inbox: Receiver<Message>) {
+        loop {
+            let message = match inbox.recv_timeout(ORPHAN_CHECK) {
+                Ok(message) => message,
+                // Its directory deleted: nobody can reach this any more.
+                Err(_) if !self.dir.join("meta.json").exists() => {
+                    self.stop();
+                    return;
+                }
+                Err(_) => continue,
+            };
+            match message {
+                Message::Joined(id, stream) => {
+                    let (sender, lines) = channel::<String>();
+                    self.viewers.insert(id, sender);
+                    std::thread::spawn(move || write_lines(stream, lines));
+                }
+                Message::Left(id) => {
+                    self.viewers.remove(&id);
+                }
+                Message::Said(id, line) => {
+                    let Ok(request) = serde_json::from_slice::<Value>(&line) else { continue };
+                    if request["op"] == "stop" {
+                        self.stop();
+                        return;
+                    }
+                    self.asked(id, &request);
+                }
+                Message::Claude(run, line) if run == self.run => {
+                    if let Ok(event) = serde_json::from_slice::<Value>(&line) {
+                        self.heard(event);
+                    }
+                }
+                Message::ClaudeEnded(run) if run == self.run => self.claude_ended(),
+                _ => {}
+            }
+        }
+    }
+
+    // --- viewers ---------------------------------------------------------
+
+    fn send(&mut self, line: String) {
+        self.viewers.retain(|_, viewer| viewer.send(line.clone()).is_ok());
+    }
+
+    /// Log `event` and show it to everyone.
+    fn keep(&mut self, event: Value) {
+        let text = event.to_string();
+        let line = format!("{}\t{text}", self.log.len());
+        let _ = self.log_file.write_all(format!("{text}\n").as_bytes());
+        self.log.push(text);
+        self.send(line);
+    }
+
+    fn pass(&mut self, event: Value) {
+        self.send(format!("-\t{event}"));
+    }
+
+    fn replay(&mut self, id: u64, from: usize) {
+        let Some(viewer) = self.viewers.get(&id) else { return };
+        for (index, event) in self.log.iter().enumerate().skip(from) {
+            let _ = viewer.send(format!("{index}\t{event}"));
+        }
+        for event in &self.streaming {
+            let _ = viewer.send(format!("-\t{event}"));
+        }
+        let live = events::relay("live", &[("next", self.log.len().into())]);
+        let _ = viewer.send(format!("-\t{live}"));
+    }
+
+    fn asked(&mut self, id: u64, request: &Value) {
+        match request["op"].as_str().unwrap_or("") {
+            "attach" => self.replay(id, request["from"].as_u64().unwrap_or(0) as usize),
+            "say" => {
+                let text = request["text"].as_str().unwrap_or("").to_string();
+                if !text.trim().is_empty() {
+                    self.say(&text);
+                }
+            }
+            "answer" => self.answer(request),
+            "interrupt" => {
+                self.control(json!({"subtype": "interrupt"}));
+            }
+            // Kept by the process, so there has to be one.
+            "model" | "mode" => {
+                if self.claude.is_none() {
+                    self.start_claude();
+                }
+                let (name, subtype) = if request["op"] == "model" {
+                    ("model", "set_model")
+                } else {
+                    ("mode", "set_permission_mode")
+                };
+                let id = self.control(json!({"subtype": subtype, name: request[name]}));
+                self.changing.push((id, events::relay(name, &[(name, request[name].clone())])));
+            }
+            _ => {}
+        }
+    }
+
+    fn say(&mut self, text: &str) {
+        if self.claude.is_none() {
+            self.start_claude();
+        }
+        self.keep(events::relay("said", &[("text", text.into())]));
+        self.tell(json!({"type": "user", "message": {"role": "user", "content": text}}));
+    }
+
+    /// The first answer to a prompt is the answer; one from another screen
+    /// that was about to be told it's gone is ignored.
+    fn answer(&mut self, request: &Value) {
+        let id = request["request_id"].as_str().unwrap_or("");
+        let Some(index) = self.pending.iter().position(|pending| pending == id) else { return };
+        self.pending.remove(index);
+        let response = &request["response"];
+        self.tell(json!({"type": "control_response", "response": {
+            "subtype": "success", "request_id": id, "response": response}}));
+        self.keep(events::relay("answered", &[
+            ("request_id", id.into()), ("behavior", response["behavior"].clone())]));
+    }
+
+    fn control(&mut self, request: Value) -> String {
+        let id = format!("relay-{}", self.next_request);
+        self.next_request += 1;
+        self.tell(json!({"type": "control_request", "request_id": id, "request": request}));
+        id
+    }
+
+    // --- Claude ----------------------------------------------------------
+
+    fn tell(&mut self, message: Value) {
+        if let Some((_, stdin)) = &mut self.claude {
+            // A dead process: `ClaudeEnded` follows.
+            let _ = stdin.write_all(format!("{message}\n").as_bytes()).and_then(|_| stdin.flush());
+        }
+    }
+
+    fn heard(&mut self, event: Value) {
+        let kind = event["type"].as_str().unwrap_or("");
+        let id = event["request_id"].as_str().unwrap_or("").to_string();
+        if kind == "control_request" {
+            if event["request"]["subtype"] != "can_use_tool" {
+                self.tell(json!({"type": "control_response", "response": {
+                    "subtype": "error", "request_id": id, "error": "not supported"}}));
+                return;
+            }
+            self.pending.push(id);
+        } else if kind == "control_response" {
+            let response = &event["response"];
+            let Some(index) = self.changing.iter().position(|(id, _)| response["request_id"] == id.as_str()) else {
+                return;
+            };
+            let (_, change) = self.changing.remove(index);
+            if response["subtype"] == "success" {
+                self.keep(change);
+            } else {
+                self.pass(events::relay("refused", &[("message", response["error"].clone())]));
+            }
+            return;
+        } else if kind == "control_cancel_request" {
+            self.pending.retain(|pending| *pending != id);
+        } else if event["subtype"] == "init" {
+            self.note_session(&event);
+        }
+        match events::keep(&event) {
+            events::Keep::Log => {
+                if kind == "assistant" || kind == "result" {
+                    self.streaming.clear();
+                }
+                self.keep(events::slim(&event));
+            }
+            events::Keep::Transient => {
+                if kind == "stream_event" {
+                    let inner = json!({"type": "stream_event", "event": event["event"]});
+                    self.streaming.push(inner.to_string());
+                    self.pass(inner);
+                } else {
+                    self.pass(event);
+                }
+            }
+            events::Keep::Drop => {}
+        }
+    }
+
+    /// Remember Claude's own session id, which `--resume` takes; `/clear`
+    /// starts a new one.
+    fn note_session(&mut self, init: &Value) {
+        if init["session_id"].is_string() && init["session_id"] != self.meta["session"] {
+            self.meta["session"] = init["session_id"].clone();
+            let temporary = self.dir.join("meta.new");
+            if std::fs::write(&temporary, self.meta.to_string()).is_ok() {
+                let _ = std::fs::rename(&temporary, self.dir.join("meta.json"));
+            }
+        }
+    }
+
+    fn start_claude(&mut self) {
+        self.run += 1;
+        match spawn_claude(&self.meta) {
+            Ok(mut child) => {
+                let stdin = child.stdin.take().unwrap();
+                let stdout = child.stdout.take().unwrap();
+                let (run, outbox) = (self.run, self.outbox.clone());
+                std::thread::spawn(move || {
+                    for line in BufReader::new(stdout).split(b'\n').map_while(Result::ok) {
+                        let _ = outbox.send(Message::Claude(run, line));
+                    }
+                    let _ = outbox.send(Message::ClaudeEnded(run));
+                });
+                self.claude = Some((child, stdin));
+                self.control(json!({"subtype": "initialize"}));
+            }
+            Err(e) => self.keep(events::relay("ended", &[("message", format!("Can't start Claude: {e}").into())])),
+        }
+    }
+
+    fn claude_ended(&mut self) {
+        let Some((mut child, stdin)) = self.claude.take() else { return };
+        drop(stdin);
+        let status = child.wait().ok().and_then(|status| status.code()).unwrap_or(-1);
+        self.pending.clear();
+        self.changing.clear();
+        self.streaming.clear();
+        let mut fields = vec![("status", status.into())];
+        if status != 0 {
+            let said = std::fs::read_to_string(self.dir.join("claude.log")).unwrap_or_default();
+            let last: Vec<&str> = said.trim().lines().rev().take(5).collect();
+            fields.push(("message", last.into_iter().rev().collect::<Vec<_>>().join("\n").into()));
+        }
+        self.keep(events::relay("ended", &fields));
+    }
+
+    /// The user closed the session: end Claude and forget the log. Claude's
+    /// own transcript stays, so `claude --resume` still finds it.
+    fn stop(&mut self) {
+        if let Some((mut child, stdin)) = self.claude.take() {
+            drop(stdin);
+            let group = -(child.id() as i32);
+            unsafe { libc::kill(group, libc::SIGTERM) };
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while matches!(child.try_wait(), Ok(None)) {
+                if Instant::now() > deadline {
+                    unsafe { libc::kill(group, libc::SIGKILL) };
+                    let _ = child.wait();
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        forget(&self.dir);
+    }
+}
+
+/// Delete a session's directory: our files, and it when that emptied it.
+pub fn forget(dir: &Path) {
+    for name in ["sock", "log.jsonl", "meta.json", "meta.new", "claude.log", "daemon.log", "lock", "dock"] {
+        let _ = std::fs::remove_file(dir.join(name));
+    }
+    let _ = std::fs::remove_dir(dir);
+}
+
+fn write_lines(mut stream: UnixStream, lines: Receiver<String>) {
+    for mut line in lines {
+        line.push('\n');
+        if stream.write_all(line.as_bytes()).is_err() {
+            break;
+        }
+    }
+    let _ = stream.shutdown(std::net::Shutdown::Both);
+}
+
+fn claude_home() -> PathBuf {
+    match std::env::var_os("CLAUDE_CONFIG_DIR") {
+        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
+        _ => PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".claude"),
+    }
+}
+
+/// Claude from the user's login shell, whose PATH finds it (and the tools
+/// Claude runs) when the app was started from the Dock. `TK_CLAUDE` names
+/// another program instead (tests).
+fn spawn_claude(meta: &Value) -> std::io::Result<Child> {
+    let session = meta["session"].as_str().unwrap_or("");
+    let mut args: Vec<&str> = vec![
+        "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+        "--include-partial-messages", "--permission-prompt-tool", "stdio",
+    ];
+    if !session.is_empty() {
+        args.extend(["--resume", session]);
+    }
+    let mut command = match std::env::var("TK_CLAUDE") {
+        Ok(program) if !program.is_empty() => Command::new(program),
+        _ => {
+            let shell = std::env::var("SHELL").ok().filter(|s| !s.is_empty()).unwrap_or("/bin/sh".into());
+            let fish = shell.ends_with("/fish");
+            let mut command = Command::new(&shell);
+            command.args(["-l", "-c"]);
+            // The arguments stay arguments, so none needs quoting.
+            command.arg(if fish { "exec claude $argv" } else { "exec claude \"$@\"" });
+            if !fish {
+                command.arg("claude");
+            }
+            command
+        }
+    };
+    let dir = std::env::args_os().nth(2).unwrap_or_default();
+    command.args(args)
+        .current_dir(meta["cwd"].as_str().unwrap_or("/"))
+        .stdin(Stdio::piped()).stdout(Stdio::piped())
+        .stderr(std::fs::File::create(Path::new(&dir).join("claude.log"))?);
+    // An app started from inside a Claude session hands its variables on;
+    // this one is nobody's child.
+    for name in ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION",
+                 "CLAUDE_CODE_EXECPATH", "CLAUDE_CODE_SSE_PORT"] {
+        command.env_remove(name);
+    }
+    // A group of its own, so stopping it takes the tools it runs along.
+    command.process_group(0);
+    command.spawn()
+}

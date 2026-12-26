@@ -1,0 +1,22 @@
+[package]
+name = "tk-claude"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+# The relay that keeps a Claude session running and shows it to every
+# viewer (docs/claude-relay.md). A binary of its own, not part of the shim:
+# it outlives the app, and the phone runs it over SSH.
+[[bin]]
+name = "tk-claude"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[profile.release]
+lto           = "thin"
+codegen-units = 1
+strip         = true
+panic         = "abort"
