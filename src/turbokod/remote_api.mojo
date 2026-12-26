@@ -259,7 +259,9 @@ def _terminal_seen(desks: List[Int], session: String) raises -> JsonValue:
 def _claude_sessions(desks: List[Int]) -> JsonValue:
     """Every Claude pane in every window, wherever it is in the project:
     the phone's "Needs you" list. Only tmux-backed panes, which are the
-    ones a client can answer through (``tmux send-keys``)."""
+    ones a client can answer through (``tmux send-keys``). ``unseen`` is
+    the pane's pings nobody has looked at: a Claude that went back to
+    waiting is news until then, and only then."""
     var out = json_array()
     for ref desk in desks:
         ref desktop = _desk(desk)[]
@@ -278,6 +280,7 @@ def _claude_sessions(desks: List[Int]) -> JsonValue:
             object.put(String("group"), json_str(desktop.task_group()))
             object.put(String("session"), json_str(pane.tmux_session))
             object.put(String("claude"), json_str(claude.name()))
+            object.put(String("unseen"), json_int(pane.dock.attention_unseen))
             out.append_owned(object^)
     return out^
 

@@ -6,6 +6,7 @@ from std.ffi import external_call
 from std.sys import size_of
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
+from turbokod.claude_detect import CLAUDE_WAITING
 from turbokod.colors import PANE_BG
 from turbokod.desktop import Desktop
 from turbokod.file_io import delete_path, join_path, parent_path, read_file, stat_file, write_file
@@ -417,6 +418,41 @@ def test_claude_sessions_lists_none_without_claude_panes() raises:
     var result = _result(desks, String("{\"id\": 1, \"op\": \"claude_sessions\"}"))
     assert_true(result.is_array())
     assert_equal(result.array_len(), 0)
+    _free_desktop(handle)
+
+
+def test_claude_sessions_say_which_pinged() raises:
+    """A Claude pane's unseen pings are in its row of ``claude_sessions``:
+    a Claude waiting since before anyone looked isn't "Needs you", one
+    that just finished a turn is, until ``terminal_seen``. Skipped
+    without tmux."""
+    if not tmux_available():
+        print("SKIP: tmux is not installed")
+        return
+    var root = _project(String("remote_claude_pinged"))
+    var handle = _heap_desktop()
+    _desk(handle)[].config.terminal_tmux = True
+    _desk(handle)[].open_project(root)
+    var desks = List[Int]()
+    desks.append(handle)
+    _desk(handle)[]._open_terminal_pane(String("cat"))
+    _desk(handle)[].terminal_panes[0]._claude_title_state = CLAUDE_WAITING
+    var session = _desk(handle)[].terminal_panes[0].tmux_session
+    var request = String("{\"id\": 1, \"op\": \"claude_sessions\"}")
+    var sessions = _result(desks, request)
+    assert_equal(sessions.array_len(), 1)
+    assert_equal(json_get_string(sessions.arr_v[0], String("claude")), String("idle"))
+    assert_equal(json_get_int(sessions.arr_v[0], String("unseen"), -1), 0)
+    _desk(handle)[].terminal_panes[0].attention_events = 1
+    _ = _desk(handle)[].take_attention_events()
+    sessions = _result(desks, request)
+    assert_equal(json_get_int(sessions.arr_v[0], String("unseen"), -1), 1)
+    _ = _result(
+        desks, String("{\"id\": 2, \"op\": \"terminal_seen\", \"session\": ") + _q(session) + "}",
+    )
+    sessions = _result(desks, request)
+    assert_equal(json_get_int(sessions.arr_v[0], String("unseen"), -1), 0)
+    _ = tmux_kill_session(session)
     _free_desktop(handle)
 
 

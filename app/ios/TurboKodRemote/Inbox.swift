@@ -131,11 +131,15 @@ final class Inbox: ObservableObject {
                   let sessions = try? await remote.claudeSessions() else { continue }
             // One nothing was said in waits for nobody.
             talks += await remote.chats().filter { !$0.title.isEmpty }.map { (connection, $0) }
-            let need = sessions.filter { $0.claude != "working" }
+            let need = sessions.filter { needsYou($0.claude, unseen: $0.unseen ?? 0) }
             let panes = await ClaudePanes.capture(connection, need.map(\.session))
             for s in sessions {
                 let card = ClaudeCard(hostDisplayName: connection.host.displayName, session: s, lines: panes[s.session] ?? [])
-                if s.claude == "working" { busy.append(card) } else { waiting.append(card) }
+                if s.claude == "working" {
+                    busy.append(card)
+                } else if needsYou(s.claude, unseen: s.unseen ?? 0) {
+                    waiting.append(card)
+                }
             }
         }
         waiting.sort { waitingRank($0.session.claude) < waitingRank($1.session.claude) }
@@ -167,7 +171,7 @@ struct InboxSection: View {
 
     var body: some View {
         Group {
-            let waitingChats = chats.filter { $0.chat.claude != "working" }
+            let waitingChats = chats.filter { needsYou($0.chat.claude, unseen: $0.chat.unseen) }
             let workingChats = chats.filter { $0.chat.claude == "working" }
             if !cards.isEmpty || !waitingChats.isEmpty {
                 Section("Needs you") {

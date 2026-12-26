@@ -57,6 +57,14 @@ func waitingRank(_ claude: String) -> Int {
     ["blocked", "failed", "idle"].firstIndex(of: claude) ?? 3
 }
 
+/// Whether Claude, doing `claude` with `unseen` pings, is "Needs you": it
+/// asks something, or its turn ended (finished or failed) and nobody has
+/// looked since. One waiting that the user has seen is theirs to pick up
+/// when they like, not news.
+func needsYou(_ claude: String, unseen: Int) -> Bool {
+    claude == "blocked" || ((claude == "idle" || claude == "failed") && unseen > 0)
+}
+
 struct EditorInfo: Decodable, Identifiable, Hashable {
     var path: String
     var dirty: Bool
@@ -89,6 +97,9 @@ struct ClaudeSession: Decodable, Hashable {
     var session: String
     /// `idle`, `working`, `blocked` or `failed`.
     var claude: String
+    /// Its pings nobody has looked at, on the Mac or here (nil from a Mac
+    /// that doesn't say).
+    var unseen: Int?
 }
 
 /// Where Claude is, in a project the Mac has open: a terminal or a chat;
