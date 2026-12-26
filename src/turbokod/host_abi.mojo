@@ -103,12 +103,12 @@ def pack_cells(imm cells: List[Cell], count: Int, out_ptr: Int, cap: Int) -> Int
             w2 = UInt32(0xFFFFFFFF)
         else:
             w2 = UInt32(Int(attr.underline_color))
-        out[unsafe_offset=base] = UInt32(cp) | (UInt32(Int(cell.font) & 0x7) << 21) \
+        out.unsafe_offset(base)[] = UInt32(cp) | (UInt32(Int(cell.font) & 0x7) << 21) \
             | (UInt32(cell.width & 0x3) << 24) | (UInt32(Int(cell.sub) & 0x3F) << 26)
-        out[unsafe_offset=base + 1] = w1
-        out[unsafe_offset=base + 2] = w2
-        out[unsafe_offset=base + 3] = attr.fg_rgb
-        out[unsafe_offset=base + 4] = attr.bg_rgb
+        out.unsafe_offset(base + 1)[] = w1
+        out.unsafe_offset(base + 2)[] = w2
+        out.unsafe_offset(base + 3)[] = attr.fg_rgb
+        out.unsafe_offset(base + 4)[] = attr.bg_rgb
     return n
 
 

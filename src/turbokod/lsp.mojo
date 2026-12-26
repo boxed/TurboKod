@@ -127,8 +127,8 @@ def build_argv_buffer(args: List[String]) -> ArgvBuffer:
     var pointers = alloc_zero_buffer(pointer_count * 8)
     var pointer_bytes = pointers.unsafe_ptr().unsafe_bitcast[Int]()
     for argument_index in range(len(args)):
-        pointer_bytes[unsafe_offset=argument_index] = Int(blob.unsafe_ptr()) + offsets[argument_index]
-    pointer_bytes[unsafe_offset=len(args)] = 0
+        pointer_bytes.unsafe_offset(argument_index)[] = Int(blob.unsafe_ptr()) + offsets[argument_index]
+    pointer_bytes.unsafe_offset(len(args))[] = 0
     return ArgvBuffer(blob^, pointers^)
 
 

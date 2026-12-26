@@ -848,7 +848,7 @@ def _one_cell_run(
             break  # the loop below finds which of these 32 it is
         offset += _SIMD_WIDTH
     while offset < hi:
-        var c = p[unsafe_offset=offset]
+        var c = p.unsafe_offset(offset)[]
         if c >= 0x80 or (tabs_expand and c == 0x09):
             return offset
         offset += 1

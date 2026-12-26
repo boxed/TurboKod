@@ -90,7 +90,7 @@ def tk_ios_core_set_palette(core: Int, rgb_ptr: Int, n: Int) abi("C"):
         return
     var p = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=rgb_ptr)
     for slot in range(min(n, 256)):
-        _core(core)[].palette[slot] = p[unsafe_offset=slot]
+        _core(core)[].palette[slot] = p.unsafe_offset(slot)[]
 
 
 @export
@@ -294,7 +294,7 @@ def tk_ios_doc_selection(doc: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     if len(bytes) <= cap:
         var out = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
         for offset in range(len(bytes)):
-            out[unsafe_offset=offset] = bytes[offset]
+            out.unsafe_offset(offset)[] = bytes[offset]
     return len(bytes)
 
 
@@ -344,9 +344,9 @@ def tk_ios_doc_paint(
                 else _rgb(palette, a.fg)
             var bg = a.bg_rgb if (a.color_mode & BG_TRUECOLOR) != 0 \
                 else _rgb(palette, a.bg)
-            out[unsafe_offset=slot] = UInt32(cp)
-            out[unsafe_offset=slot + 1] = fg
-            out[unsafe_offset=slot + 2] = bg
-            out[unsafe_offset=slot + 3] = UInt32(a.style) | (UInt32(cell.width) << 8)
+            out.unsafe_offset(slot)[] = UInt32(cp)
+            out.unsafe_offset(slot + 1)[] = fg
+            out.unsafe_offset(slot + 2)[] = bg
+            out.unsafe_offset(slot + 3)[] = UInt32(a.style) | (UInt32(cell.width) << 8)
             slot += 4
     return rows

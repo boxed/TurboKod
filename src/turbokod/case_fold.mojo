@@ -132,7 +132,7 @@ def is_ascii(bytes: Span[UInt8, _]) -> Bool:
         offset += FOLD_W
     var acc = acc_v.reduce_or()
     while offset < length:
-        acc |= p[unsafe_offset=offset]
+        acc |= p.unsafe_offset(offset)[]
         offset += 1
     return (acc & 0x80) == 0
 
@@ -157,9 +157,9 @@ def fold_ascii_into(bytes: Span[UInt8, _], mut out: List[UInt8]) -> Bool:
         offset += FOLD_W
     var acc = acc_v.reduce_or()
     while offset < length:
-        var c = src[unsafe_offset=offset]
+        var c = src.unsafe_offset(offset)[]
         acc |= c
-        dst[unsafe_offset=offset] = fold_byte(c)
+        dst.unsafe_offset(offset)[] = fold_byte(c)
         offset += 1
     return (acc & 0x80) == 0
 
@@ -187,7 +187,7 @@ def _needle_at[fold: Bool](
     ``needle`` is already folded when ``fold`` is set, so only the haystack
     side needs folding."""
     for offset in range(from_, len(needle)):
-        var c = p[unsafe_offset=at + offset]
+        var c = p.unsafe_offset(at + offset)[]
 
         comptime if fold:
             c = fold_byte(c)
@@ -235,7 +235,7 @@ def _find[fold: Bool](
                     return offset + lane
         offset += FOLD_W
     while offset <= last_i:
-        var c = p[unsafe_offset=offset]
+        var c = p.unsafe_offset(offset)[]
 
         comptime if fold:
             c = fold_byte(c)
@@ -320,7 +320,7 @@ def scan_folded(haystack: Span[UInt8, _], needle: Span[UInt8, _], start: Int) ->
     var acc = acc_v.reduce_or()
     # Tail positions that can still start a match.
     while offset <= last_i:
-        var c = p[unsafe_offset=offset]
+        var c = p.unsafe_offset(offset)[]
         acc |= c
         if found < 0 and fold_byte(c) == needle[0] \
                 and _needle_at[True](p, offset, needle, 1):
@@ -329,7 +329,7 @@ def scan_folded(haystack: Span[UInt8, _], needle: Span[UInt8, _], start: Int) ->
     # The final ``n - 1`` bytes can't start a match but still decide
     # whether the whole region was ASCII.
     while offset < h:
-        acc |= p[unsafe_offset=offset]
+        acc |= p.unsafe_offset(offset)[]
         offset += 1
     return FoldScan(found, (acc & 0x80) == 0)
 
@@ -392,6 +392,6 @@ def starts_with_ci(name: String, prefix: String) -> Bool:
         offset += FOLD_W
     var acc = diff.reduce_or()
     while offset < length:
-        acc |= fold_byte(pa[unsafe_offset=offset]) ^ fold_byte(prefix_ptr[unsafe_offset=offset])
+        acc |= fold_byte(pa.unsafe_offset(offset)[]) ^ fold_byte(prefix_ptr.unsafe_offset(offset)[])
         offset += 1
     return acc == 0

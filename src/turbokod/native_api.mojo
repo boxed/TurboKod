@@ -526,7 +526,7 @@ def tk_remote_poll(handles_ptr: Int, n: Int) abi("C") -> Int:
     var desks = List[Int]()
     var out = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=handles_ptr)
     for handle_index in range(n):
-        var handle = out[unsafe_offset=handle_index]
+        var handle = out.unsafe_offset(handle_index)[]
         if handle != 0:
             desks.append(handle)
     return remote_poll(desks)
@@ -543,7 +543,7 @@ def tk_remote_ask(
     var desks = List[Int]()
     var out = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=handles_ptr)
     for handle_index in range(n):
-        var handle = out[unsafe_offset=handle_index]
+        var handle = out.unsafe_offset(handle_index)[]
         if handle != 0:
             desks.append(handle)
     var answer = remote_respond(desks, string_from_address(req_ptr, req_len))
@@ -657,15 +657,15 @@ def tk_editor_scroll_regions(
         length = cap
     for region_index in range(length):
         var r = regions[region_index]
-        op[unsafe_offset=region_index * 9] = Int32(r.window_index)
-        op[unsafe_offset=region_index * 9 + 1] = Int32(r.interior.a.x)
-        op[unsafe_offset=region_index * 9 + 2] = Int32(r.interior.a.y)
-        op[unsafe_offset=region_index * 9 + 3] = Int32(r.interior.width())
-        op[unsafe_offset=region_index * 9 + 4] = Int32(r.interior.height())
-        op[unsafe_offset=region_index * 9 + 5] = Int32(r.sub)
-        op[unsafe_offset=region_index * 9 + 6] = Int32(Int(r.frac * 1000.0))
-        op[unsafe_offset=region_index * 9 + 7] = Int32(r.n_sticky)
-        op[unsafe_offset=region_index * 9 + 8] = Int32(r.right_gutter)
+        op.unsafe_offset(region_index * 9)[] = Int32(r.window_index)
+        op.unsafe_offset(region_index * 9 + 1)[] = Int32(r.interior.a.x)
+        op.unsafe_offset(region_index * 9 + 2)[] = Int32(r.interior.a.y)
+        op.unsafe_offset(region_index * 9 + 3)[] = Int32(r.interior.width())
+        op.unsafe_offset(region_index * 9 + 4)[] = Int32(r.interior.height())
+        op.unsafe_offset(region_index * 9 + 5)[] = Int32(r.sub)
+        op.unsafe_offset(region_index * 9 + 6)[] = Int32(Int(r.frac * 1000.0))
+        op.unsafe_offset(region_index * 9 + 7)[] = Int32(r.n_sticky)
+        op.unsafe_offset(region_index * 9 + 8)[] = Int32(r.right_gutter)
     return length
 
 
@@ -709,10 +709,10 @@ def tk_editor_overlay_bounds(
     guard case .some(r) = b else:
         return 0
     var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
-    op[unsafe_offset=0] = Int32(r.a.x)
-    op[unsafe_offset=1] = Int32(r.a.y)
-    op[unsafe_offset=2] = Int32(r.width())
-    op[unsafe_offset=3] = Int32(r.height())
+    op.unsafe_offset(0)[] = Int32(r.a.x)
+    op.unsafe_offset(1)[] = Int32(r.a.y)
+    op.unsafe_offset(2)[] = Int32(r.width())
+    op.unsafe_offset(3)[] = Int32(r.height())
     return 1
 
 
@@ -729,8 +729,8 @@ def tk_editor_smooth_begin(
         return 0
     var m = _desk(handle)[].smooth_begin(window_index)
     var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
-    op[unsafe_offset=0] = Int32(Int(m[0] * 1000.0))
-    op[unsafe_offset=1] = Int32(Int(m[1] * 1000.0))
+    op.unsafe_offset(0)[] = Int32(Int(m[0] * 1000.0))
+    op.unsafe_offset(1)[] = Int32(Int(m[1] * 1000.0))
     return 1
 
 
@@ -838,7 +838,7 @@ def tk_theme_palette(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     if length > cap:
         length = cap
     for slot in range(length):
-        out[unsafe_offset=slot] = _desk(handle)[].active_theme.palette[slot]
+        out.unsafe_offset(slot)[] = _desk(handle)[].active_theme.palette[slot]
     return length
 
 
@@ -974,13 +974,13 @@ def _sub_grid_info(imm grids: List[SubGrid], index: Int, out_ptr: Int) -> Int:
         return 0
     ref g = grids[index]
     var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
-    op[unsafe_offset=0] = Int32(Int(g.slot))
-    op[unsafe_offset=1] = Int32(g.rect.a.x)
-    op[unsafe_offset=2] = Int32(g.rect.a.y)
-    op[unsafe_offset=3] = Int32(g.rect.width())
-    op[unsafe_offset=4] = Int32(g.rect.height())
-    op[unsafe_offset=5] = Int32(g.cols)
-    op[unsafe_offset=6] = Int32(g.rows)
+    op.unsafe_offset(0)[] = Int32(Int(g.slot))
+    op.unsafe_offset(1)[] = Int32(g.rect.a.x)
+    op.unsafe_offset(2)[] = Int32(g.rect.a.y)
+    op.unsafe_offset(3)[] = Int32(g.rect.width())
+    op.unsafe_offset(4)[] = Int32(g.rect.height())
+    op.unsafe_offset(5)[] = Int32(g.cols)
+    op.unsafe_offset(6)[] = Int32(g.rows)
     return 1
 
 

@@ -129,8 +129,8 @@ struct PtyProcess(Copyable, Movable):
         var pid_ptr    = pid_buf.unsafe_ptr().unsafe_bitcast[Int32]()
         var master_ptr = fd_buf.unsafe_ptr().unsafe_bitcast[Int32]()
         var process = PtyProcess()
-        process.pid       = pid_ptr[unsafe_offset=0]
-        process.master_fd = master_ptr[unsafe_offset=0]
+        process.pid       = pid_ptr.unsafe_offset(0)[]
+        process.master_fd = master_ptr.unsafe_offset(0)[]
         process.alive     = True
         return process^
 

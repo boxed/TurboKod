@@ -103,9 +103,9 @@ struct FileInfo(ImplicitlyCopyable, Movable):
 def _stat_mode(buffer: List[UInt8]) -> UInt32:
     """``st_mode`` is uint16 at offset 4 on Darwin, uint32 at offset 24 on Linux."""
     comptime if CompilationTarget.is_macos():
-        return UInt32(buffer.unsafe_ptr().unsafe_bitcast[UInt16]()[unsafe_offset=2])
+        return UInt32(buffer.unsafe_ptr().unsafe_bitcast[UInt16]().unsafe_offset(2)[])
     else:
-        return buffer.unsafe_ptr().unsafe_bitcast[UInt32]()[unsafe_offset=6]
+        return buffer.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_offset(6)[]
 
 
 def stat_file(path: String) -> FileInfo:
@@ -116,9 +116,9 @@ def stat_file(path: String) -> FileInfo:
     if Int(rc) != 0:
         return FileInfo(Int64(0), Int64(0), Int64(0), UInt32(0), False)
     var p64 = buffer.unsafe_ptr().unsafe_bitcast[Int64]()
-    var size = p64[unsafe_offset=_stat_size_offset() // 8]
-    var mtime = p64[unsafe_offset=_stat_mtime_offset() // 8]
-    var mtime_ns = p64[unsafe_offset=_stat_mtime_nsec_offset() // 8]
+    var size = p64.unsafe_offset(_stat_size_offset() // 8)[]
+    var mtime = p64.unsafe_offset(_stat_mtime_offset() // 8)[]
+    var mtime_ns = p64.unsafe_offset(_stat_mtime_nsec_offset() // 8)[]
     var mode = _stat_mode(buffer)
     return FileInfo(size, mtime, mtime_ns, mode, True)
 

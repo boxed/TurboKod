@@ -193,21 +193,21 @@ struct VtGrid(ImplicitlyCopyable, Movable):
             return Cell(String(" "), Attr(), 1)
         var w = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=self._words)
         var base = (row * self.cols + col) * _CELL_WORDS
-        var flags = w[unsafe_offset=base + 4]
+        var flags = w.unsafe_offset(base + 4)[]
         var attr = _attr_from(
-            w[unsafe_offset=base + 2], w[unsafe_offset=base + 3], flags,
-            w[unsafe_offset=base + 5],
+            w.unsafe_offset(base + 2)[], w.unsafe_offset(base + 3)[], flags,
+            w.unsafe_offset(base + 5)[],
         )
         var wide = Int((flags >> 12) & 0x3)
         if wide == _WIDE_SPACER_TAIL:
             return Cell(String(""), attr, 0)
-        var n = Int(w[unsafe_offset=base + 1])
+        var n = Int(w.unsafe_offset(base + 1)[])
         # Empty, invisible (SGR 8) and the placeholder Ghostty leaves at a
         # row's end when a wide glyph wrapped to the next row all read as
         # a blank in their own colors.
         if n == 0 or (flags & 0x20) != 0 or wide == _WIDE_SPACER_HEAD:
             return Cell(String(" "), attr, 1)
-        var glyph = string_from_address(self._text + Int(w[unsafe_offset=base]), n)
+        var glyph = string_from_address(self._text + Int(w.unsafe_offset(base)[]), n)
         return Cell(glyph, attr, 2 if wide == _WIDE_WIDE else 1)
 
     def row_text(self, row: Int, c0: Int = 0, c1: Int = -1) -> String:
@@ -221,18 +221,18 @@ struct VtGrid(ImplicitlyCopyable, Movable):
         var out = List[UInt8]()
         for c in range(max(c0, 0), end_c):
             var base = (row * self.cols + c) * _CELL_WORDS
-            var wide = Int((w[unsafe_offset=base + 4] >> 12) & 0x3)
+            var wide = Int((w.unsafe_offset(base + 4)[] >> 12) & 0x3)
             if wide == _WIDE_SPACER_TAIL:
                 continue
-            var n = Int(w[unsafe_offset=base + 1])
+            var n = Int(w.unsafe_offset(base + 1)[])
             if n == 0 or wide == _WIDE_SPACER_HEAD:
                 out.append(0x20)
                 continue
             var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](
-                unsafe_from_address=self._text + Int(w[unsafe_offset=base])
+                unsafe_from_address=self._text + Int(w.unsafe_offset(base)[])
             )
             for offset in range(n):
-                out.append(p[unsafe_offset=offset])
+                out.append(p.unsafe_offset(offset)[])
         var end = len(out)
         while end > 0 and out[end - 1] == 0x20:
             end -= 1

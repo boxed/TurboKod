@@ -64,10 +64,10 @@ def fold_branchless_into(bytes: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
     var dst = out.unsafe_ptr()
     var acc = UInt8(0)
     for offset in range(length):
-        var c = src[unsafe_offset=offset]
+        var c = src.unsafe_offset(offset)[]
         acc |= c
         var is_upper = UInt8((c - UInt8(0x41)) < UInt8(26))
-        dst[unsafe_offset=offset] = c | (is_upper << 5)
+        dst.unsafe_offset(offset)[] = c | (is_upper << 5)
     return acc
 
 
@@ -89,10 +89,10 @@ def fold_simd_into(bytes: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
         offset += _W
     var acc = acc_v.reduce_or()
     while offset < length:
-        var c = src[unsafe_offset=offset]
+        var c = src.unsafe_offset(offset)[]
         acc |= c
         var is_upper = UInt8((c - UInt8(0x41)) < UInt8(26))
-        dst[unsafe_offset=offset] = c | (is_upper << 5)
+        dst.unsafe_offset(offset)[] = c | (is_upper << 5)
         offset += 1
     return acc
 
@@ -168,17 +168,17 @@ def find_simd(haystack: Span[UInt8, _], needle: Span[UInt8, _], start: Int) -> I
                     var at = offset + lane
                     var ok = True
                     for byte_offset in range(1, length - 1):
-                        if p[unsafe_offset=at + byte_offset] != needle[byte_offset]:
+                        if p.unsafe_offset(at + byte_offset)[] != needle[byte_offset]:
                             ok = False
                             break
                     if ok:
                         return at
         offset += _W
     while offset <= last_i:
-        if p[unsafe_offset=offset] == needle[0]:
+        if p.unsafe_offset(offset)[] == needle[0]:
             var ok = True
             for byte_offset in range(1, length):
-                if p[unsafe_offset=offset + byte_offset] != needle[byte_offset]:
+                if p.unsafe_offset(offset + byte_offset)[] != needle[byte_offset]:
                     ok = False
                     break
             if ok:
@@ -205,7 +205,7 @@ def count_newlines(bytes: Span[UInt8, _], end: Int) -> Int:
             acc = SIMD[DType.uint8, _W](0)
     total += Int(acc.reduce_add())
     while offset < end:
-        if p[unsafe_offset=offset] == 0x0A:
+        if p.unsafe_offset(offset)[] == 0x0A:
             total += 1
         offset += 1
     return total

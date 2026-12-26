@@ -166,8 +166,8 @@ def _clock_ms(clock_id: Int32) -> Int:
     var rc = external_call["clock_gettime", Int32](clock_id, ts.unsafe_ptr())
     if Int(rc) != 0:
         return 0
-    var sec = Int(ts.unsafe_ptr().unsafe_bitcast[Int64]()[unsafe_offset=0])
-    var nsec = Int(ts.unsafe_ptr().unsafe_bitcast[Int64]()[unsafe_offset=1])
+    var sec = Int(ts.unsafe_ptr().unsafe_bitcast[Int64]().unsafe_offset(0)[])
+    var nsec = Int(ts.unsafe_ptr().unsafe_bitcast[Int64]().unsafe_offset(1)[])
     return sec * 1000 + nsec // 1_000_000
 
 
@@ -209,9 +209,9 @@ def poll_readable(fd: Int32, timeout_ms: Int32) -> Bool:
     """
     var poll_buffer = alloc_zero_buffer(POLLFD_SIZE)
     # Layout: int fd (4B), short events (2B), short revents (2B).
-    poll_buffer.unsafe_ptr().unsafe_bitcast[Int32]()[unsafe_offset=0] = fd
-    poll_buffer.unsafe_ptr().unsafe_bitcast[Int16]()[unsafe_offset=2] = POLLIN
-    poll_buffer.unsafe_ptr().unsafe_bitcast[Int16]()[unsafe_offset=3] = Int16(0)
+    poll_buffer.unsafe_ptr().unsafe_bitcast[Int32]().unsafe_offset(0)[] = fd
+    poll_buffer.unsafe_ptr().unsafe_bitcast[Int16]().unsafe_offset(2)[] = POLLIN
+    poll_buffer.unsafe_ptr().unsafe_bitcast[Int16]().unsafe_offset(3)[] = Int16(0)
     var n = external_call["poll", Int32](poll_buffer.unsafe_ptr(), UInt(1), timeout_ms)
     return Int(n) > 0
 
@@ -323,8 +323,8 @@ def query_winsize(fd: Int32) -> Tuple[Int, Int]:
     if Int(rc) != 0:
         return (0, 0)
     var p = ws.unsafe_ptr().unsafe_bitcast[UInt16]()
-    var rows = Int(p[unsafe_offset=0])
-    var cols = Int(p[unsafe_offset=1])
+    var rows = Int(p.unsafe_offset(0)[])
+    var cols = Int(p.unsafe_offset(1)[])
     return (cols, rows)
 
 
@@ -445,8 +445,8 @@ def pipe_pair() raises -> Tuple[Int32, Int32]:
     if Int(rc) != 0:
         raise Error("pipe() failed")
     var p = descriptors.unsafe_ptr().unsafe_bitcast[Int32]()
-    var r = p[unsafe_offset=0]
-    var w = p[unsafe_offset=1]
+    var r = p.unsafe_offset(0)[]
+    var w = p.unsafe_offset(1)[]
     # Neither end may leak into children other than the one ``dup2`` hands
     # it to (``set_cloexec``).
     _ = set_cloexec(r)
@@ -527,7 +527,7 @@ def waitpid_blocking(pid: Int32) -> Int32:
     ``waitpid_nohang`` for a non-blocking poll."""
     var status = alloc_zero_buffer(4)
     _ = external_call["waitpid", Int32](pid, status.unsafe_ptr(), Int32(0))
-    return status.unsafe_ptr().unsafe_bitcast[Int32]()[unsafe_offset=0]
+    return status.unsafe_ptr().unsafe_bitcast[Int32]().unsafe_offset(0)[]
 
 
 # --- TCP sockets ----------------------------------------------------------
@@ -606,15 +606,15 @@ def tcp_connect(host: String, port: Int) -> Int32:
     var address = sa.unsafe_ptr()
     comptime if CompilationTarget.is_macos():
         # sin_len, sin_family, sin_port (BE), sin_addr (BE), sin_zero[8]
-        address[unsafe_offset=0] = UInt8(16)
-        address[unsafe_offset=1] = UInt8(_AF_INET)
-        address.unsafe_bitcast[UInt16]()[unsafe_offset=1] = UInt16(port_be)
-        address.unsafe_bitcast[UInt32]()[unsafe_offset=1] = addr_pair[0]
+        address.unsafe_offset(0)[] = UInt8(16)
+        address.unsafe_offset(1)[] = UInt8(_AF_INET)
+        address.unsafe_bitcast[UInt16]().unsafe_offset(1)[] = UInt16(port_be)
+        address.unsafe_bitcast[UInt32]().unsafe_offset(1)[] = addr_pair[0]
     else:
         # sin_family (16-bit), sin_port (BE), sin_addr (BE), sin_zero[8]
-        address.unsafe_bitcast[UInt16]()[unsafe_offset=0] = UInt16(_AF_INET)
-        address.unsafe_bitcast[UInt16]()[unsafe_offset=1] = UInt16(port_be)
-        address.unsafe_bitcast[UInt32]()[unsafe_offset=1] = addr_pair[0]
+        address.unsafe_bitcast[UInt16]().unsafe_offset(0)[] = UInt16(_AF_INET)
+        address.unsafe_bitcast[UInt16]().unsafe_offset(1)[] = UInt16(port_be)
+        address.unsafe_bitcast[UInt32]().unsafe_offset(1)[] = addr_pair[0]
     var rc = external_call["connect", Int32](fd, address, UInt32(16))
     if Int(rc) != 0:
         _ = close_fd(fd)
@@ -628,7 +628,7 @@ def waitpid_nohang(pid: Int32) -> Tuple[Int32, Int32]:
     """
     var status = alloc_zero_buffer(4)
     var rc = external_call["waitpid", Int32](pid, status.unsafe_ptr(), WNOHANG)
-    return (rc, status.unsafe_ptr().unsafe_bitcast[Int32]()[unsafe_offset=0])
+    return (rc, status.unsafe_ptr().unsafe_bitcast[Int32]().unsafe_offset(0)[])
 
 
 def poll_exit(pid: Int32) -> Optional[Int32]:
@@ -790,7 +790,7 @@ def posix_spawnp_call(
     _ = posix_spawnattr_destroy(attr)
     if Int(rc) != 0:
         raise Error("posix_spawnp failed")
-    return pid_buf.unsafe_ptr().unsafe_bitcast[Int32]()[unsafe_offset=0]
+    return pid_buf.unsafe_ptr().unsafe_bitcast[Int32]().unsafe_offset(0)[]
 
 
 def getenv_value(name: String) -> String:

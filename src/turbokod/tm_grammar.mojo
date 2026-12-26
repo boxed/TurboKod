@@ -328,7 +328,7 @@ struct Grammar(Copyable, Movable):
         var slots = Pointer[OnigRegex, MutUnsafeUntrackedOrigin](
             unsafe_from_address=Int(self.regexes.unsafe_ptr()),
         )
-        if done[unsafe_offset=index] == 0:
+        if done.unsafe_offset(index)[] == 0:
             var other = self.regex_partner[index]
             var a = OnigRegex(never=True)
             var b = OnigRegex(never=True)
@@ -339,12 +339,12 @@ struct Grammar(Copyable, Movable):
             except:
                 a.release()
                 b.release()
-            slots[unsafe_offset=index] = a
-            done[unsafe_offset=index] = 1
+            slots.unsafe_offset(index)[] = a
+            done.unsafe_offset(index)[] = 1
             if other >= 0:
-                slots[unsafe_offset=other] = b
-                done[unsafe_offset=other] = 1
-        return slots[unsafe_offset=index]
+                slots.unsafe_offset(other)[] = b
+                done.unsafe_offset(other)[] = 1
+        return slots.unsafe_offset(index)[]
 
     def lookup_repo(self, key: String) -> Int:
         """Repository key → pattern index. Returns -1 if unknown."""
