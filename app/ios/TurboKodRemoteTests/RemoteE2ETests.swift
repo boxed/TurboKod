@@ -383,10 +383,13 @@ final class RemoteE2ETests: XCTestCase {
         try await Task.sleep(for: .milliseconds(500))
         await ClaudePanes.send(connection, "proj-shell", text: "printf '\\033]7501;state=blocked\\007'", keys: ["Enter"])
         try await Task.sleep(for: .seconds(1))
-        let again = RootView(hosts: [mac.host], tapped: tapped).environmentObject(HostStore(hosts: [mac.host]))
+        // A tap of its own: the first view can outlive its window for a
+        // while, and would take this one.
+        let tappedAgain = TappedProject()
+        let again = RootView(hosts: [mac.host], tapped: tappedAgain).environmentObject(HostStore(hosts: [mac.host]))
         try await screen(again, "widget-tap-late-on", seconds: 1) { window in
             try await drop()
-            tapped.link = link
+            tappedAgain.link = link
             try await back()
             XCTAssertEqual(self.titles(window), ["TurboKod", "e2e", name, "shell"], "on once the link is back")
         }

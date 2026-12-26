@@ -402,6 +402,13 @@ struct ClaudeSession(Copyable, Movable):
                 ClaudeItemKind.said, json_get_string(event, String("text")),
             ))
             self._set_busy(True)
+        elif what == "resumed":
+            # ``/resume``: another conversation from here on.
+            self._turn_over()
+            self.items = List[ClaudeItem]()
+            self.changed_from = 0
+            self.failed = False
+            self.session_id = String("")
         elif what == "live":
             self.live = True
             # It exists. If another screen ends it, coming back mustn't

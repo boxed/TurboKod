@@ -1,6 +1,6 @@
 //! The daemon: one Claude process, its log, and whoever is looking.
 
-use crate::{events, history};
+use crate::{events, history, resume};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
@@ -52,6 +52,8 @@ struct Session {
     /// An interrupt Claude hasn't answered: its request id, and until when
     /// it may.
     interrupting: Option<(String, Instant)>,
+    /// `/resume`'s question, while it's open.
+    picker: Option<resume::Picker>,
     /// Claude is being ended for not answering one.
     deaf: bool,
     outbox: Sender<Message>,
@@ -119,7 +121,7 @@ impl Session {
         let mut session = Session {
             dir: dir.to_path_buf(), meta, log, log_file, streaming: Vec::new(), viewers: BTreeMap::new(),
             pending: Vec::new(), claude: None, run: 0, next_request: 1,
-            changing: Vec::new(), interrupting: None, deaf: false, outbox,
+            changing: Vec::new(), interrupting: None, picker: None, deaf: false, outbox,
         };
         if started {
             // The last daemon went (a restart of the Mac): so did its
@@ -224,11 +226,16 @@ impl Session {
             "attach" => self.replay(id, request["from"].as_u64().unwrap_or(0) as usize),
             "say" => {
                 let text = request["text"].as_str().unwrap_or("").to_string();
-                if !text.trim().is_empty() {
+                if let Some(search) = resume::asked(&text) {
+                    self.pass(events::relay("took", &[("text", text.as_str().into())]));
+                    self.pick(search);
+                } else if !text.trim().is_empty() {
+                    self.close_picker();
                     self.say(&text);
                 }
             }
             "answer" => self.answer(request),
+            "interrupt" if self.picker.is_some() => self.close_picker(),
             // Asking again gives it no more time.
             "interrupt" if self.interrupting.is_none() && self.claude.is_some() => {
                 let id = self.control(json!({"subtype": "interrupt"}));
@@ -263,6 +270,16 @@ impl Session {
     /// that was about to be told it's gone is ignored.
     fn answer(&mut self, request: &Value) {
         let id = request["request_id"].as_str().unwrap_or("");
+        if self.picker.as_ref().is_some_and(|picker| picker.id == id) {
+            let picked = self.picker.as_ref().unwrap().picked(&request["response"]);
+            self.close_picker();
+            match picked {
+                resume::Picked::Session(session) => self.resume(&session),
+                resume::Picked::Search(search) => self.pick(&search),
+                resume::Picked::Stay => {}
+            }
+            return;
+        }
         let Some(index) = self.pending.iter().position(|pending| pending == id) else { return };
         self.pending.remove(index);
         let response = &request["response"];
@@ -270,6 +287,48 @@ impl Session {
             "subtype": "success", "request_id": id, "response": response}}));
         self.keep(events::relay("answered", &[
             ("request_id", id.into()), ("behavior", response["behavior"].clone())]));
+    }
+
+    // --- /resume ---------------------------------------------------------
+
+    /// Ask which conversation to go on with. Not logged: it's about the
+    /// log, and gone when it's answered.
+    fn pick(&mut self, search: &str) {
+        self.close_picker();
+        let id = format!("resume-{}", self.next_request);
+        self.next_request += 1;
+        let cwd = PathBuf::from(self.meta["cwd"].as_str().unwrap_or("/"));
+        let home = claude_home();
+        let picker = resume::Picker::new(id, &home, &cwd, &resume::busy(&home, &self.dir), search);
+        self.pass(picker.request());
+        self.picker = Some(picker);
+    }
+
+    fn close_picker(&mut self) {
+        if let Some(picker) = self.picker.take() {
+            self.pass(json!({"type": "control_cancel_request", "request_id": picker.id}));
+        }
+    }
+
+    /// Go on with `session` instead. The one so far is in Claude's own
+    /// transcript, so it can be resumed in turn.
+    fn resume(&mut self, session: &str) {
+        self.end_claude();
+        // What that one still had to say isn't this one's.
+        self.run += 1;
+        self.pending.clear();
+        self.changing.clear();
+        self.streaming.clear();
+        self.interrupting = None;
+        self.deaf = false;
+        self.meta["session"] = session.into();
+        self.write_meta();
+        self.keep(events::relay("resumed", &[("session", session.into())]));
+        if let Some(transcript) = history::transcript(&claude_home(), session) {
+            for event in history::read(&transcript) {
+                self.keep(event);
+            }
+        }
     }
 
     fn control(&mut self, request: Value) -> String {
@@ -344,10 +403,14 @@ impl Session {
     fn note_session(&mut self, init: &Value) {
         if init["session_id"].is_string() && init["session_id"] != self.meta["session"] {
             self.meta["session"] = init["session_id"].clone();
-            let temporary = self.dir.join("meta.new");
-            if std::fs::write(&temporary, self.meta.to_string()).is_ok() {
-                let _ = std::fs::rename(&temporary, self.dir.join("meta.json"));
-            }
+            self.write_meta();
+        }
+    }
+
+    fn write_meta(&self) {
+        let temporary = self.dir.join("meta.new");
+        if std::fs::write(&temporary, self.meta.to_string()).is_ok() {
+            let _ = std::fs::rename(&temporary, self.dir.join("meta.json"));
         }
     }
 
@@ -406,6 +469,11 @@ impl Session {
     /// The user closed the session: end Claude and forget the log. Claude's
     /// own transcript stays, so `claude --resume` still finds it.
     fn stop(&mut self) {
+        self.end_claude();
+        forget(&self.dir);
+    }
+
+    fn end_claude(&mut self) {
         if let Some((mut child, stdin)) = self.claude.take() {
             drop(stdin);
             let group = -(child.id() as i32);
@@ -420,7 +488,6 @@ impl Session {
                 std::thread::sleep(Duration::from_millis(20));
             }
         }
-        forget(&self.dir);
     }
 }
 

@@ -11,6 +11,7 @@
 mod attach;
 mod events;
 mod history;
+mod resume;
 mod serve;
 
 use std::path::PathBuf;

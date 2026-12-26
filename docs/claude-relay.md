@@ -62,6 +62,17 @@ viewer, one JSON object a line: `say`, `answer`, `interrupt`, `model`, `mode`,
   terminal would give it (fish needs `--` before the arguments, or takes them
   for its own). `TK_CLAUDE` names another program (the tests').
 
+## `/resume`
+
+Claude Code's picker is part of its terminal interface and refuses to run
+here, so the relay answers `/resume [words]` itself (`resume.rs`): an
+`AskUserQuestion` prompt of its own with the latest conversations of the
+session's folder, which every viewer can show already. Words typed as the
+answer search. Those open in a terminal or another chat are left out, since two
+processes can't share one. Picking one ends the Claude there is, logs a
+`resumed` event, on which a viewer clears the conversation, then the other's
+transcript. `took` says a message was handled without being said.
+
 ## The pane
 
 A chat is a `TerminalPane` with `is_chat()`: docking, pings, the Tasks panel's

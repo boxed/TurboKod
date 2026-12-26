@@ -81,6 +81,20 @@ final class ChatTests: XCTestCase {
         XCTAssertEqual(input["answers"] as? [String: String], ["Which?": "A, C", "Sure?": "quite"])
     }
 
+    func testResume() {
+        let (session, _) = connected()
+        relay(session, "0\t" + #"{"type":"relay","event":"said","text":"old"}"#, Self.live)
+        session.say("/resume")
+        XCTAssertEqual(session.sending, ["/resume"])
+        relay(session, "-\t" + #"{"type":"relay","event":"took","text":"/resume"}"#)
+        XCTAssertEqual(session.sending, [])
+        relay(session, "9\t" + #"{"type":"relay","event":"resumed","session":"b"}"#,
+              "10\t" + #"{"type":"user","message":{"role":"user","content":"earlier"}}"#,
+              "11\t" + #"{"type":"system","subtype":"init","session_id":"b"}"#)
+        XCTAssertEqual(session.items.map(\.text), ["earlier"])
+        XCTAssertEqual(session.state, "idle")
+    }
+
     func testMarkdownBlocks() {
         let blocks = ChatMarkdown.blocks("- one\n  1. deep\n\n  still one\n- two\n\n| a | b |\n|---|--:|\n| | 1 |\n\n```\nx\n\ny\n```")
         let shown = blocks.map { block -> String in

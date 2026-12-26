@@ -274,6 +274,80 @@ def check_resume_reads_the_transcript():
     check_stop(session, viewer)
 
 
+def check_resume_command():
+    """`/resume` asks, searches, and swaps the conversation; what's open
+    elsewhere isn't offered."""
+    cwd = os.path.join(WORK, "a project")
+    os.makedirs(cwd)
+    folder = os.path.join(CONFIG, "projects", "".join(c if c.isascii() and c.isalnum() else "-" for c in os.path.realpath(cwd)))
+    os.makedirs(folder)
+    sessions = {
+        "old": ["fix the parser", "and the lexer"], "new": ["fix the parser", "thanks"], "open": ["in a terminal"],
+        "empty": ["<command-name>/clear</command-name>"],
+    }
+    ids = {}
+    for index, (name, said) in enumerate(sessions.items()):
+        ids[name] = f"bbbbbbbb-0000-0000-0000-{index:012}"
+        path = os.path.join(folder, ids[name] + ".jsonl")
+        with open(path, "w") as f:
+            for text in said:
+                f.write(json.dumps({"type": "user", "message": {"role": "user", "content": text}}) + "\n")
+            f.write(json.dumps({"type": "last-prompt", "lastPrompt": said[-1]}) + "\n")
+        os.utime(path, (time.time() - 7300 + index * 3600,) * 2)
+    os.makedirs(os.path.join(CONFIG, "sessions"), exist_ok=True)
+    with open(os.path.join(CONFIG, "sessions", "1.json"), "w") as f:
+        json.dump({"pid": os.getpid(), "sessionId": ids["open"]}, f)
+
+    session = os.path.join(WORK, "resuming")
+    viewer = Viewer(session, "--cwd", cwd)
+    viewer.until("live")
+    viewer.say("before")
+    viewer.until("result")
+
+    def asked():
+        request = viewer.until("control_request")[-1]
+        [question] = request["request"]["input"]["questions"]
+        return request, question["question"], [option["label"] for option in question["options"]]
+
+    def answer(request, question, label):
+        viewer.send(op="answer", request_id=request["request_id"],
+                    response={"behavior": "allow", "updatedInput": {"answers": {question: label}}})
+
+    stay = "Stay in this conversation"
+    viewer.say("/resume")
+    request, question, labels = asked()
+    assert labels == ["fix the parser", "fix the parser (2)", stay], labels
+    details = [option["description"] for option in request["request"]["input"]["questions"][0]["options"]]
+    assert details == ["1 hour ago · thanks", "2 hours ago · and the lexer", ""], details
+    answer(request, question, "Lexer")
+    viewer.until("control_cancel_request")
+    request, question, labels = asked()
+    assert labels == ["fix the parser", stay], labels
+    answer(request, question, stay)
+    viewer.until("control_cancel_request")
+    viewer.say("/resume nonsense")
+    assert "nonsense" in asked()[1]
+    viewer.send(op="interrupt")
+    viewer.until("control_cancel_request")
+    viewer.nothing_more()
+
+    # In the middle of a turn: that Claude goes, and its words with it.
+    viewer.say("slow")
+    viewer.until("stream_event")
+    viewer.say("/resume lexer")
+    request, question, labels = asked()
+    answer(request, question, labels[0])
+    viewer.until("resumed")
+    assert [viewer.next()["message"]["content"] for _ in range(2)] == sessions["old"]
+    viewer.nothing_more()
+    viewer.say("go on")
+    seen = viewer.until("result")
+    [init] = [event for event in seen if event.get("subtype") == "init"]
+    assert init["session_id"] == ids["old"] and "resume" in init["slash_commands"], init
+    assert text_of(seen) == ["You said: go on"]
+    check_stop(session, viewer)
+
+
 def check_stop_command():
     session = os.path.join(WORK, "stopped")
     for kill_first in (False, True):
@@ -355,6 +429,7 @@ def main():
         check_stop(session, check_daemon_killed(session, one, two))
         check_resume_reads_the_transcript()
         check_shells()
+        check_resume_command()
         check_many_at_once()
         check_stop_command()
         check_join()

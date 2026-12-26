@@ -108,6 +108,12 @@ pub fn slim(event: &Value) -> Value {
             for key in ["session_id", "cwd", "model", "permissionMode", "slash_commands"] {
                 out[key] = event[key].clone();
             }
+            // Ours (resume.rs): Claude has it only in its own interface.
+            if let Some(commands) = out["slash_commands"].as_array_mut() {
+                if !commands.iter().any(|command| command == "resume") {
+                    commands.push("resume".into());
+                }
+            }
             out
         }
         "result" => {

@@ -179,6 +179,22 @@ def test_clear_starts_over() raises:
     assert_equal(rows[1], "")
 
 
+def test_resume_shows_the_other_conversation() raises:
+    var view = ClaudeView()
+    _hear(
+        view, '{"type":"system","subtype":"init","session_id":"a"}',
+        '{"type":"relay","event":"said","text":"old"}', _LIVE,
+        '{"type":"relay","event":"resumed","session":"b"}',
+        '{"type":"user","message":{"role":"user","content":"earlier"}}',
+        '{"type":"system","subtype":"init","session_id":"b"}',
+    )
+    assert_false(view.session.busy)
+    var rows = _screen(view)
+    assert_equal(rows[0], "> earlier")
+    assert_equal(_row_with(rows, "old"), -1)
+    assert_equal(_row_with(rows, "New conversation"), -1)
+
+
 def test_links_and_long_transcripts() raises:
     var view = ClaudeView()
     for number in range(700):

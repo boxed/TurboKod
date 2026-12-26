@@ -433,6 +433,16 @@ public final class ChatSession: ObservableObject {
             if let at = sending.firstIndex(of: text) { sending.remove(at: at) }
             add(.said, text)
             setBusy(true)
+        case "took":
+            // Handled by the relay (`/resume`), so never said.
+            if let at = sending.firstIndex(of: event["text"] as? String ?? "") { sending.remove(at: at) }
+        case "resumed":
+            // `/resume`: another conversation from here on.
+            turnOver()
+            items = []
+            toggled = []
+            failed = false
+            sessionID = ""
         case "live":
             live = true
             loaded = true
