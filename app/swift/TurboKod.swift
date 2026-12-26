@@ -3222,7 +3222,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // each window (newWindow) so no per-window state is written either.
         UserDefaults.standard.register(defaults: ["NSQuitAlwaysKeepsWindows": false])
         chdirToResourceRoot()
-        installCliHelperIfNeeded()
+        if !isCapturing { installCliHelperIfNeeded() }
         buildMenu()
         // Before any Desktop spawns a pty: only later ones are watched. The
         // callback runs on the core's watcher thread, so it only hands off.
@@ -4502,6 +4502,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     /// Tell the phones when a Claude session starts waiting (`ClaudePush`).
     func pushClaude() {
+        // A capture has a home of its own, but `NSHomeDirectory` ignores
+        // that: it would find the user's key and wake their real phone.
+        guard !isCapturing else { return }
         var handles = views.map { $0.handle }.filter { $0 != 0 }
         if chromeDesktop != 0 { handles.append(chromeDesktop) }
         claudePush.tick { request in
@@ -5279,7 +5282,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     func saveSession() {
-        guard persistSession else { return }
+        // The file is the user's own, whatever `HOME` a capture was given.
+        guard persistSession, !isCapturing else { return }
         let dir = NSHomeDirectory() + "/.turbokod"
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         var lines: [String] = []
