@@ -49,18 +49,40 @@ To a viewer, each line is `<n>\t<json>`: `n` is the event's place in the log,
 from `--from`, then `{"type":"relay","event":"live"}`: what follows is
 happening now. `events.rs` says what's kept, dropped and shortened. From a
 viewer, one JSON object a line: `say`, `answer`, `interrupt`, `model`, `mode`,
-`stop`.
+`rename`, `stop`.
 
 - **The user's messages come back as `said` events**, and a viewer shows only
   what the log says. That's what keeps screens the same.
 - **The first answer to a prompt wins.** `answered` clears it everywhere.
+- **A daemon follows an update of the app.** It outlives the app, so a chat
+  open across an update would keep the old relay, which ignores what it
+  doesn't know (a `rename`, say) for as long as the chat lives. So it
+  notes its program file (inode and mtime) at start, and when that has
+  been replaced and nothing is going on (no turn, nothing asked) it ends
+  its Claude and `exec`s the new program in place. The viewers are cut off
+  and reconnect; the next message resumes Claude.
 - **An interrupt Claude doesn't answer in 5 seconds ends it**, and the next
   message starts another.
 - `mode` and `model` are logged once Claude has accepted them; otherwise the
   viewers get `refused`.
+- Claude runs with `--prompt-suggestions`: after a turn it sends a
+  `prompt_suggestion`, a guess at the user's next message, which the log
+  keeps. Each model holds the latest (`suggestion`) until the next turn
+  starts, and each box shows it dimmed while empty, Tab (or the phone's
+  button) putting it in the box.
 - Claude runs through the user's login shell, for the PATH and environment a
   terminal would give it (fish needs `--` before the arguments, or takes them
   for its own). `TK_CLAUDE` names another program (the tests').
+
+## Names
+
+A chat is called by its first message until it's renamed: `[Rename]` on the
+pane (a name prompt, `Desktop.ask_chat_name`), Rename… in the phone's menu,
+or `/rename <name>` typed in any of them, which the relay answers itself
+like `/resume`. Viewers send `rename` with a `title`; the relay keeps it in
+`meta.json` and logs `renamed`, so every screen, and one that comes later,
+has it. An empty name goes back to the first message. Claude never hears of
+it.
 
 ## `/resume`
 

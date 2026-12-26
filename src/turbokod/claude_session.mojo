@@ -140,6 +140,11 @@ struct ClaudeSession(Copyable, Movable):
     var commands: List[String]
     var session_id: String
     var attention_events: Int
+    var suggestion: String
+    """Claude's guess at the user's next message, after a turn (its
+    ``--prompt-suggestions``); "" once another turn starts."""
+    var name: String
+    """What the user called the chat (``rename``); "" for none."""
 
     @no_inline
     def __deinit__(deinit self):
@@ -173,6 +178,8 @@ struct ClaudeSession(Copyable, Movable):
         self.commands = List[String]()
         self.session_id = String("")
         self.attention_events = 0
+        self.suggestion = String("")
+        self.name = String("")
 
     # --- connection -------------------------------------------------------
 
@@ -283,6 +290,13 @@ struct ClaudeSession(Copyable, Movable):
         message.put(String("model"), json_str(model))
         self._send(message)
 
+    def rename(mut self, name: String):
+        """Call the chat ``name`` on every screen ("" for its first
+        message): the relay keeps it, and says ``renamed``."""
+        var message = _op("rename")
+        message.put(String("title"), json_str(name))
+        self._send(message)
+
     def set_mode(mut self, mode: String):
         self._asked_mode = mode
         var message = _op("mode")
@@ -340,6 +354,7 @@ struct ClaudeSession(Copyable, Movable):
         if busy and not self.busy:
             self.busy_since_ms = monotonic_ms()
             self.failed = False
+            self.suggestion = String("")
         self.busy = busy
         self.activity = String("")
 
@@ -387,6 +402,8 @@ struct ClaudeSession(Copyable, Movable):
                 self.attention_events += 1
         elif kind == "system":
             self._heard_system(event)
+        elif kind == "prompt_suggestion" and not self.busy:
+            self.suggestion = json_get_string(event, String("suggestion"))
 
     def _drop_prompt(mut self, request_id: String):
         var kept = List[ClaudePrompt]()
@@ -409,6 +426,7 @@ struct ClaudeSession(Copyable, Movable):
             self.changed_from = 0
             self.failed = False
             self.session_id = String("")
+            self.suggestion = String("")
         elif what == "live":
             self.live = True
             # It exists. If another screen ends it, coming back mustn't
@@ -419,6 +437,8 @@ struct ClaudeSession(Copyable, Movable):
                 self._turn_over()
         elif what == "answered":
             self._drop_prompt(json_get_string(event, String("request_id")))
+        elif what == "renamed":
+            self.name = json_get_string(event, String("title"))
         elif what == "mode":
             self.mode = json_get_string(event, String("mode"))
         elif what == "model":
@@ -558,6 +578,7 @@ struct ClaudeSession(Copyable, Movable):
                 # ``/clear``: Claude has forgotten all that.
                 self.items = List[ClaudeItem]()
                 self.changed_from = 0
+                self.suggestion = String("")
                 self._notice(String("New conversation"))
             self.session_id = session_id
             self.model = json_get_string(event, String("model"))
@@ -594,8 +615,10 @@ struct ClaudeSession(Copyable, Movable):
 
 
     def title(self) -> String:
-        """What the conversation is about: the first thing said in it, "" when
-        nothing has been."""
+        """What the conversation is called: its name, else the first thing
+        said in it, "" when nothing has been."""
+        if len(self.name.as_bytes()) > 0:
+            return self.name
         for ref item in self.items:
             if item.kind == ClaudeItemKind.said:
                 return _clip(item.text)

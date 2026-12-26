@@ -4,13 +4,16 @@ import SwiftUI
 
 /// The box to write in on the Mac, with the keys the chat has in a grid:
 /// Return sends or answers, Shift-Return a new line, Escape stops Claude,
-/// Shift-Tab the next permission mode, Tab completes a slash command, a
-/// number picks a choice, and the arrows move among those or bring back
-/// earlier messages.
+/// Shift-Tab the next permission mode, Tab completes a slash command or
+/// takes Claude's suggestion, a number picks a choice, and the arrows move
+/// among those or bring back earlier messages.
 public final class ChatTextView: NSTextView {
     public weak var session: ChatSession?
     /// The text changed, so its height may have.
     public var onResize: () -> Void = {}
+    /// Shown dimmed while the box is empty: Claude's suggestion, or a hint.
+    public var placeholder = "" { didSet { if placeholder != oldValue { needsDisplay = true } } }
+    public var placeholderColor = NSColor.tertiaryLabelColor
 
     public static func make(session: ChatSession, font: NSFont) -> ChatTextView {
         let view = ChatTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 20))
@@ -52,7 +55,19 @@ public final class ChatTextView: NSTextView {
     public override func didChangeText() {
         super.didChangeText()
         session?.draft = string
+        needsDisplay = true
         onResize()
+    }
+
+    public override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard string.isEmpty, !placeholder.isEmpty, let font else { return }
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        let origin = textContainerOrigin
+        (placeholder as NSString).draw(
+            in: NSRect(x: origin.x, y: origin.y, width: bounds.width - origin.x, height: bounds.height - origin.y),
+            withAttributes: [.font: font, .foregroundColor: placeholderColor, .paragraphStyle: style])
     }
 
     public override func keyDown(with event: NSEvent) {
@@ -76,6 +91,8 @@ public final class ChatTextView: NSTextView {
         case 48:
             if shift { session.nextMode() } else if let command = session.completions.first {
                 session.draft = "/" + command + " "
+                sync()
+            } else if session.takeSuggestion() {
                 sync()
             }
         case 126 where asking, 125 where asking: session.moveChoice(event.keyCode == 126 ? -1 : 1)
@@ -107,8 +124,12 @@ struct ChatTextField: NSViewRepresentable {
         return scroll
     }
 
+    let placeholder: String
+
     func updateNSView(_ scroll: NSScrollView, context: Context) {
-        (scroll.documentView as? ChatTextView)?.sync()
+        guard let view = scroll.documentView as? ChatTextView else { return }
+        view.sync()
+        view.placeholder = placeholder
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {

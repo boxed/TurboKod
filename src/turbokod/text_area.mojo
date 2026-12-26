@@ -13,7 +13,7 @@ from std.collections.list import List
 from .canvas import Canvas
 from .cell import Cell
 from .clipboard import CLIP_PASTE, clipboard_chord, clipboard_paste
-from .colors import Attr
+from .colors import DARK_GRAY, Attr
 from .events import (
     ClickCycle, Event, EVENT_KEY, EVENT_MOUSE, KEY_DOWN, KEY_END, KEY_HOME,
     KEY_LEFT, KEY_RIGHT, KEY_UP, MOD_META, MOD_SHIFT, MOUSE_BUTTON_LEFT,
@@ -216,7 +216,12 @@ struct TextArea(Copyable, Movable):
 
     # --- paint -----------------------------------------------------------
 
-    def paint(mut self, mut canvas: Canvas, rect: Rect, focused: Bool):
+    def paint(
+        mut self, mut canvas: Canvas, rect: Rect, focused: Bool,
+        placeholder: String = String(""),
+    ):
+        """``placeholder`` is shown dimmed while the text is empty, the
+        caret on its first cell."""
         self._rect = rect
         if rect.is_empty():
             return
@@ -231,6 +236,10 @@ struct TextArea(Copyable, Movable):
         self._top = max(self._top, caret - height + 1)
         self._top = max(0, min(self._top, len(self._rows) - height))
         var selected = self.field._selection_range()
+        if len(self.field.text.as_bytes()) == 0 and len(placeholder.as_bytes()) > 0:
+            _ = painter.put_text(
+                canvas, rect.a, placeholder, Attr(DARK_GRAY, attr.bg),
+            )
         for screen_row in range(min(height, len(self._rows) - self._top)):
             ref row = self._rows[self._top + screen_row]
             var y = rect.a.y + screen_row

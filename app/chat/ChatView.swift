@@ -547,6 +547,8 @@ struct ChatComposer: View {
     @ObservedObject var session: ChatSession
 
     private var hint: String {
+        let suggestion = session.shownSuggestion
+        if !suggestion.isEmpty { return suggestion }
         guard let prompt = session.prompt else { return "Type / for commands" }
         return prompt.questions.isEmpty ? "Or say what to do instead" : "Or answer in your own words"
     }
@@ -571,6 +573,9 @@ struct ChatComposer: View {
                     button("square", "Stop", .clear) { session.interrupt() }
                 } else if canSend {
                     button("arrow.up", "Send", .claude) { session.sendDraft() }
+                } else if !session.shownSuggestion.isEmpty {
+                    // Tab on a keyboard.
+                    button("arrow.right.to.line", "Use the suggestion", .clear) { session.takeSuggestion() }
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
@@ -634,10 +639,7 @@ struct ChatComposer: View {
     }
     #else
     private var field: some View {
-        ChatTextField(session: session)
-            .overlay(alignment: .topLeading) {
-                if session.draft.isEmpty { Text(hint).foregroundStyle(.tertiary).allowsHitTesting(false) }
-            }
+        ChatTextField(session: session, placeholder: hint)
     }
     #endif
 }

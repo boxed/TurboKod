@@ -33,6 +33,9 @@ pub fn keep(event: &Value) -> Keep {
         // A subagent's own conversation: its call and result are enough.
         "assistant" | "user" if !event["parent_tool_use_id"].is_null() => Keep::Drop,
         "assistant" | "user" | "result" | "control_request" | "control_cancel_request" => Keep::Log,
+        // Kept, so a screen that comes later has it too; the next turn
+        // makes it old.
+        "prompt_suggestion" => Keep::Log,
         "stream_event" if event["parent_tool_use_id"].is_null() => Keep::Transient,
         "system" => match subtype {
             "init" | "compact_boundary" | "local_command_output" => Keep::Log,
@@ -108,10 +111,13 @@ pub fn slim(event: &Value) -> Value {
             for key in ["session_id", "cwd", "model", "permissionMode", "slash_commands"] {
                 out[key] = event[key].clone();
             }
-            // Ours (resume.rs): Claude has it only in its own interface.
+            // Ours (resume.rs, serve.rs): Claude has them only in its own
+            // interface.
             if let Some(commands) = out["slash_commands"].as_array_mut() {
-                if !commands.iter().any(|command| command == "resume") {
-                    commands.push("resume".into());
+                for ours in ["resume", "rename"] {
+                    if !commands.iter().any(|command| command == ours) {
+                        commands.push(ours.into());
+                    }
                 }
             }
             out
@@ -129,6 +135,7 @@ pub fn slim(event: &Value) -> Value {
             }
             out
         }
+        "prompt_suggestion" => json!({"type": kind, "suggestion": event["suggestion"]}),
         _ => event.clone(),
     }
 }
@@ -146,6 +153,7 @@ mod tests {
             (json!({"type": "system", "subtype": "init"}), Keep::Log),
             (json!({"type": "system", "subtype": "hook_response"}), Keep::Drop),
             (json!({"type": "rate_limit_event"}), Keep::Drop),
+            (json!({"type": "prompt_suggestion", "suggestion": "Run the tests"}), Keep::Log),
         ] {
             assert_eq!(keep(&event), expected, "{event}");
         }

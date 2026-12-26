@@ -56,7 +56,31 @@ struct Session {
     picker: Option<resume::Picker>,
     /// Claude is being ended for not answering one.
     deaf: bool,
+    /// Between a message and Claude's `result` for it.
+    turn: bool,
+    /// The program this daemon was started from, as it was then: an update
+    /// of the app replaces it, and the daemon follows once nothing is going
+    /// on (`follow_update`).
+    program: Option<(PathBuf, Stamp)>,
     outbox: Sender<Message>,
+}
+
+/// Which file a path is, and which version of it.
+type Stamp = (u64, i64, i64);
+
+fn stamp(path: &Path) -> Option<Stamp> {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = std::fs::metadata(path).ok()?;
+    Some((metadata.ino(), metadata.mtime(), metadata.mtime_nsec()))
+}
+
+/// A chat's name is cut to this many characters.
+const MAX_NAME: usize = 80;
+
+/// The words after `/rename`, when that's what `text` is.
+fn rename_asked(text: &str) -> Option<&str> {
+    let rest = text.trim().strip_prefix("/rename")?;
+    (rest.is_empty() || rest.starts_with(char::is_whitespace)).then(|| rest.trim())
 }
 
 pub fn run(dir: &Path) -> Result<(), String> {
@@ -121,7 +145,8 @@ impl Session {
         let mut session = Session {
             dir: dir.to_path_buf(), meta, log, log_file, streaming: Vec::new(), viewers: BTreeMap::new(),
             pending: Vec::new(), claude: None, run: 0, next_request: 1,
-            changing: Vec::new(), interrupting: None, picker: None, deaf: false, outbox,
+            changing: Vec::new(), interrupting: None, picker: None, deaf: false, turn: false,
+            program: std::env::current_exe().ok().and_then(|path| stamp(&path).map(|s| (path, s))), outbox,
         };
         if started {
             // The last daemon went (a restart of the Mac): so did its
@@ -160,7 +185,10 @@ impl Session {
                     self.stop();
                     return;
                 }
-                Err(_) => continue,
+                Err(_) => {
+                    self.follow_update();
+                    continue;
+                }
             };
             match message {
                 Message::Joined(id, stream) => {
@@ -229,12 +257,16 @@ impl Session {
                 if let Some(search) = resume::asked(&text) {
                     self.pass(events::relay("took", &[("text", text.as_str().into())]));
                     self.pick(search);
+                } else if let Some(name) = rename_asked(&text) {
+                    self.pass(events::relay("took", &[("text", text.as_str().into())]));
+                    self.rename(name);
                 } else if !text.trim().is_empty() {
                     self.close_picker();
                     self.say(&text);
                 }
             }
             "answer" => self.answer(request),
+            "rename" => self.rename(request["title"].as_str().unwrap_or("")),
             "interrupt" if self.picker.is_some() => self.close_picker(),
             // Asking again gives it no more time.
             "interrupt" if self.interrupting.is_none() && self.claude.is_some() => {
@@ -262,6 +294,7 @@ impl Session {
         if self.claude.is_none() {
             self.start_claude();
         }
+        self.turn = true;
         self.keep(events::relay("said", &[("text", text.into())]));
         self.tell(json!({"type": "user", "message": {"role": "user", "content": text}}));
     }
@@ -287,6 +320,24 @@ impl Session {
             "subtype": "success", "request_id": id, "response": response}}));
         self.keep(events::relay("answered", &[
             ("request_id", id.into()), ("behavior", response["behavior"].clone())]));
+    }
+
+    /// The chat's name, for every screen: `meta.json` keeps it for the
+    /// relay, the log for the viewers. "" goes back to the first thing said.
+    fn rename(&mut self, name: &str) {
+        let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_NAME).collect();
+        if self.meta["title"].as_str().unwrap_or("") == name {
+            return;
+        }
+        if let Some(fields) = self.meta.as_object_mut() {
+            if name.is_empty() {
+                fields.remove("title");
+            } else {
+                fields.insert("title".into(), name.as_str().into());
+            }
+        }
+        self.write_meta();
+        self.keep(events::relay("renamed", &[("title", name.into())]));
     }
 
     // --- /resume ---------------------------------------------------------
@@ -316,6 +367,7 @@ impl Session {
         self.end_claude();
         // What that one still had to say isn't this one's.
         self.run += 1;
+        self.turn = false;
         self.pending.clear();
         self.changing.clear();
         self.streaming.clear();
@@ -377,6 +429,8 @@ impl Session {
             self.pending.retain(|pending| *pending != id);
         } else if event["subtype"] == "init" {
             self.note_session(&event);
+        } else if kind == "result" {
+            self.turn = false;
         }
         match events::keep(&event) {
             events::Keep::Log => {
@@ -455,6 +509,7 @@ impl Session {
         self.changing.clear();
         self.streaming.clear();
         self.interrupting = None;
+        self.turn = false;
         let mut fields = vec![("status", status.into())];
         if std::mem::take(&mut self.deaf) {
             fields.push(("message", "it didn't answer, so it was ended".into()));
@@ -464,6 +519,27 @@ impl Session {
             fields.push(("message", last.into_iter().rev().collect::<Vec<_>>().join("\n").into()));
         }
         self.keep(events::relay("ended", &fields));
+    }
+
+    /// Become the new program when the app was updated: otherwise a chat
+    /// open across an update keeps the old relay, which doesn't know what
+    /// the new viewers ask, for as long as the chat lives. Only between
+    /// turns, with nothing asked: Claude is ended (the next message resumes
+    /// it) and the viewers, cut off, come back to the new one.
+    fn follow_update(&mut self) {
+        let Some((path, started)) = &self.program else { return };
+        let idle = !self.turn && self.pending.is_empty() && self.changing.is_empty()
+            && self.interrupting.is_none() && self.picker.is_none();
+        // Missing is the middle of a copy: the next look sees the new one.
+        if !idle || stamp(path).is_none_or(|now| now == *started) {
+            return;
+        }
+        let path = path.clone();
+        self.end_claude();
+        let error = Command::new(&path).args(std::env::args_os().skip(1)).exec();
+        // Still here: keep serving as we are, and don't try again.
+        eprintln!("tk-claude: couldn't start {}: {error}", path.display());
+        self.program = None;
     }
 
     /// The user closed the session: end Claude and forget the log. Claude's
@@ -523,7 +599,8 @@ fn spawn_claude(meta: &Value) -> std::io::Result<Child> {
     let session = meta["session"].as_str().unwrap_or("");
     let mut args: Vec<&str> = vec![
         "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-        "--include-partial-messages", "--permission-prompt-tool", "stdio",
+        // A guess at the user's next message after each turn, for the box.
+        "--include-partial-messages", "--prompt-suggestions", "--permission-prompt-tool", "stdio",
     ];
     if !session.is_empty() {
         args.extend(["--resume", session]);

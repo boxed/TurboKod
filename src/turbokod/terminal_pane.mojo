@@ -105,6 +105,8 @@ comptime TERMINAL_PANE_TO_CHAT = String("terminal:to-chat")
 pane. The host's, like closing."""
 comptime TERMINAL_PANE_FROM_CHAT = String("terminal:from-chat")
 """``[Open in terminal]`` on a chat: the other way."""
+comptime TERMINAL_PANE_RENAME_CHAT = String("terminal:rename-chat")
+"""``[Rename]`` on a chat: the host asks for the name."""
 
 comptime _CLAUDE_PASTE_TIMEOUT_MS = 30000
 """How long ``send_to_claude`` waits for Claude to start in the pane."""
@@ -840,6 +842,7 @@ struct TerminalPane(Copyable, Movable):
             out.append(TitleCommand(String("[↻ Restart]"), _TERMINAL_RESTART))
             return out^
         if self.is_chat():
+            out.append(TitleCommand(String("[Rename]"), TERMINAL_PANE_RENAME_CHAT))
             out.append(TitleCommand(
                 String("[Open in terminal]"), TERMINAL_PANE_FROM_CHAT,
             ))
@@ -891,7 +894,9 @@ struct TerminalPane(Copyable, Movable):
                 state = String("working")
             elif claude == TaskClaude.failed:
                 state = String("failed")
-            return String("Claude chat · ") + state
+            var name = self.chat.session.name
+            return (name if len(name.as_bytes()) > 0 else String("Claude chat")) \
+                + String(" · ") + state
         if self.tests:
             return tests_title(self.run_exited, self.run_exit_status) \
                 + self.results.title_suffix()

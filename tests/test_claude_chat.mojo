@@ -166,6 +166,40 @@ def test_draft_lines_completion_and_recall() raises:
     assert_equal(view.draft.text(), "first")
 
 
+def test_a_suggestion_waits_in_the_box() raises:
+    """Claude's guess at the next message is shown dimmed in the empty
+    box, Tab takes it, and the next turn makes it old."""
+    var view = ClaudeView()
+    _hear(
+        view, '{"type":"relay","event":"said","text":"fix it"}', '{"type":"result"}',
+        '{"type":"prompt_suggestion","suggestion":"Run the tests"}', _LIVE,
+    )
+    var rows = _screen(view)
+    assert_equal(rows[len(rows) - 2], "> Run the tests")
+    assert_true(rows[len(rows) - 1].endswith("Tab: take the suggestion"))
+    _type(view, String("n"))
+    assert_equal(_screen(view)[len(rows) - 2], "> n")
+    view.draft.clear()
+    _ = view.handle_key(_key(KEY_TAB))
+    assert_equal(view.draft.text(), "Run the tests")
+    view.draft.clear()
+    _hear(view, '{"type":"relay","event":"said","text":"something else"}')
+    assert_equal(view.session.suggestion, "")
+    assert_equal(_screen(view)[len(rows) - 2], ">")
+
+
+def test_a_name_is_the_title() raises:
+    """``renamed`` names the chat over its first message; "" takes the
+    name away."""
+    var view = ClaudeView()
+    _hear(view, '{"type":"relay","event":"said","text":"fix the parser"}')
+    assert_equal(view.session.title(), "fix the parser")
+    _hear(view, '{"type":"relay","event":"renamed","title":"Parser work"}')
+    assert_equal(view.session.title(), "Parser work")
+    _hear(view, '{"type":"relay","event":"renamed","title":""}')
+    assert_equal(view.session.title(), "fix the parser")
+
+
 def test_clear_starts_over() raises:
     var view = ClaudeView()
     _hear(
@@ -310,6 +344,22 @@ def test_desktop_chat_end_to_end() raises:
     _settle(desktop)
     _ = desktop.terminal_panes[0].handle_key(_key(UInt32(0x32)))
     _wait_for(desktop, String('Picked: {"Red or blue?": "Blue"}'))
+
+    # The relay asks Claude for suggestions, and the box shows one.
+    _say(desktop, String("suggest"))
+    _wait_for(desktop, String("> Run the tests"))
+
+    # [Rename] asks for a name; the relay keeps it, the header shows it.
+    desktop.ask_chat_name(0)
+    assert_true(desktop.prompt.active)
+    desktop.prompt.input.text = String("Parser work")
+    _ = desktop._on_prompt_submit()
+    var named_by = monotonic_ms() + 5000
+    while desktop.terminal_panes[0].chat.session.name != "Parser work":
+        assert_true(monotonic_ms() < named_by)
+        desktop.terminal_tick()
+        _ = external_call["usleep", Int32](UInt32(5000))
+    assert_true(desktop.terminal_panes[0].header_title().startswith("Parser work · "))
 
     _say(desktop, String("slow"))
     _wait_for(desktop, String("Still"))

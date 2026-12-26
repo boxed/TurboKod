@@ -705,6 +705,13 @@ struct ClaudeView(Copyable, Movable):
 
     # --- slash commands ---------------------------------------------------
 
+    def _suggestion(self) -> String:
+        """Claude's guess at the next message, while there's nothing else
+        for the box to be: no question, nothing written."""
+        if self._asking() or self._picking or not self.draft.is_empty():
+            return String("")
+        return self.session.suggestion
+
     def _completions(self) -> List[String]:
         """The slash commands that start as the draft does."""
         var out = List[String]()
@@ -757,7 +764,10 @@ struct ClaudeView(Copyable, Movable):
         _ = painter.put_text(
             canvas, Point(left, bottom), String(">"), Attr(LIGHT_YELLOW, PANE_BG, STYLE_BOLD),
         )
-        self.draft.paint(canvas, Rect(left + 2, bottom, area.b.x, bottom + draft_rows), focused)
+        self.draft.paint(
+            canvas, Rect(left + 2, bottom, area.b.x, bottom + draft_rows), focused,
+            self._suggestion(),
+        )
 
         for ref command in self._completions():
             if bottom <= top + 2:
@@ -841,6 +851,8 @@ struct ClaudeView(Copyable, Movable):
             hint = String("Enter or a number: answer   Esc: stop")
         elif len(self._completions()) > 0:
             hint = String("Tab: complete")
+        elif len(self._suggestion().as_bytes()) > 0:
+            hint = String("Tab: take the suggestion")
         var hint_x = row.b.x - display_columns(hint)
         if hint_x > self._mode_rect.b.x + 2:
             _ = painter.put_text(canvas, Point(hint_x, y), hint, attr)
@@ -934,6 +946,9 @@ struct ClaudeView(Copyable, Movable):
             var completions = self._completions()
             if len(completions) > 0:
                 self.draft.set_text(String("/") + completions[0] + " ")
+                return True
+            if len(self._suggestion().as_bytes()) > 0:
+                self.draft.set_text(self._suggestion())
                 return True
             return event.mods == MOD_NONE
         if clipboard_chord(event) == CLIP_COPY and not self.draft.field.has_selection() \

@@ -63,6 +63,25 @@ MainActor.assumeIsolated {
     session.draft = ""
     field.sync()
 
+    relay("2\t" + #"{"type":"result"}"#)
+    relay("3\t" + #"{"type":"prompt_suggestion","suggestion":"Run the tests"}"#)
+    check("a suggestion shows in the empty box", session.shownSuggestion == "Run the tests")
+    type("x")
+    check("not over what's written", session.shownSuggestion.isEmpty)
+    session.draft = ""
+    field.sync()
+    press("\t", tab)
+    check("Tab takes the suggestion", field.string == "Run the tests")
+    session.draft = ""
+    field.sync()
+    relay("4\t" + #"{"type":"relay","event":"said","text":"something else"}"#)
+    check("the next turn makes it old", session.suggestion.isEmpty)
+    session.rename("Parser work")
+    check("a rename goes to the relay", sent.last?["op"] as? String == "rename" && sent.last?["title"] as? String == "Parser work")
+    check("and isn't the name until the relay says so", session.title == "one\ntwo".components(separatedBy: "\n")[0])
+    relay("5\t" + #"{"type":"relay","event":"renamed","title":"Parser work"}"#)
+    check("the name is the title", session.title == "Parser work")
+
     press("\t", tab, .shift)
     check("Shift-Tab is the next mode", sent.last?["mode"] as? String == "acceptEdits")
     press("\u{1B}", escape)

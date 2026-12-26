@@ -130,9 +130,17 @@ cp "$swift_binary" "$contents/MacOS/TurboKod"
 # The terminal frontend, launched by the ``tk`` CLI helper (and over SSH).
 # It rpath-loads the same Contents/Frameworks/libturbokod.dylib as the Swift host.
 cp "$tk_tui" "$contents/MacOS/tk-tui"
-# Replaced, not written over: a chat's relay may be running from it.
-rm -f "$contents/MacOS/tk-claude"
-cp "$RELAY_BIN" "$contents/MacOS/tk-claude"
+# Replaced, not written over: a chat's relay may be running from it. And
+# only when it changed: a running relay execs a replaced program once its
+# chat is idle, ending that chat's Claude (docs/claude-relay.md).
+relay_bundled=".build/tk-claude.bundled"
+relay_new=0
+if [ ! -f "$contents/MacOS/tk-claude" ] || ! cmp -s "$RELAY_BIN" "$relay_bundled"; then
+  rm -f "$contents/MacOS/tk-claude"
+  cp "$RELAY_BIN" "$contents/MacOS/tk-claude"
+  cp "$RELAY_BIN" "$relay_bundled"
+  relay_new=1
+fi
 # Embed the Mojo dylib so the .app is self-contained for it. The Swift
 # binary's rpath ``@executable_path/../Frameworks`` resolves to this
 # location regardless of where the .app is launched from.
@@ -149,7 +157,7 @@ cp app/assets/TurboKodVGA16x32.ttf "$resources/TurboKodVGA16x32.ttf"
 # every assembly is cheap (<100 ms) and makes the bundle always runnable.
 codesign --force --sign - "$frameworks/libturbokod.dylib" 2>/dev/null
 codesign --force --sign - "$contents/MacOS/tk-tui" 2>/dev/null
-codesign --force --sign - "$contents/MacOS/tk-claude" 2>/dev/null
+[ "$relay_new" = 1 ] && codesign --force --sign - "$contents/MacOS/tk-claude" 2>/dev/null
 codesign --force --sign - "$app_dir" 2>/dev/null
 
 # ``TURBOKOD_BUILD_ONLY=1`` skips the launch — used by ``make app`` so

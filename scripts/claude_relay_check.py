@@ -26,10 +26,10 @@ ENVIRONMENT = {"TK_CLAUDE": FAKE, "CLAUDE_CONFIG_DIR": CONFIG}
 class Viewer:
     """One `tk-claude attach`, its events in the order they came."""
 
-    def __init__(self, session, *options, new=True, environment=ENVIRONMENT):
+    def __init__(self, session, *options, new=True, environment=ENVIRONMENT, relay=RELAY):
         create = ["--project", WORK, "--cwd", WORK] if new else []
         self.process = subprocess.Popen(
-            [RELAY, "attach", session, *create, *options], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+            [relay, "attach", session, *create, *options], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
             env={**os.environ, **environment})
         self.lines = queue.Queue()
         self.numbers = []
@@ -201,7 +201,7 @@ def check_shells():
         command = subprocess.run(["ps", "-ww", "-o", "command=", "-p", claude.strip()],
                                  capture_output=True, text=True).stdout
         assert command.strip().endswith(
-            "-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages"
+            "-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --prompt-suggestions"
             " --permission-prompt-tool stdio --resume aaaaaaaa-0000-0000-0000-000000000001"), (name, command)
         check_stop(session, viewer)
 
@@ -343,8 +343,76 @@ def check_resume_command():
     viewer.say("go on")
     seen = viewer.until("result")
     [init] = [event for event in seen if event.get("subtype") == "init"]
-    assert init["session_id"] == ids["old"] and "resume" in init["slash_commands"], init
+    assert init["session_id"] == ids["old"] and {"resume", "rename"} <= set(init["slash_commands"]), init
     assert text_of(seen) == ["You said: go on"]
+    check_stop(session, viewer)
+
+
+def check_rename():
+    """A name, by request or `/rename`, is in the log for every viewer and
+    in `meta.json`; Claude never hears of it, and "" takes it away."""
+    session = os.path.join(WORK, "renamed")
+    one = Viewer(session)
+    one.until("live")
+    one.send(op="rename", title="  the   parser ")
+    assert one.until("renamed")[-1]["title"] == "the parser"
+    two = Viewer(session, new=False)
+    assert [event.get("title") for event in two.until("live") if event.get("event") == "renamed"] == ["the parser"]
+    two.say("/rename lexer work")
+    assert two.until("took")[-1]["text"] == "/rename lexer work"
+    assert one.until("renamed")[-1]["title"] == "lexer work"
+    with open(os.path.join(session, "meta.json")) as f:
+        assert json.load(f)["title"] == "lexer work"
+    one.send(op="rename", title="lexer work")
+    one.say("/rename")
+    assert one.until("renamed")[-1]["title"] == ""
+    with open(os.path.join(session, "meta.json")) as f:
+        assert "title" not in json.load(f)
+    one.nothing_more()
+    two.leave()
+    check_stop(session, one)
+
+
+def check_follows_an_update():
+    """A daemon whose program was replaced (the app updated) becomes the new
+    one, but only between turns: the viewers are cut off, and the
+    conversation goes on in the new one."""
+    program = os.path.join(WORK, "bin", "tk-claude")
+    os.makedirs(os.path.dirname(program))
+
+    def install():
+        # As the app's build does: a new file, not the old one rewritten.
+        shutil.copy(RELAY, program + ".new")
+        os.rename(program + ".new", program)
+
+    def cut_off(viewer, within):
+        deadline = time.time() + within
+        while time.time() < deadline:
+            try:
+                if viewer.next(timeout=max(0.1, deadline - time.time())) is None:
+                    return True
+            except queue.Empty:
+                return False
+        return False
+
+    install()
+    session = os.path.join(WORK, "updated")
+    viewer = Viewer(session, relay=program)
+    viewer.until("live")
+    [pid] = daemons(session)
+    viewer.say("slow")
+    viewer.until("stream_event")
+    install()
+    assert not cut_off(viewer, 7), "restarted in the middle of a turn"
+    viewer.send(op="interrupt")
+    viewer.until("result")
+    assert cut_off(viewer, 8), "never followed the update"
+    viewer = Viewer(session, new=False, relay=program)
+    seen = viewer.until("live")
+    assert any(event.get("event") == "ended" and event.get("restarted") for event in seen), seen
+    assert daemons(session) == [pid], "the same process, running the new program"
+    viewer.say("still here")
+    assert text_of(viewer.until("result")) == ["You said: still here"]
     check_stop(session, viewer)
 
 
@@ -431,6 +499,8 @@ def main():
         check_shells()
         check_resume_command()
         check_many_at_once()
+        check_rename()
+        check_follows_an_update()
         check_stop_command()
         check_join()
         check_orphan()

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A scripted Claude Code speaking stream-json, for the relay and the chat
 pane (docs/claude-relay.md). What it does is picked by the message:
-``permission``, ``question``, ``table``, ``tools``, ``slow`` (until interrupted), ``deaf`` (not even then), ``die``;
-anything else is said back."""
+``permission``, ``question``, ``table``, ``tools``, ``slow`` (until interrupted), ``deaf`` (not even then), ``die``,
+``suggest`` (a guess at the next message after the turn, with ``--prompt-suggestions``); anything else is said
+back."""
 
 import json
 import sys
@@ -128,3 +129,5 @@ while True:
              slash_commands=["compact", "context"], tools=["Bash"] * 50)
         turn(request["message"]["content"])
         emit(type="result", subtype="success", is_error=False, duration_ms=5, result="…", session_id=SESSION)
+        if request["message"]["content"] == "suggest" and "--prompt-suggestions" in sys.argv:
+            emit(type="prompt_suggestion", suggestion="Run the tests", uuid=str(uuid.uuid4()), session_id=SESSION)

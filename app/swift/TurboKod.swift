@@ -10972,6 +10972,7 @@ final class PlatinumChat: NSView {
         super.init(frame: .zero)
         composer.textColor = .black
         composer.insertionPointColor = .black
+        composer.placeholderColor = .gray
         composer.autoresizingMask = .width
         composer.onResize = { [weak self] in self?.refreshSoon() }
         scroll.documentView = composer
@@ -11033,6 +11034,7 @@ final class PlatinumChat: NSView {
         let margin = Self.margin
         let atBottom = lines.isEmpty || list.top + list.page >= lines.count
         composer.sync()
+        composer.placeholder = session.shownSuggestion
 
         send.node = ["k": "button", "text": stops ? "Stop" : "Send",
                      "f": session.live && (stops || !session.draft.allSatisfy(\.isWhitespace)) ? 0 : UIFlag.DISABLED]

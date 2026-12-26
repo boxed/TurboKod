@@ -82,6 +82,11 @@ public final class ChatSession: ObservableObject {
     public private(set) var next = 0
     /// Sent, not in the log yet.
     public private(set) var sending: [String] = []
+    /// Claude's guess at the user's next message, after a turn (its
+    /// `--prompt-suggestions`); "" once another turn starts.
+    public private(set) var suggestion = ""
+    /// What the user called the chat (`rename`); "" for none.
+    public private(set) var name = ""
 
     public var draft = "" { willSet { objectWillChange.send() } }
     /// Tool calls opened or closed by hand, against their default.
@@ -205,6 +210,9 @@ public final class ChatSession: ObservableObject {
         askedMode = name
         tell(["op": "mode", "mode": name])
     }
+    /// Call the chat `name` on every screen ("" for its first message):
+    /// the relay keeps it, and says `renamed`.
+    public func rename(_ name: String) { tell(["op": "rename", "title": name]) }
     /// End the conversation, on every screen. Claude keeps its transcript.
     public func end() { tell(["op": "stop"]) }
 
@@ -221,6 +229,19 @@ public final class ChatSession: ObservableObject {
         guard to >= 0, to <= said.count, recalled > 0 || draft.isEmpty else { return false }
         recalled = to
         draft = to == 0 ? "" : said[said.count - to].text
+        return true
+    }
+
+    /// The suggestion, while there's nothing else for the box to be: no
+    /// question, nothing written.
+    public var shownSuggestion: String { prompt == nil && draft.isEmpty ? suggestion : "" }
+
+    /// Put the suggestion in the box, false when none is shown.
+    @discardableResult
+    public func takeSuggestion() -> Bool {
+        let text = shownSuggestion
+        guard !text.isEmpty else { return false }
+        draft = text
         return true
     }
 
@@ -349,8 +370,11 @@ public final class ChatSession: ObservableObject {
         return byDefault != toggled.contains(item.id)
     }
 
-    /// What it's about: the first thing said, "" when nothing has been.
-    public var title: String { items.first { $0.kind == .said }.map { ChatText.firstLine($0.text) } ?? "" }
+    /// What it's called: its name, else the first thing said, "" when
+    /// nothing has been.
+    public var title: String {
+        name.isEmpty ? items.first { $0.kind == .said }.map { ChatText.firstLine($0.text) } ?? "" : name
+    }
 
     /// `idle`, `working`, `blocked` or `failed`, as the Mac's panes say.
     public var state: String {
@@ -385,6 +409,7 @@ public final class ChatSession: ObservableObject {
         if !busy { busySince = nil } else if busySince == nil {
             busySince = Date()
             failed = false
+            suggestion = ""
         }
         activity = ""
     }
@@ -425,6 +450,7 @@ public final class ChatSession: ObservableObject {
             // Claude's last message usually says the same.
             if failed && items.last?.text != reason { add(.notice, reason.isEmpty ? subtype : reason) }
         case "system": heardSystem(event)
+        case "prompt_suggestion" where busySince == nil: suggestion = event["suggestion"] as? String ?? ""
         default: break
         }
     }
@@ -447,6 +473,7 @@ public final class ChatSession: ObservableObject {
             toggled = []
             failed = false
             sessionID = ""
+            suggestion = ""
         case "live":
             live = true
             loaded = true
@@ -460,6 +487,7 @@ public final class ChatSession: ObservableObject {
                 sending = []
             }
         case "answered": dropPrompt(event["request_id"] as? String ?? "")
+        case "renamed": name = event["title"] as? String ?? ""
         case "mode": mode = event["mode"] as? String ?? ""
         case "model": model = event["model"] as? String ?? ""
         case "refused":
@@ -555,6 +583,7 @@ public final class ChatSession: ObservableObject {
                 // `/clear`: Claude has forgotten all that.
                 items = []
                 toggled = []
+                suggestion = ""
                 add(.notice, "New conversation")
             }
             sessionID = id

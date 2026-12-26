@@ -276,7 +276,8 @@ from .symbol_index import SymbolIndex
 from .terminal import beep
 from .claude_session import claude_project_sessions, tmux_claude_session
 from .terminal_pane import (
-    TERMINAL_PANE_CLOSE, TERMINAL_PANE_FROM_CHAT, TERMINAL_PANE_TO_CHAT, TerminalPane,
+    TERMINAL_PANE_CLOSE, TERMINAL_PANE_FROM_CHAT, TERMINAL_PANE_RENAME_CHAT,
+    TERMINAL_PANE_TO_CHAT, TerminalPane,
 )
 from .tmux_session import (
     new_tmux_session_name, TESTS_RUN_TARGET, tmux_available, tmux_kind,
@@ -440,6 +441,7 @@ comptime _DOCK_MENU_BOTTOM = 204
 comptime _DOCK_MENU_FLOAT = 205
 comptime _DOCK_MENU_AUTO_HIDE = 206
 comptime _PA_RENAME_FILE      = String("file:rename")
+comptime _PA_RENAME_CHAT      = String("chat:rename")
 comptime _PA_DELETE_FILE      = String("file:delete")
 comptime _PA_DUPLICATE_FILE   = String("file:duplicate:do")
 comptime _PA_SAVE_AS_REPLACE  = String("file:save_as:replace")
@@ -10924,7 +10926,7 @@ struct Desktop(Movable):
         var pa = self._pending_action
         if pa == EDITOR_GOTO:
             return String("Go")
-        if pa == _PA_RENAME or pa == _PA_RENAME_FILE:
+        if pa == _PA_RENAME or pa == _PA_RENAME_FILE or pa == _PA_RENAME_CHAT:
             return String("Rename")
         if pa == _PA_DUPLICATE_FILE:
             return String("Duplicate")
@@ -14492,6 +14494,9 @@ struct Desktop(Movable):
                 if cmd == TERMINAL_PANE_FROM_CHAT:
                     self._claude_chat_to_terminal(pane_index)
                     continue
+                if cmd == TERMINAL_PANE_RENAME_CHAT:
+                    self.ask_chat_name(pane_index)
+                    continue
                 _ = self.terminal_panes[pane_index].handle_command(cmd)
             var request = self.terminal_panes[pane_index].consume_open_request()
             var url = self.terminal_panes[pane_index].consume_open_url()
@@ -15248,6 +15253,14 @@ struct Desktop(Movable):
         self.terminal_panes[index].kill_session()
         self._open_claude_chat(session[0])
         self._replace_pane(index)
+
+    def ask_chat_name(mut self, index: Int):
+        """``[Rename]`` on a chat: ask what to call it, the name it has
+        filled in. An empty answer gives it back its first message."""
+        ref session = self.terminal_panes[index].chat.session
+        self._pending_action = _PA_RENAME_CHAT
+        self._pending_arg = session.dir
+        self.prompt.open(String("Name this chat: "), session.name, select_prefill=True)
 
     def _claude_chat_to_terminal(mut self, index: Int):
         """``[Open in terminal]``: the chat's session goes on in Claude's
@@ -20938,6 +20951,15 @@ struct Desktop(Movable):
             return Optional[String]()
         if pa == _PA_RENAME_FILE:
             self._do_rename_file(text)
+            return Optional[String]()
+        if pa == _PA_RENAME_CHAT:
+            # ``_pending_arg`` is the chat's relay directory: the pane may
+            # have moved in the list while the prompt was up.
+            var dir = self._pending_arg
+            self._pending_arg = String("")
+            for ref pane in self.terminal_panes:
+                if pane.is_chat() and pane.chat.session.dir == dir:
+                    pane.chat.session.rename(text)
             return Optional[String]()
         if pa == _PA_DUPLICATE_FILE:
             self._do_duplicate_file(text)

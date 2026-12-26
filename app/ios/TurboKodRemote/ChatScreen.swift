@@ -132,6 +132,8 @@ struct ChatScreen: View {
     @State private var link: ChatLink
     @State private var file: OpenedFile?
     @State private var ending = false
+    @State private var renaming = false
+    @State private var newName = ""
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
 
@@ -153,8 +155,19 @@ struct ChatScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 Menu {
+                    Button("Rename…", systemImage: "pencil") {
+                        newName = link.session.name
+                        renaming = true
+                    }
                     Button("End chat…", systemImage: "xmark.circle", role: .destructive) { ending = true }
                 } label: { Image(systemName: "ellipsis.circle") }
+            }
+            .alert("Name this chat", isPresented: $renaming) {
+                TextField(link.session.title.isEmpty ? "Name" : link.session.title, text: $newName)
+                Button("Cancel", role: .cancel) {}
+                Button("Rename") { link.session.rename(newName) }
+            } message: {
+                Text("Leave it empty to call it by its first message.")
             }
             .confirmationDialog("End this chat, on the Mac too? Claude keeps its transcript.",
                                 isPresented: $ending, titleVisibility: .visible) {
