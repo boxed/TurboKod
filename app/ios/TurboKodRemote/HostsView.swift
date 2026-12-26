@@ -164,6 +164,7 @@ struct ConnectionView: View {
         .navigationDestination(for: RepoInfo.self) {
             RepoView(connection: connection, repo: $0).modifier(EndsWait(screen: $0))
         }
+        .navigationDestination(for: ChatInfo.self) { ChatScreen(connection: connection, chat: $0) }
         .navigationDestination(for: TerminalInfo.self) { TerminalPage(connection: connection, terminal: $0) }
         .task { await connection.start() }
         // No disconnect on disappear: pushing a project hides this view too.

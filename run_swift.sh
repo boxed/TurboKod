@@ -49,6 +49,21 @@ if ! otool -D "$dylib" 2>/dev/null | grep -q "^@rpath/libturbokod.dylib$"; then
   install_name_tool -id "@rpath/libturbokod.dylib" "$dylib" 2>/dev/null
 fi
 
+# The Claude chat's model and SwiftUI views (app/chat, the iOS app's too), as
+# a module: ``TurboKod.swift`` has top-level code, which only a file compiled
+# by itself may have.
+chat_lib=".build/chat/libTurboKodChat.a"
+if [ ! -f "$chat_lib" ] || find app/chat -newer "$chat_lib" -print -quit | grep -q .; then
+  echo "[run_swift] building chat module -> $chat_lib" >&2
+  mkdir -p .build/chat
+  if ! swiftc -O -swift-version 5 -parse-as-library -emit-library -static -emit-module \
+      -module-name TurboKodChat -emit-module-path .build/chat/TurboKodChat.swiftmodule \
+      -o "$chat_lib" app/chat/*.swift; then
+    echo "[run_swift] chat module build failed" >&2
+    exit 1
+  fi
+fi
+
 # Build the Swift binary against the dylib + frameworks. Two rpaths:
 #   * ``@executable_path/../Frameworks`` — the .app bundle's Frameworks dir,
 #     where the dylib gets copied during bundle assembly below. Makes the
@@ -56,13 +71,15 @@ fi
 #   * ``${env_prefix}/lib`` — pixi env, where the Mojo runtime + libonig
 #     live. These aren't bundle-relocatable so we keep the absolute rpath.
 if [ ! -f "$swift_binary" ] || [ app/swift/TurboKod.swift -nt "$swift_binary" ] \
-   || [ app/swift/turbokod.h -nt "$swift_binary" ] || [ "$dylib" -nt "$swift_binary" ]; then
+   || [ app/swift/turbokod.h -nt "$swift_binary" ] || [ "$dylib" -nt "$swift_binary" ] \
+   || [ "$chat_lib" -nt "$swift_binary" ]; then
   echo "[run_swift] building Swift binary -> $swift_binary" >&2
   # -O: the host hashes and draws whole frames of cells; unoptimized, its
   # generic and bounds-checked loops are several times slower.
   if ! swiftc -O app/swift/TurboKod.swift \
       -import-objc-header app/swift/turbokod.h \
       -L .build -lturbokod \
+      -I .build/chat -L .build/chat -lTurboKodChat \
       -framework AppKit -framework CoreText -framework CoreGraphics -framework Foundation \
       -Xlinker -rpath -Xlinker "@executable_path/../Frameworks" \
       -Xlinker -rpath -Xlinker "${env_prefix}/lib" \

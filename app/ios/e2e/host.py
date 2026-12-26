@@ -24,6 +24,8 @@ tmux_tmp = os.path.join(work, "tmux")
 os.makedirs(tmux_tmp)
 os.environ["HOME"] = home
 os.environ["TMUX_TMPDIR"] = tmux_tmp
+# A chat's Claude is a script (tests/fixtures/fake_claude.py), never the real one.
+os.environ["TK_CLAUDE"] = os.path.join(root_repo, "tests/fixtures/fake_claude.py")
 stop_file = os.path.join(here, "stop")
 if os.path.exists(stop_file):
     os.remove(stop_file)
@@ -31,6 +33,10 @@ if os.path.exists(stop_file):
 DEADLINE = time.time() + float(os.environ.get("E2E_SECONDS", "600"))
 children = []
 def cleanup():
+    relay = os.path.join(root_repo, ".build/TurboKod.app/Contents/MacOS/tk-claude")
+    chats = os.path.join(home, ".config/turbokod/claude")
+    for name in os.listdir(chats) if os.path.isdir(chats) else []:
+        subprocess.run([relay, "stop", os.path.join(chats, name)], capture_output=True)
     for p in children:
         p.terminate()
     if shutil.which("tmux"):
@@ -75,7 +81,7 @@ swift = open(os.path.join(root_repo, "app/swift/TurboKod.swift")).read()
 m = re.search(r'private static func tkScript\(bundlePath: String\) -> String \{.*?return """\n(.*?)\n\s*"""', swift, re.S)
 body = m.group(1)
 indent = min(len(l) - len(l.lstrip()) for l in body.splitlines() if l.strip())
-script = "\n".join(l[indent:] for l in body.splitlines()).replace("\\(q)", "/nonexistent") + "\n"
+script = "\n".join(l[indent:] for l in body.splitlines()).replace("\\(q)", os.path.join(root_repo, ".build/TurboKod.app")) + "\n"
 script = script.replace("\\\\", "\\")
 os.makedirs(os.path.join(home, ".local/bin"))
 tk = os.path.join(home, ".local/bin/tk")

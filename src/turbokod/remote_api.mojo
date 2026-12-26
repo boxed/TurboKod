@@ -15,13 +15,14 @@ Terminals aren't relayed: tmux is already where they live, so the client
 attaches to the session itself over a second SSH channel. This only says
 which sessions are the project's.
 
-Read-only but for seven things: ``open_project`` asks the host to open a
+Read-only but for nine things: ``open_project`` asks the host to open a
 project window, as ``tk <path>`` does, ``new_project`` makes a folder and
 opens it so, ``new_task`` makes a task, as File ▸ New task… does,
 ``new_terminal`` opens a terminal or Claude pane, as File ▸ New terminal
 pane and File ▸ New Claude pane do, ``unlock_keychain`` unlocks the login
 keychain, ``register_push`` keeps a phone's push tokens in
-``remote/push.json``, and ``terminal_seen`` clears the pings of a terminal
+``remote/push.json``, ``new_chat`` opens a Claude chat, as File ▸ New Claude
+chat does, and ``terminal_seen`` / ``chat_seen`` clear the pings of a terminal
 the user looked at on the phone. Nothing else changes a Desktop, the disk or the Mac. A
 file goes out as text; the phone highlights, wraps and paints it with its
 own build of the editor.
@@ -31,6 +32,7 @@ from std.collections.list import List
 from std.collections.optional import Optional
 from std.ffi import external_call
 
+from .claude_view import tool_summary
 from .colors import (
     EDITOR_BG, EDITOR_FG, PANE_BG, PANE_FG,
 )
@@ -278,6 +280,68 @@ def _claude_sessions(desks: List[Int]) -> JsonValue:
             object.put(String("claude"), json_str(claude.name()))
             out.append_owned(object^)
     return out^
+
+
+def _chat_json(mut desktop: Desktop, at: Int) -> JsonValue:
+    ref pane = desktop.terminal_panes[at]
+    ref session = pane.chat.session
+    var root = desktop.project.value()
+    var detail = session.latest()
+    if len(session.prompts) > 0:
+        ref prompt = session.prompts[0]
+        detail = tool_summary(prompt.tool, prompt.input, root)
+        if prompt.tool == "ExitPlanMode":
+            detail = String("Go ahead with this plan?")
+        elif prompt.tool != "AskUserQuestion":
+            detail = prompt.tool + ": " + detail
+    var object = json_object()
+    object.put(String("dir"), json_str(session.dir))
+    object.put(String("root"), json_str(root))
+    object.put(String("name"), json_str(basename(root)))
+    object.put(String("title"), json_str(session.title()))
+    object.put(String("detail"), json_str(detail))
+    object.put(String("claude"), json_str(pane.task_claude().name()))
+    object.put(String("unseen"), json_int(pane.dock.attention_unseen))
+    object.put(String("group"), json_str(desktop.task_group()))
+    return object^
+
+
+def _chats(desks: List[Int], project: String) -> JsonValue:
+    """The Claude chats of ``project``, of every open project when it's
+    empty. A client talks to one through its relay (``tk --claude join
+    <dir>``, docs/claude-relay.md), not through here."""
+    var out = json_array()
+    for ref desk in desks:
+        ref desktop = _desk(desk)[]
+        if not desktop.project or (
+            len(project.as_bytes()) > 0 and desktop.project.value() != project
+        ):
+            continue
+        for at in range(len(desktop.terminal_panes)):
+            if desktop.terminal_panes[at].is_chat() \
+                    and not desktop.terminal_panes[at].chat.session.gone:
+                out.append_owned(_chat_json(desktop, at))
+    return out^
+
+
+def _new_chat(mut desktop: Desktop, prompt: String) -> JsonValue:
+    desktop._open_claude_chat()
+    var at = len(desktop.terminal_panes) - 1
+    if len(prompt.strip().as_bytes()) > 0:
+        desktop.terminal_panes[at].chat.session.say(prompt)
+    return _chat_json(desktop, at)
+
+
+def _chat_seen(desks: List[Int], dir: String) raises -> JsonValue:
+    """``terminal_seen`` for a chat."""
+    if len(dir.as_bytes()) == 0:
+        raise Error("no chat")
+    for desk in desks:
+        ref desktop = _desk(desk)[]
+        var at = desktop.chat_pane(dir)
+        if at >= 0:
+            desktop.terminal_panes[at].dock.attention_unseen = 0
+    return json_object()
 
 
 def _editors(mut desktop: Desktop) -> JsonValue:
@@ -719,6 +783,15 @@ def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
         return _claude_sessions(desks)
     if op == String("terminal_seen"):
         return _terminal_seen(desks, json_get_string(req, String("session"), String("")))
+    if op == String("chats"):
+        return _chats(desks, json_get_string(req, String("project"), String("")))
+    if op == String("chat_seen"):
+        return _chat_seen(desks, json_get_string(req, String("dir"), String("")))
+    if op == String("new_chat"):
+        return _new_chat(
+            _desk(_project_desk(desks, req))[],
+            json_get_string(req, String("prompt"), String("")),
+        )
     if op == String("new_task"):
         return _new_task(desks, req)
     if op == String("new_terminal"):

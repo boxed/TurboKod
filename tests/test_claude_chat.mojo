@@ -6,7 +6,7 @@ from std.collections.list import List
 from std.ffi import external_call
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
-from turbokod.canvas import Canvas
+from turbokod.canvas import Canvas, HOST_CHAT
 from turbokod.claude_session import (
     ClaudeItemKind, claude_project_sessions, tmux_claude_session,
 )
@@ -250,6 +250,15 @@ def _say(mut desktop: Desktop, text: String) raises:
     _ = desktop.terminal_panes[0].chat.handle_key(_key(KEY_ENTER))
 
 
+def _wait_until_gone(dir: String) raises:
+    """An ended chat takes a moment to go. The tests share a project, so
+    the next one would find it."""
+    var deadline = monotonic_ms() + 5000
+    while stat_file(dir).ok and monotonic_ms() < deadline:
+        _ = external_call["usleep", Int32](UInt32(5000))
+    assert_false(stat_file(dir).ok)
+
+
 def _settle(mut desktop: Desktop):
     """As if the prompt had been up for a while."""
     desktop.terminal_panes[0].chat._prompt_since_ms = 0
@@ -307,10 +316,7 @@ def test_desktop_chat_end_to_end() raises:
     desktop.terminal_panes[0].dock.request_close()
     desktop.terminal_tick()
     assert_equal(len(desktop.terminal_panes), 0)
-    var deadline = monotonic_ms() + 5000
-    while stat_file(dir).ok and monotonic_ms() < deadline:
-        _ = external_call["usleep", Int32](UInt32(5000))
-    assert_false(stat_file(dir).ok)
+    _wait_until_gone(dir)
     desktop.shutdown()
 
 
@@ -351,6 +357,42 @@ def test_chat_ended_before_a_word_stays_ended() raises:
     assert_equal(len(claude_project_sessions(project)), 0)
     first.shutdown()
     second.shutdown()
+
+
+def test_the_host_draws_a_native_chat() raises:
+    """In the macOS-style and Mac OS 9 looks the pane's body is an item
+    naming the session, with nothing under it, and the host's clicks in it
+    focus the pane."""
+    var project = _project()
+    var desktop = Desktop()
+    desktop.open_project(project)
+    _ = desktop.dispatch_action(String(TERMINAL_CHAT), _SCREEN)
+    _wait_for(desktop, String("Ask Claude something."))
+    var dir = desktop.terminal_panes[0].chat.session.dir
+    assert_equal(desktop.chat_pane(dir), 0)
+    assert_equal(desktop.chat_pane(dir + String("0")), -1)
+    desktop.terminal_panes[0].focused = False
+    desktop.focus_chat(dir)
+    assert_true(desktop.terminal_panes[0].focused)
+
+    var registry = GrammarRegistry()
+    var canvas = Canvas(80, 30)
+    canvas.host_draws_chrome = True
+    desktop.terminal_panes[0].paint(canvas, Rect(0, 10, 80, 30), registry)
+    var found = 0
+    for item in canvas.host_items:
+        if item.kind == HOST_CHAT:
+            found += 1
+            assert_equal(item.label, dir)
+            assert_true(item.active)
+    assert_equal(found, 1)
+    for y in range(12, 30):
+        assert_false("Ask Claude" in _canvas_row(canvas, y, 0, 80))
+    registry.release()
+    desktop.terminal_panes[0].dock.request_close()
+    desktop.terminal_tick()
+    _wait_until_gone(dir)
+    desktop.shutdown()
 
 
 def test_chat_to_terminal_and_back() raises:

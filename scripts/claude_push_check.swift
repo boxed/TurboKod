@@ -68,11 +68,12 @@ let config = URLSessionConfiguration.ephemeral
 config.protocolClasses = [Catch.self]
 let push = ClaudePush(configDirectory: home, configuration: config)
 var sessions: [[String: String]] = []
+var chats: [[String: String]] = []
 var projects: [[String: Any]] = []
 var keychain: [String: Bool] = ["locked": false, "known": true, "login_locked": false]
 func answer(_ request: String) -> Data? {
     let op = (try? JSONSerialization.jsonObject(with: Data(request.utf8)) as? [String: Any])?["op"] as? String
-    let result: Any = op == "keychain" ? keychain : op == "projects" ? projects : sessions
+    let result: Any = op == "keychain" ? keychain : op == "projects" ? projects : op == "chats" ? chats : sessions
     return try? JSONSerialization.data(withJSONObject: ["id": 0, "ok": true, "result": result])
 }
 func tick() { push.tick(ask: answer) }
@@ -269,6 +270,17 @@ check(body.count <= 4096 && kept.count > 20, "fits a push: \(body.count) bytes, 
 check(kept.last?["bell"] as? Bool == true, "the bell is kept")
 check(kept.contains { $0["working"] as? Bool == true }, "Claude working is kept")
 check(kept.contains { $0["blocked"] as? Bool == true }, "Claude needing the user is kept")
+
+// A chat that needs the user is told like a terminal, once.
+sessions = []
+settle()
+_ = takeRequests()
+chats = [["root": "/p/alpha", "name": "alpha", "group": "", "dir": "/c/1", "claude": "blocked"]]
+settle()
+r = takeRequests().filter { $0.headers["apns-push-type"] == "alert" }
+check(r.count == 1, "one alert for a chat, got \(r.count)")
+settle()
+check(takeRequests().allSatisfy { $0.headers["apns-push-type"] != "alert" }, "told once")
 
 print(failures == 0 ? "claude_push_check: OK" : "claude_push_check: \(failures) failed")
 exit(failures == 0 ? 0 : 1)

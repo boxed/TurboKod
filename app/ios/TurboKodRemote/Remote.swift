@@ -91,6 +91,15 @@ struct ClaudeSession: Decodable, Hashable {
     var claude: String
 }
 
+/// Where Claude is, in a project the Mac has open: a terminal or a chat;
+/// neither for what the phone can't open.
+struct ClaudePlace {
+    var project: ProjectInfo
+    var terminal: TerminalInfo?
+    var chat: ChatInfo?
+    var claude: String { chat?.claude ?? terminal?.claude ?? "" }
+}
+
 /// Identifiers from the Mac's Find Symbol index (`symbols`).
 struct SymbolResults: Decodable {
     var ready: Bool
@@ -265,16 +274,18 @@ final class RemoteClient {
     /// The unseen pings in a repository, or its checkout `root`, the one that
     /// most wants the user first; `terminal` is nil for one that isn't from
     /// a terminal the phone can open (the debugger).
-    func pinged(group: String, root: String?) async throws -> [(project: ProjectInfo, terminal: TerminalInfo?)] {
-        var found: [(project: ProjectInfo, terminal: TerminalInfo?)] = []
+    func pinged(group: String, root: String?) async throws -> [ClaudePlace] {
+        var found: [ClaudePlace] = []
         for project in try await projects() where project.unseen > 0 && project.group == group {
             if let root, project.root != root { continue }
             let terminals = try await terminals(project: project.root).filter { $0.unseen ?? 0 > 0 }
-            found += terminals.map { (project, $0) }
-            if terminals.isEmpty { found.append((project, nil)) }
+            let chats = await chats(project: project.root).filter { $0.unseen > 0 }
+            found += terminals.map { ClaudePlace(project: project, terminal: $0) }
+            found += chats.map { ClaudePlace(project: project, chat: $0) }
+            if terminals.isEmpty && chats.isEmpty { found.append(ClaudePlace(project: project)) }
         }
-        func rank(_ terminal: TerminalInfo?) -> Int { terminal.map { waitingRank($0.claude) } ?? Int.max }
-        if let first = found.indices.min(by: { rank(found[$0].terminal) < rank(found[$1].terminal) }) {
+        func rank(_ place: ClaudePlace) -> Int { place.claude.isEmpty ? Int.max : waitingRank(place.claude) }
+        if let first = found.indices.min(by: { rank(found[$0]) < rank(found[$1]) }) {
             found.insert(found.remove(at: first), at: 0)
         }
         return found
@@ -282,10 +293,13 @@ final class RemoteClient {
     /// The terminals where Claude is `state` (as `ClaudeSession.claude`) in a
     /// repository, or its checkout `root`; the pings when none is any more:
     /// it finished, or has a question.
-    func claude(_ state: String, group: String, root: String?) async throws -> [(project: ProjectInfo, terminal: TerminalInfo?)] {
-        var found: [(project: ProjectInfo, terminal: TerminalInfo?)] = []
+    func claude(_ state: String, group: String, root: String?) async throws -> [ClaudePlace] {
+        var found: [ClaudePlace] = []
         for project in try await projects() where project.group == group && project.root == root ?? project.root {
-            found += try await terminals(project: project.root).filter { $0.claude == state }.map { (project, $0) }
+            found += try await terminals(project: project.root).filter { $0.claude == state }
+                .map { ClaudePlace(project: project, terminal: $0) }
+            found += await chats(project: project.root).filter { $0.claude == state }
+                .map { ClaudePlace(project: project, chat: $0) }
         }
         return found.isEmpty ? try await pinged(group: group, root: root) : found
     }
@@ -294,6 +308,18 @@ final class RemoteClient {
     /// seen on the Mac too, which is what the bell counts.
     func terminalSeen(session: String) async throws {
         _ = try await request("terminal_seen", ["session": session], as: TerminalSeen.self)
+    }
+    /// The Claude chats of `project`, of every open one when it's empty.
+    /// None from a Mac too old to have chats, which refuses the request.
+    func chats(project: String = "") async -> [ChatInfo] {
+        (try? await request("chats", ["project": project], as: [ChatInfo].self)) ?? []
+    }
+    func newChat(project: String) async throws -> ChatInfo {
+        try await request("new_chat", ["project": project], as: ChatInfo.self)
+    }
+    /// `terminalSeen` for a chat.
+    func chatSeen(dir: String) async throws {
+        _ = try await request("chat_seen", ["dir": dir], as: TerminalSeen.self)
     }
     func editors(project: String) async throws -> [EditorInfo] {
         try await request("editors", ["project": project], as: [EditorInfo].self)

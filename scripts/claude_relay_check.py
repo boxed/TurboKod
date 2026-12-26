@@ -239,6 +239,33 @@ def check_stop_command():
         assert not os.path.exists(session), os.listdir(session)
 
 
+def check_join():
+    """What a phone does: look at a session that's running, start nothing."""
+    def join(session):
+        return subprocess.run([RELAY, "join", session, "--from", "0"], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True).stdout
+
+    session = os.path.join(WORK, "joined")
+    assert "no such session" in join(session)
+    assert not os.path.exists(session)
+    viewer = Viewer(session)
+    viewer.until("live")
+    viewer.say("hi")
+    viewer.until("result")
+    process = subprocess.Popen([RELAY, "join", session], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    process.stdin.write(json.dumps({"op": "say", "text": "from a phone"}) + "\n")
+    process.stdin.flush()
+    assert text_of(viewer.until("result")) == ["You said: from a phone"]
+    process.kill()
+    process.wait()
+    os.kill(daemons(session)[0], signal.SIGKILL)
+    while daemons(session):
+        time.sleep(0.02)
+    assert "not running" in join(session)
+    assert not daemons(session)
+    subprocess.run([RELAY, "stop", session], check=True)
+
+
 def check_orphan():
     session = os.path.join(WORK, "orphan")
     Viewer(session).until("live")
@@ -279,9 +306,10 @@ def main():
         check_resume_reads_the_transcript()
         check_many_at_once()
         check_stop_command()
+        check_join()
         check_orphan()
     finally:
-        subprocess.run(["pkill", "-f", f"tk-claude (serve|attach) {WORK}/"])
+        subprocess.run(["pkill", "-f", f"tk-claude (serve|attach|join) {WORK}/"])
     print("claude relay: ok")
 
 

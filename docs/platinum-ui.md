@@ -96,6 +96,11 @@ come in 8×16 steps.
   mode and the git gutter's hunk peek. The editor text and the panes'
   contents are the grid by design.
 
+Claude chats: `PlatinumChat` draws the conversation in a `PlatinumRows` (a
+table lined up in Monaco), what Claude asks as push buttons with the default
+ring on the one Return picks, and the box to write in as a field well
+([claude-relay.md](claude-relay.md)).
+
 ## Core side
 
 - `Desktop.platinum_ui()` is `host_owns_menu and config.platinum_ui and not

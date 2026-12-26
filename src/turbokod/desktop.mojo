@@ -15205,6 +15205,19 @@ struct Desktop(Movable):
         self._focus_dock(DOCK_TERMINAL, at)
         self._key_window_for_pane(self._is_floating(self.terminal_panes[at].dock))
 
+    def chat_pane(self, dir: String) -> Int:
+        """The pane with the Claude chat on the session in ``dir``, or -1."""
+        for pane_index in range(len(self.terminal_panes)):
+            if self.terminal_panes[pane_index].is_chat() \
+                    and self.terminal_panes[pane_index].chat.session.dir == dir:
+                return pane_index
+        return -1
+
+    def focus_chat(mut self, dir: String):
+        var at = self.chat_pane(dir)
+        if at >= 0 and not self.terminal_panes[at].focused:
+            self._focus_dock(DOCK_TERMINAL, at)
+
     def _replace_pane(mut self, index: Int):
         """End terminal pane ``index`` and put the last one, just opened,
         in its place."""

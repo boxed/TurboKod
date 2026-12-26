@@ -586,6 +586,35 @@ struct ClaudeSession(Copyable, Movable):
         return TaskClaude.idle
 
 
+    def title(self) -> String:
+        """What the conversation is about: the first thing said in it, "" when
+        nothing has been."""
+        for ref item in self.items:
+            if item.kind == ClaudeItemKind.said:
+                return _clip(item.text)
+        return String("")
+
+    def latest(self) -> String:
+        """The end of the conversation in a line: Claude's last words."""
+        for back in range(len(self.items)):
+            ref item = self.items[len(self.items) - 1 - back]
+            if item.kind == ClaudeItemKind.text or item.kind == ClaudeItemKind.notice:
+                return _clip(item.text)
+        return String("")
+
+
+def _clip(text: String) -> String:
+    """``text`` on one line, not all of it: for a list."""
+    var out = String("")
+    for word in text.split():
+        if len(out.as_bytes()) > 0:
+            out += " "
+        out += String(word)
+        if len(out.as_bytes()) > 160:
+            return out + "…"
+    return out^
+
+
 def _op(name: StaticString) -> JsonValue:
     var message = json_object()
     message.put(String("op"), json_str(String(name)))

@@ -120,13 +120,17 @@ enum ClaudePanes {
 final class Inbox: ObservableObject {
     @Published fileprivate var cards: [ClaudeCard] = []
     @Published fileprivate var working: [ClaudeCard] = []
+    @Published fileprivate var chats: [(connection: Connection, chat: ChatInfo)] = []
 
     func load(_ conns: [Connection]) async {
         var waiting: [ClaudeCard] = []
         var busy: [ClaudeCard] = []
+        var talks: [(connection: Connection, chat: ChatInfo)] = []
         for connection in conns {
             guard let remote = connection.remote,
                   let sessions = try? await remote.claudeSessions() else { continue }
+            // One nothing was said in waits for nobody.
+            talks += await remote.chats().filter { !$0.title.isEmpty }.map { (connection, $0) }
             let need = sessions.filter { $0.claude != "working" }
             let panes = await ClaudePanes.capture(connection, need.map(\.session))
             for s in sessions {
@@ -136,6 +140,7 @@ final class Inbox: ObservableObject {
         }
         waiting.sort { waitingRank($0.session.claude) < waitingRank($1.session.claude) }
         cards = waiting
+        chats = talks.sorted { waitingRank($0.chat.claude) < waitingRank($1.chat.claude) }
         working = busy
     }
 }
@@ -158,11 +163,15 @@ struct InboxSection: View {
 
     private var cards: [ClaudeCard] { inbox.cards }
     private var working: [ClaudeCard] { inbox.working }
+    private var chats: [(connection: Connection, chat: ChatInfo)] { inbox.chats }
 
     var body: some View {
         Group {
-            if !cards.isEmpty {
+            let waitingChats = chats.filter { $0.chat.claude != "working" }
+            let workingChats = chats.filter { $0.chat.claude == "working" }
+            if !cards.isEmpty || !waitingChats.isEmpty {
                 Section("Needs you") {
+                    ForEach(waitingChats, id: \.chat.dir) { chatRow($0) }
                     ForEach(cards) { card in
                         if let connection = connection(card) {
                             ClaudeCardView(connection: connection, card: card, showHost: showHost) {
@@ -172,8 +181,9 @@ struct InboxSection: View {
                     }
                 }
             }
-            if !working.isEmpty {
+            if !working.isEmpty || !workingChats.isEmpty {
                 Section("Claude is working") {
+                    ForEach(workingChats, id: \.chat.dir) { chatRow($0) }
                     ForEach(working) { card in
                         if let connection = connection(card) {
                             NavigationLink { terminal(connection, card) } label: {
@@ -189,6 +199,12 @@ struct InboxSection: View {
                     }
                 }
             }
+        }
+    }
+
+    private func chatRow(_ entry: (connection: Connection, chat: ChatInfo)) -> some View {
+        NavigationLink { ChatScreen(connection: entry.connection, chat: entry.chat) } label: {
+            ChatRow(chat: entry.chat, showProject: true)
         }
     }
 

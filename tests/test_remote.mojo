@@ -13,7 +13,8 @@ from turbokod.geometry import Rect
 from turbokod.json import (
     JsonValue, json_get_bool, json_get_int, json_get_string, parse_json,
 )
-from turbokod.posix import monotonic_ms, realpath_or_self, sleep_ms
+from turbokod.claude_session import stop_claude_session
+from turbokod.posix import monotonic_ms, realpath_or_self, setenv_value, sleep_ms
 from turbokod.remote_api import REMOTE_PROTOCOL, push_registry_path, remote_respond
 from turbokod.string_utils import starts_with, string_list
 from turbokod.terminal_pane import TerminalPane
@@ -416,6 +417,41 @@ def test_claude_sessions_lists_none_without_claude_panes() raises:
     var result = _result(desks, String("{\"id\": 1, \"op\": \"claude_sessions\"}"))
     assert_true(result.is_array())
     assert_equal(result.array_len(), 0)
+    _free_desktop(handle)
+
+
+def test_a_chat_from_the_phone() raises:
+    """``new_chat`` starts one on a message; ``chats`` says what it's about,
+    what Claude wants, and which one pinged; ``chat_seen`` clears that."""
+    _ = setenv_value(String("TK_CLAUDE"), realpath_or_self(String("tests/fixtures/fake_claude.py")))
+    var root = _project(String("remote_chat"))
+    var handle = _heap_desktop()
+    _desk(handle)[].open_project(root)
+    var desks = List[Int]()
+    desks.append(handle)
+    var made = _result(
+        desks, String("{\"id\": 1, \"op\": \"new_chat\", \"prompt\": \"permission\", \"project\": ") + _q(root) + "}",
+    )
+    var dir = json_get_string(made, String("dir"))
+    assert_true(starts_with(dir, String("/")))
+    var deadline = monotonic_ms() + 10000
+    var chat = made.copy()
+    while json_get_string(chat, String("claude")) != "blocked":
+        assert_true(monotonic_ms() < deadline)
+        _desk(handle)[].terminal_tick()
+        _ = _desk(handle)[].take_attention_events()
+        sleep_ms(10)
+        chat = _result(desks, String("{\"id\": 2, \"op\": \"chats\"}")).array_at(0)
+    assert_equal(json_get_string(chat, String("dir")), dir)
+    assert_equal(json_get_string(chat, String("root")), root)
+    assert_equal(json_get_string(chat, String("title")), String("permission"))
+    assert_equal(json_get_string(chat, String("detail")), String("Bash: rm -rf build"))
+    assert_equal(json_get_int(chat, String("unseen"), -1), 1)
+    _ = _result(desks, String("{\"id\": 3, \"op\": \"chat_seen\", \"dir\": ") + _q(dir) + "}")
+    assert_equal(_projects_unseen(desks), 0)
+    var elsewhere = _result(desks, String("{\"id\": 4, \"op\": \"chats\", \"project\": \"/nowhere\"}"))
+    assert_equal(elsewhere.array_len(), 0)
+    stop_claude_session(dir)
     _free_desktop(handle)
 
 

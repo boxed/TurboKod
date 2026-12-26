@@ -78,6 +78,9 @@ echo "==> testing the Claude relay"
   && scripts/claude_relay_check.py >> "$log_dir/_relay.log" 2>&1 \
   || { tail -30 "$log_dir/_relay.log" >&2; fail=1; }
 
+echo "==> checking the native chat box's keys"
+scripts/chat_keys_check.sh > "$log_dir/_chat_keys.log" 2>&1 || { tail -30 "$log_dir/_chat_keys.log" >&2; fail=1; }
+
 # --- 4b. big structs destroy out of line ---------------------------------
 # An inlined destructor is copied into every cleanup path of every function
 # holding the struct; for the big ones that was most of the build time.

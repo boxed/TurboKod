@@ -185,7 +185,10 @@ File ▸ New Claude chat is Claude Code without a terminal: a relay
 (`app/claude-relay`, shipped as `Contents/MacOS/tk-claude`) owns the process
 and its event log, outlives the app, and serves any number of viewers.
 `ClaudeSession` (`claude_session.mojo`) is one viewer's model and `ClaudeView`
-draws it in cells inside a `TerminalPane` with `is_chat()`. A viewer shows only
+draws it in cells inside a `TerminalPane` with `is_chat()`. The phone, the
+macOS-style look and the Mac OS 9 look draw natively from a Swift twin of the
+model, `ChatSession` in `app/chat`, over a line of their own (`tk-claude
+join`): change how events are read or prompts answered in both. A viewer shows only
 what the log says, the user's own messages included, so screens agree. Test
 with `tests/fixtures/fake_claude.py` (`TK_CLAUDE`), never the real Claude. Full
 details in [docs/claude-relay.md](docs/claude-relay.md).

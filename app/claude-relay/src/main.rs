@@ -3,7 +3,9 @@
 //!
 //! `tk-claude attach <dir> …` is what a viewer runs. It bridges its stdin and
 //! stdout to the session's daemon, starting that first when it isn't
-//! running. `tk-claude stop <dir>` ends the session. The daemon (`serve`, internal) owns the Claude process, logs
+//! running. `tk-claude join <dir>` does the same for a session that's already
+//! being served, and never starts anything. `tk-claude stop <dir>` ends the
+//! session. The daemon (`serve`, internal) owns the Claude process, logs
 //! what it says, and answers on a unix socket in the session's directory.
 
 mod attach;
@@ -15,6 +17,7 @@ use std::path::PathBuf;
 
 const USAGE: &str = "usage: tk-claude attach <dir> [--project P] [--cwd C] [--resume SESSION] \
 [--prompt TEXT] [--from N]
+       tk-claude join <dir> [--from N]
        tk-claude stop <dir>";
 
 fn main() {
@@ -27,6 +30,7 @@ fn main() {
     let dir = PathBuf::from(dir);
     let result = match command.as_str() {
         "attach" => attach::Options::parse(&args[2..]).and_then(|options| attach::run(&dir, options)),
+        "join" => attach::Options::parse(&args[2..]).and_then(|options| attach::join(&dir, options)),
         "stop" => attach::stop(&dir),
         "serve" => serve::run(&dir),
         _ => Err(USAGE.to_string()),

@@ -211,7 +211,7 @@ final class RemoteE2ETests: XCTestCase {
         XCTAssertEqual(count.project, 0)
     }
 
-    private func navigation(_ controller: UIViewController?) -> UINavigationController? {
+    func navigation(_ controller: UIViewController?) -> UINavigationController? {
         guard let controller else { return nil }
         if let found = controller as? UINavigationController { return found }
         return controller.children.lazy.compactMap { self.navigation($0) }.first
@@ -318,7 +318,7 @@ final class RemoteE2ETests: XCTestCase {
         }
     }
 
-    private func list(_ view: UIView?) -> UICollectionView? {
+    func list(_ view: UIView?) -> UICollectionView? {
         guard let view else { return nil }
         if let found = view as? UICollectionView { return found }
         return view.subviews.lazy.compactMap { self.list($0) }.first
@@ -361,7 +361,7 @@ final class RemoteE2ETests: XCTestCase {
             XCTAssertEqual(self.titles(window), ["TurboKod", "e2e", name], "waiting at the project")
             // The second row of "Open files", a file or "Go to".
             let rows = try XCTUnwrap(self.list(self.navigation(window.rootViewController)?.topViewController?.view))
-            let row = IndexPath(item: 1, section: 1)
+            let row = IndexPath(item: 1, section: 2)
             rows.selectItem(at: row, animated: false, scrollPosition: [])
             rows.delegate?.collectionView?(rows, didSelectItemAt: row)
             try await Task.sleep(for: .seconds(1))

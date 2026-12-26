@@ -244,6 +244,7 @@ int64_t tk_desktop_editor_scroller(int64_t h, int64_t cols, int64_t rows, int64_
 // [{kind "split" / "vscroll" / "hscroll", x, y, w, h (thousandths of a
 // cell), side, active, ka, kb (a scroll bar's thumb span), fg, bg}].
 // Draw-only: the cells under an item take the mouse. 0 = none.
+void tk_desktop_chat_focus(int64_t h, int64_t dir_ptr, int64_t dir_len);
 int64_t tk_desktop_host_items(int64_t h, int64_t surface, int64_t out_ptr, int64_t cap);
 // A test results view (`tag` from its host items) for native views:
 // _results {generation, version, count, rows: [[index, outcome, id]] changed

@@ -14,11 +14,16 @@ claude -p --input-format stream-json …      one process per session
    ClaudeSession (claude_session.mojo)      events → items, prompts, state
         │
    ClaudeView (claude_view.mojo)            drawn in cells, inside a TerminalPane
+
+   tk-claude join <dir>                     a native view's own line to it
+        │
+   ChatSession (app/chat, Swift)            the same model
+        │
+   ChatView (SwiftUI): the phone, macOS look    PlatinumChat: Mac OS 9 look
 ```
 
-So far every look draws it in cells. Native panes on the Mac and a phone view
-(which would run `tk-claude attach` over SSH) are meant to be more viewers of
-the same relay.
+The Turbo Vision look and the terminal frontends draw cells; the rest is
+native, each view one more viewer of the same relay.
 
 ## The relay
 
@@ -33,6 +38,11 @@ It ends on `stop`, or some seconds after its directory is deleted. After a
 reboot the next `attach` starts one again; Claude itself starts (`--resume`)
 only when it's next spoken to, so opening a project full of old chats starts
 no Claude processes.
+
+`join` is `attach` to a daemon that's running already; it starts nothing and
+says `not running` or `no such session` otherwise. The native views use it.
+The phone has to: Claude's login is in the Mac's keychain, which a process
+started over SSH can't read, so only the app may start one.
 
 To a viewer, each line is `<n>\t<json>`: `n` is the event's place in the log,
 `-` for one that isn't kept (streamed text, status). On attach it gets the log
@@ -73,7 +83,40 @@ from (0, 0).
 `markdown.mojo` turns text into styled lines (`RichLine`) and `text_area.mojo`
 is a wrapped multi-line `TextField`. Neither knows about Claude.
 
+## The native views (`app/chat`)
+
+`app/chat` is compiled into the iOS app and, as the module `TurboKodChat`, into
+the Mac app (`run_swift.sh`; `TurboKod.swift` has top-level code, so nothing
+else can be compiled in one module with it).
+
+- `ChatSession` is `claude_session.mojo` plus the prompt logic of
+  `claude_view.mojo`, in Swift. It owns no connection: `connected`, `received`
+  and `disconnected` are called by whoever does (`ChatLink`, one in each app).
+  **A change to how events are read or prompts answered has to be made in both
+  models.** A message sent as the connection drops comes back as the draft
+  unless the log has it.
+- `ChatText` is the words (labels, summaries, diffs) and `ChatMarkdown` the
+  markdown, parsed by Foundation, as blocks. Tables are native grids that
+  scroll sideways.
+- `ChatView` is the SwiftUI view, `ChatTextView` the Mac's box and its keys.
+  The transcript is a plain `VStack` of the last 80 items: a lazy one guesses
+  heights, and then the end isn't where it says.
+
+On the Mac a chat pane's body is a `HOST_CHAT` host item naming the session's
+directory (`TerminalPane.paint`, when `canvas.host_draws_chrome`), and
+`ChatHost` in `TurboKod.swift` lays `ChatView` or `PlatinumChat` over it. The
+core keeps its own viewer, for the pane's state, pings and title. Focus is the
+core's: while the item is `active` the box has the keyboard, and a click in the
+view calls `tk_desktop_chat_focus`. The draft outlives the view (a hidden
+pane, a change of look), but isn't shared with the cells or the phone.
+
+The phone's side (`ChatScreen.swift`) is in [remote.md](remote.md).
+
 ## Checks
+
+- `scripts/chat_keys_check.sh`: the Mac box's keys.
+- `ChatTests.swift` (`make ios-e2e`): `ChatSession` and the markdown from
+  scripted events, and the phone on a real relay.
 
 - `scripts/claude_relay_check.py`: the relay with `tests/fixtures/fake_claude.py`
   behind it: several viewers, races, deaths, restarts.

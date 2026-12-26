@@ -104,7 +104,21 @@ fn connect(dir: &Path) -> Result<UnixStream, String> {
 
 pub fn run(dir: &Path, options: Options) -> Result<(), String> {
     create(dir, &options)?;
-    let mut socket = connect(dir)?;
+    bridge(connect(dir)?, &options)
+}
+
+/// `tk-claude join`: only a daemon that's running already. A Claude started
+/// from an SSH login can't read its own from the Mac's keychain, so the
+/// phone leaves starting one to the app.
+pub fn join(dir: &Path, options: Options) -> Result<(), String> {
+    match UnixStream::connect(dir.join("sock")) {
+        Ok(socket) => bridge(socket, &options),
+        Err(_) if dir.join("meta.json").exists() => Err("not running".into()),
+        Err(_) => Err("no such session".into()),
+    }
+}
+
+fn bridge(mut socket: UnixStream, options: &Options) -> Result<(), String> {
     socket.write_all(format!("{}\n", json!({"op": "attach", "from": options.from})).as_bytes())
         .map_err(|e| e.to_string())?;
     let mut to_daemon = socket.try_clone().map_err(|e| e.to_string())?;

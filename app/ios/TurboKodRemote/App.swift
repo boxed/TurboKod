@@ -130,6 +130,7 @@ struct RootView: View {
                 var destination = NavigationPath([connection.host])
                 destination.append(place.project)
                 if let terminal = place.terminal { destination.append(terminal) }
+                if let chat = place.chat { destination.append(chat) }
                 path = destination
                 return
             }

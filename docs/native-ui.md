@@ -265,6 +265,11 @@ declarative projector, embedded — an `NSTableView` here, a Platinum list in
 the Mac OS 9 look. See "Tool pane bodies" in
 [declarative-ui.md](declarative-ui.md).
 
+A Claude chat's body is a host item too (`HOST_CHAT`), and `ChatHost` lays the
+SwiftUI `ChatView` over it, the one the phone has
+([claude-relay.md](claude-relay.md)). Unlike the draw-only chrome it takes the
+mouse and the keyboard.
+
 ## Settings window
 
 Settings is a declarative dialog (see [declarative-ui.md](declarative-ui.md)).

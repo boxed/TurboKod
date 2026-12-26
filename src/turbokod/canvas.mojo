@@ -85,6 +85,7 @@ enum HostKind(ImplicitlyCopyable, Equatable, Writable):
     case test_detail
     case dock_tab
     case ui
+    case chat
 
     def name(self) -> String:
         """The kind as ``tk_desktop_host_items`` spells it."""
@@ -105,6 +106,8 @@ enum HostKind(ImplicitlyCopyable, Equatable, Writable):
                 return String("dock_tab")
             case .ui:
                 return String("ui")
+            case .chat:
+                return String("chat")
 
 
 comptime HOST_SPLIT = HostKind.split
@@ -130,6 +133,10 @@ comptime HOST_TEST_DETAIL = HostKind.test_detail
 test list and the selected test's detail — which the host draws as native
 views of its look, filled from ``tk_desktop_test_results``. ``tag`` names
 the pane (``TestResultsView.host_tag``)."""
+comptime HOST_CHAT = HostKind.chat
+"""A Claude chat's body: the host shows the conversation itself, as a viewer
+of its relay (``label`` is the session's directory). ``active`` when the
+pane has the keyboard. Like ``HOST_UI`` the host's view takes the mouse."""
 comptime HOST_UI = HostKind.ui
 """A tool pane's declarative body (``Desktop.pane_ui_tree``): the host
 builds the tree's native views over the rect, in its look, and sends what

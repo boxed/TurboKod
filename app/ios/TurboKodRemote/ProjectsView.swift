@@ -416,6 +416,8 @@ struct ProjectView: View {
     @ObservedObject var connection: Connection
     let project: ProjectInfo
     @State private var terminals: [TerminalInfo] = []
+    @State private var chats: [ChatInfo] = []
+    @State private var startedChat: ChatInfo?
     @State private var editors: [EditorInfo] = []
     /// The Mac has answered: no terminals means none.
     @State private var loaded = false
@@ -434,6 +436,14 @@ struct ProjectView: View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
             KeychainSection(connection: connection, state: $keychain)
+            Section("Claude chats") {
+                if !loaded && error == nil { LoadingRow(connection: connection) }
+                ForEach(chats) { chat in
+                    NavigationLink { ChatScreen(connection: connection, chat: chat) } label: { ChatRow(chat: chat) }
+                }
+                Button { startChat() } label: { Label("New chat", systemImage: "plus.bubble") }
+                    .disabled(startingPane)
+            }
             Section("Terminals") {
                 if !loaded {
                     if error == nil { LoadingRow(connection: connection) }
@@ -544,6 +554,7 @@ struct ProjectView: View {
             }
         }
         .onChange(of: newTask || claudeSheet || startingPane) { tapped?.waiting = nil }
+        .navigationDestination(item: $startedChat) { ChatScreen(connection: connection, chat: $0) }
         .navigationDestination(item: $startedPane) { TerminalPage(connection: connection, terminal: $0) }
         .refreshable { await load() }
         .task { await poll(every: 3) { await load() } }
@@ -554,7 +565,20 @@ struct ProjectView: View {
     private var pingsElsewhere: Int {
         guard terminals.allSatisfy({ $0.unseen != nil }) else { return 0 }
         let all = tasks.first { $0.path == project.root }?.unseen ?? 0
-        return max(0, all - terminals.reduce(0) { $0 + ($1.unseen ?? 0) })
+        return max(0, all - chats.reduce(0) { $0 + $1.unseen } - terminals.reduce(0) { $0 + ($1.unseen ?? 0) })
+    }
+
+    /// Open a chat on the Mac (`new_chat`) and go to it.
+    private func startChat() {
+        guard let remote = connection.remote else { return }
+        startingPane = true
+        error = nil
+        Task {
+            defer { startingPane = false }
+            do { startedChat = try await remote.newChat(project: project.root) } catch {
+                self.error = error.localizedDescription
+            }
+        }
     }
 
     /// Open a pane on the Mac (`new_terminal`) and go to it once its tmux
@@ -593,7 +617,9 @@ struct ProjectView: View {
             async let t = remote.terminals(project: project.root)
             async let e = remote.editors(project: project.root)
             async let k = remote.tasks(group: project.group)
+            async let c = remote.chats(project: project.root)
             (terminals, editors, tasks) = try await (t, e, k)
+            chats = await c
             loaded = true
             keychain = try? await remote.keychain()
             error = nil

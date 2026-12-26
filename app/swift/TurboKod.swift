@@ -3,6 +3,9 @@ import CoreText
 import CoreGraphics
 import CryptoKit
 import SystemConfiguration
+import Combine
+import SwiftUI
+import TurboKodChat
 
 /// Call ``body`` with ``s`` as a C-ABI ``(ptr, len)`` UTF-8 argument pair —
 /// the shape every ``tk_*`` entry point that takes a string expects. The
@@ -2779,6 +2782,8 @@ final class ViewChrome {
     var testHosts: [String: TestResultsHost]?
     /// Tool panes' declarative bodies (`HOST_UI`), keyed "look:tag".
     var paneUIs: [String: PaneUIHost]?
+    /// Claude chats' bodies (`HOST_CHAT`), keyed "look:dir".
+    var chats: [String: ChatHost]?
     /// The last `tk_desktop_ui` payload, and whether reconciling it left
     /// every dialog it lists up (else a level waits on a busy window and
     /// the next poll has to retry even when the payload is the same).
@@ -2803,6 +2808,8 @@ final class ViewChrome {
         tvPanelShadow?.detach()
         tvDialog?.dismiss()
         gitSurface?.dismiss()
+        MainActor.assumeIsolated { for chat in (chats ?? [:]).values { chat.remove() } }
+        chats = nil
         for controller in (declarativeWindows ?? []).reversed() { controller.dismiss() }
         for controller in (declarative ?? []).reversed() { controller.dismiss() }
         platinumAlert?.dismiss()
@@ -3688,7 +3695,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                     } else {
                         (self.frontProjectView() ?? self.views.first)?.capturePNG(to: cap)
                     }
-                    print("captured to \(cap)")
+                    let keyboard = (self.frontProjectView()?.window?.firstResponder).map { "\(type(of: $0))" } ?? "nothing"
+                    print("captured to \(cap) (keyboard: \(keyboard))")
                     // TK_QUIT_VIA=close simulates the red-button close on the
                     // last window (exercises the session-save-before-remove
                     // path). Default: NSApp.terminate (the Cmd+Q path).
@@ -4068,7 +4076,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // A native text field has focus (a macOS-style UI sheet, a save
         // panel): the Edit menu's key equivalents belong to it, not to the
         // editor behind it.
-        if NSApp.keyWindow?.firstResponder is NSText,
+        if NSApp.keyWindow?.firstResponder is NSText || Self.inChat(NSApp.keyWindow?.firstResponder),
            let selected = Self.textFieldEditActions[action] {
             NSApp.sendAction(selected, to: nil, from: sender)
             return
@@ -4230,6 +4238,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
           fi
           echo '{"id":-1,"ok":false,"error":"TurboKod is not running"}'
           exit 3
+        fi
+
+        # `tk --claude join <dir>`: a Claude chat's relay (docs/claude-relay.md),
+        # how the iOS app reads and writes one over SSH.
+        if [ "${1:-}" = "--claude" ]; then
+          shift
+          exec "$APP_BUNDLE/Contents/MacOS/tk-claude" "$@"
         fi
 
         # Strip a --tui flag (force the terminal frontend); collect the rest.
@@ -5813,6 +5828,14 @@ extension AppController {
         "edit:redo": Selector(("redo:")),
     ]
 
+    /// Whether `responder` is in a native Claude chat: selected text there
+    /// isn't always an NSText.
+    static func inChat(_ responder: NSResponder?) -> Bool {
+        var view = responder as? NSView
+        while let at = view, !(at is ChatContainer) { view = at.superview }
+        return view != nil
+    }
+
     private func nativeDialogJSON(_ handle: Int64) -> [String: Any]? {
         guard let data = readCoreData(&scratchBuffer, { tk_desktop_native_dialog(handle, $0, $1) })
         else { return nil }
@@ -5886,6 +5909,17 @@ extension AppController {
             bodies[o["tag"] as? Int ?? 0] = hostItemFrame(o)
         }
         if pollPaneUIs(view, bodies, platinum: platinum) { changed = true }
+        var chats = chromes[id]?.chats ?? [:]
+        if reconcileViews(&chats, list.filter { $0["kind"] as? String == "chat" }, key: {
+            "\(platinum ? "p" : "n"):\($0["label"] as? String ?? "")"
+        }, make: {
+            let dir = $0["label"] as? String ?? ""
+            return MainActor.assumeIsolated { ChatHost(view: view, dir: dir, platinum: platinum) }
+        }, update: { host, item in
+            let rect = hostItemFrame(item), active = item["active"] as? Bool ?? false
+            return MainActor.assumeIsolated { host.update(rect, active: active) }
+        }, remove: { host in MainActor.assumeIsolated { host.remove() } }) { changed = true }
+        chrome(id).chats = chats
         let barItems = list.enumerated().filter {
             ["split", "vscroll", "hscroll", "dock_tab"].contains($0.element["kind"] as? String ?? "")
         }
@@ -10700,6 +10734,687 @@ final class PaneUIHost {
     }
 }
 
+// --- Claude chats -----------------------------------------------------------
+
+/// This app's line to a chat's relay for the native panes: `tk-claude join`.
+/// The core has one of its own (`attach`, which starts Claude), so this one
+/// only waits for the relay to be there.
+@MainActor
+final class ChatLink {
+    private static var links: [String: ChatLink] = [:]
+
+    let session: ChatSession
+    private let dir: String
+    /// The panes showing it: two for a moment, when the look changes.
+    private var viewers = 0
+    private var process: Process?
+    private var input: FileHandle?
+    /// Which join is the current one; an older one's output is ignored.
+    private var attempt = 0
+    private var failures = 0
+    private let writing = DispatchQueue(label: "chat-link")
+
+    /// The chat in `dir`, for one more pane.
+    static func open(_ dir: String) -> ChatLink {
+        let link = links[dir] ?? ChatLink(dir)
+        links[dir] = link
+        link.viewers += 1
+        link.join()
+        return link
+    }
+
+    private init(_ dir: String) {
+        self.dir = dir
+        let meta = (try? Data(contentsOf: URL(fileURLWithPath: dir + "/meta.json")))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        session = ChatSession(root: meta?["project"] as? String ?? "")
+    }
+
+    /// A pane is done with it. What's being written is kept for the next.
+    func close() {
+        viewers -= 1
+        DispatchQueue.main.async { [self] in
+            guard viewers == 0 else { return }
+            attempt += 1
+            process?.terminate()
+            process = nil
+            input = nil
+            session.disconnected()
+            if session.draft.isEmpty || session.gone { Self.links[dir] = nil }
+        }
+    }
+
+    private func join() {
+        guard viewers > 0, process == nil, !session.gone else { return }
+        attempt += 1
+        let mine = attempt
+        let process = Process()
+        process.executableURL = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("tk-claude")
+        process.arguments = ["join", dir, "--from", String(session.next)]
+        let toRelay = Pipe(), fromRelay = Pipe()
+        process.standardInput = toRelay
+        process.standardOutput = fromRelay
+        process.standardError = FileHandle.nullDevice
+        let input = toRelay.fileHandleForWriting
+        // Writing to one that's gone is an error, not the end of the app;
+        // and no program started later holds these open.
+        _ = fcntl(input.fileDescriptor, F_SETNOSIGPIPE, 1)
+        _ = fcntl(input.fileDescriptor, F_SETFD, FD_CLOEXEC)
+        _ = fcntl(fromRelay.fileHandleForReading.fileDescriptor, F_SETFD, FD_CLOEXEC)
+        do { try process.run() } catch {
+            session.failed(error.localizedDescription)
+            return
+        }
+        self.process = process
+        self.input = input
+        session.connected { [weak self] data in
+            self?.writing.async { try? input.write(contentsOf: data) }
+        }
+        fromRelay.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.attempt == mine else { return }
+                    if data.isEmpty { self.ended() } else { self.session.received([UInt8](data)) }
+                }
+            }
+        }
+    }
+
+    private func ended() {
+        process = nil
+        input = nil
+        failures = session.live ? 0 : failures + 1
+        session.disconnected()
+        // The core is usually starting it right now.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (failures < 10 ? 0.2 : 1)) { [weak self] in
+            MainActor.assumeIsolated { self?.join() }
+        }
+    }
+}
+
+/// Where a chat pane's native view sits: over the pane's body, taking its
+/// mouse and keyboard.
+final class ChatContainer: NSView {
+    var onMouseDown: () -> Void = {}
+    override var isFlipped: Bool { true }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        if hit != nil, let type = NSApp.currentEvent?.type, type == .leftMouseDown || type == .rightMouseDown {
+            onMouseDown()
+        }
+        return hit
+    }
+
+    func composer(in view: NSView? = nil) -> ChatTextView? {
+        for child in (view ?? self).subviews {
+            if let found = child as? ChatTextView ?? composer(in: child) { return found }
+        }
+        return nil
+    }
+}
+
+/// A Claude chat's pane body (`HOST_CHAT`), native in the window's look.
+@MainActor
+final class ChatHost {
+    private weak var cellView: CellView?
+    private let link: ChatLink
+    private let container = ChatContainer()
+    private var wasActive = false
+
+    init(view: CellView, dir: String, platinum: Bool) {
+        cellView = view
+        link = ChatLink.open(dir)
+        let openFile: (String) -> Void = { [weak view] path in
+            guard let view, view.handle != 0 else { return }
+            withUTF8Arg(path) { ptr, len in
+                tk_desktop_open_file(view.handle, ptr, len, Int64(view.cols()), Int64(view.rows()))
+            }
+            view.invalidateFrame()
+        }
+        let body: NSView
+        if platinum {
+            body = PlatinumChat(session: link.session, openFile: openFile)
+        } else {
+            let hosting = NSHostingView(rootView: ChatView(session: link.session, openFile: openFile)
+                .background(Color(nsColor: .textBackgroundColor)))
+            hosting.sizingOptions = []
+            body = hosting
+        }
+        body.autoresizingMask = [.width, .height]
+        body.frame = container.bounds
+        container.addSubview(body)
+        container.onMouseDown = { [weak view] in
+            guard let view, view.handle != 0 else { return }
+            withUTF8Arg(dir) { ptr, len in tk_desktop_chat_focus(view.handle, ptr, len) }
+            view.invalidateFrame()
+        }
+        view.addSubview(container)
+    }
+
+    func remove() {
+        if holdsKeyboard, let cellView { container.window?.makeFirstResponder(cellView) }
+        container.removeFromSuperview()
+        link.close()
+    }
+
+    private var holdsKeyboard: Bool {
+        (container.window?.firstResponder as? NSView)?.isDescendant(of: container) ?? false
+    }
+
+    /// `active`: the core has the pane focused. Then the box to write in
+    /// has the keyboard, unless something else native took it.
+    func update(_ rect: NSRect, active: Bool) -> Bool {
+        let moved = container.frame != rect
+        if moved { container.frame = rect }
+        if let window = container.window, let cellView {
+            if active, window.firstResponder === cellView || window.firstResponder === window {
+                if let composer = container.composer() { window.makeFirstResponder(composer) }
+            } else if !active, wasActive, holdsKeyboard {
+                window.makeFirstResponder(cellView)
+            }
+        }
+        wasActive = active
+        return moved
+    }
+}
+
+/// A chat in the Mac OS 9 look: the conversation in a Platinum list, what
+/// Claude asks as push buttons, and a field to write in.
+final class PlatinumChat: NSView {
+    private typealias Run = (String, NSColor)
+    private enum Action { case toggle(Int), open(String), earlier }
+    private struct Line {
+        var row: PlatinumRows.Row
+        var action: Action?
+        var link: URL?
+    }
+
+    private static let red = NSColor(srgbRed: 0.8, green: 0, blue: 0, alpha: 1)
+    private static let green = NSColor(srgbRed: 0, green: 0.5, blue: 0, alpha: 1)
+    private static let margin: CGFloat = 8
+    private static let page = 200
+
+    private let session: ChatSession
+    private let openFile: (String) -> Void
+    private let list = PlatinumRows()
+    private let composer: ChatTextView
+    private let scroll = NSScrollView()
+    private let send = PButton()
+    private let model = PPopup(), mode = PPopup()
+    private var choices: [PNode] = []
+    private var choicesShown = ""
+    private var title: [String] = []
+    /// Texts drawn beside options, and where.
+    private var details: [(String, NSRect)] = []
+    private var titleRect = NSRect.zero, completionsRect = NSRect.zero
+    private var lines: [Line] = []
+    private var itemOfLine: [Int] = []
+    private var built: [Int: (item: ChatItem, open: Bool, lines: [Line])] = [:]
+    private var builtWidth: CGFloat = 0
+    private var pages = 1
+    private var refreshing = false
+    private var changes: AnyCancellable?
+    private var clock: Timer?
+
+    override var isFlipped: Bool { true }
+
+    init(session: ChatSession, openFile: @escaping (String) -> Void) {
+        self.session = session
+        self.openFile = openFile
+        composer = ChatTextView.make(session: session, font: Platinum.app)
+        super.init(frame: .zero)
+        composer.textColor = .black
+        composer.insertionPointColor = .black
+        composer.autoresizingMask = .width
+        composer.onResize = { [weak self] in self?.refreshSoon() }
+        scroll.documentView = composer
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        list.multi = true
+        list.rowH = 16
+        list.onClick = { [weak self] in self?.clicked($0) }
+        list.onActivate = { [weak self] row in
+            guard let self, row < self.lines.count, let link = self.lines[row].link else { return }
+            NSWorkspace.shared.open(link)
+        }
+        list.onMenu = { [weak self] row, event in self?.menu(row, event) }
+        list.onKey = { [weak self] in self?.typed($0) ?? false }
+        send.onPress = { [weak self] in
+            guard let self else { return }
+            if self.stops { session.interrupt() } else { session.sendDraft() }
+        }
+        model.onPick = { [weak self] in
+            let names = self?.model.node["opts"] as? [String] ?? []
+            if ChatSession.models.contains(names[$0]) { session.setModel(names[$0]) }
+        }
+        mode.onPick = { session.setMode(session.modes[$0]) }
+        for view in [list, scroll, send, model, mode] as [NSView] { addSubview(view) }
+        changes = session.objectWillChange.sink { [weak self] in self?.refreshSoon() }
+        clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.session.busySince != nil { self?.refresh() } }
+        }
+        refreshSoon()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        if superview == nil { clock?.invalidate() }
+    }
+
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        refresh()
+    }
+
+    private var stops: Bool { session.busySince != nil && session.draft.allSatisfy(\.isWhitespace) }
+
+    private func refreshSoon() {
+        guard !refreshing else { return }
+        refreshing = true
+        DispatchQueue.main.async { [weak self] in
+            self?.refreshing = false
+            self?.refresh()
+        }
+    }
+
+    /// Everything from the session, laid out from the bottom up.
+    private func refresh() {
+        guard bounds.width > 80, bounds.height > 0 else { return }
+        let margin = Self.margin
+        let atBottom = lines.isEmpty || list.top + list.page >= lines.count
+        composer.sync()
+
+        send.node = ["k": "button", "text": stops ? "Stop" : "Send",
+                     "f": session.live && (stops || !session.draft.allSatisfy(\.isWhitespace)) ? 0 : UIFlag.DISABLED]
+        let modelName = ChatText.label(model: session.model)
+        let models = (ChatSession.models.contains(modelName) ? [] : [modelName]) + ChatSession.models
+        model.node = ["k": "choice", "opts": models, "n": models.firstIndex(of: modelName) ?? 0]
+        let modes = session.modes.map { ChatText.label(mode: $0) }
+        mode.node = ["k": "choice", "opts": modes, "n": session.modes.firstIndex(of: session.mode) ?? 0]
+        var bottom = bounds.height - margin
+        let sendWidth = send.fit().width
+        send.place(NSRect(x: bounds.width - margin - sendWidth, y: bottom - 20, width: sendWidth, height: 20))
+        var x = margin
+        for popup in [model, mode] {
+            popup.place(NSRect(x: x, y: bottom - 20, width: popup.fit().width, height: 20))
+            x += popup.fit().width + 8
+        }
+        for node in [send, model, mode] { node.needsDisplay = true }
+        bottom -= 28
+
+        let boxWidth = bounds.width - margin * 2
+        let boxHeight = composer.height(width: boxWidth - 10) + 8
+        scroll.frame = NSRect(x: margin + 5, y: bottom - boxHeight + 4, width: boxWidth - 10, height: boxHeight - 8)
+        composer.frame.size.width = scroll.contentSize.width
+        bottom -= boxHeight + 6
+        completionsRect = .zero
+        if !session.completions.isEmpty {
+            completionsRect = NSRect(x: margin, y: bottom - 16, width: boxWidth, height: 16)
+            bottom -= 20
+        }
+        bottom = layoutPrompt(bottom, width: boxWidth)
+        list.frame = NSRect(x: margin, y: margin, width: boxWidth, height: max(20, bottom - margin))
+
+        buildLines(width: boxWidth - PlatinumRows.scrollBarWidth - 16)
+        list.rows = lines.map(\.row)
+        if atBottom { list.scrollTo(lines.count) }
+        needsDisplay = true
+    }
+
+    /// What Claude asks, its foot at `bottom`; where the rest may end.
+    private func layoutPrompt(_ bottom: CGFloat, width: CGFloat) -> CGFloat {
+        let now = session.choices
+        let asked = session.prompt == nil ? "" : "\(session.promptTitle)|\(now.map(\.label))|\(session.checked.sorted())|\(session.chosen)"
+        if asked != choicesShown {
+            choicesShown = asked
+            for view in choices { view.removeFromSuperview() }
+            choices = now.map { choice in
+                let label = "\(choice.id + 1). \(choice.label)"
+                let act: () -> Void = { [weak self] in self?.session.choose(choice) }
+                let node: PNode
+                if session.takesSeveral && choice.isOption {
+                    let check = PCheck()
+                    check.node = ["k": "check", "text": label, "n": session.checked.contains(choice.id) ? 1 : 0]
+                    check.onPress = act
+                    node = check
+                } else {
+                    let button = PButton()
+                    button.node = ["k": "button", "text": label, "f": choice.id == session.chosen ? UIFlag.DEFAULT : 0]
+                    button.onPress = act
+                    node = button
+                }
+                addSubview(node)
+                return node
+            }
+        }
+        details = []
+        titleRect = .zero
+        guard session.prompt != nil else { return bottom }
+        title = Self.wrap([(session.promptTitle, .black)], width: width, font: Platinum.system).map { $0.map(\.0).joined() }
+        // Options that explain themselves have a line each; others flow.
+        let explained = now.contains { !$0.detail.isEmpty } || session.takesSeveral
+        var rects: [NSRect] = []
+        var x: CGFloat = 3, y: CGFloat = 3
+        let widest = choices.map { $0.fit().width }.max() ?? 0
+        for node in choices {
+            let size = NSSize(width: min(width - 6, node.fit().width), height: 20)
+            if x > 3 && (explained || x + size.width > width - 3) {
+                x = 3
+                y += 28
+            }
+            rects.append(NSRect(origin: NSPoint(x: x, y: y), size: size))
+            x += size.width + 12
+        }
+        let height = y + 23
+        let top = bottom - height - 4
+        for (node, rect) in zip(choices, rects) { node.place(rect.offsetBy(dx: Self.margin, dy: top)) }
+        if explained {
+            let left = Self.margin + 3 + widest + 12
+            for (choice, rect) in zip(now, rects) where !choice.detail.isEmpty {
+                details.append((choice.detail, NSRect(x: left, y: top + rect.minY, width: max(0, bounds.width - Self.margin - left), height: 20)))
+            }
+        }
+        let titleHeight = CGFloat(title.count) * 16
+        titleRect = NSRect(x: Self.margin, y: top - titleHeight - 4, width: width, height: titleHeight)
+        return titleRect.minY - 6
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let active = Platinum.active(self)
+        Platinum.fill(bounds, Platinum.face)
+        let well = scroll.frame.insetBy(dx: -5, dy: -4)
+        Platinum.fill(well.insetBy(dx: 2, dy: 2), .white)
+        Platinum.well(well, active: active)
+        if session.draft.isEmpty {
+            let hint = session.prompt == nil ? "Message Claude"
+                : session.prompt?.tool == "AskUserQuestion" ? "Or answer in your own words" : "Or say what to do instead"
+            Platinum.text(hint, in: NSRect(x: scroll.frame.minX + 2, y: scroll.frame.minY, width: scroll.frame.width, height: scroll.frame.height),
+                          font: Platinum.app, color: Platinum.disabled)
+        }
+        for (row, text) in title.enumerated() where titleRect != .zero {
+            Platinum.text(text, in: NSRect(x: titleRect.minX, y: titleRect.minY + CGFloat(row) * 16, width: titleRect.width, height: 16))
+        }
+        for (text, rect) in details { Platinum.text(text, in: rect, font: Platinum.app, color: Platinum.dark) }
+        if completionsRect != .zero {
+            Platinum.text(session.completions.map { "/" + $0 }.joined(separator: "   ") + "   (Tab)",
+                          in: completionsRect, font: Platinum.app, color: Platinum.dark)
+        }
+    }
+
+    // What the user does in the list.
+
+    private func clicked(_ row: Int) {
+        guard row < lines.count else { return }
+        switch lines[row].action {
+        case .toggle(let id): session.toggle(id)
+        case .open(let path): openFile(path)
+        case .earlier:
+            pages += 1
+            refresh()
+        case nil: break
+        }
+    }
+
+    /// Typing goes to the field, whatever was clicked last.
+    private func typed(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection([.command, .control]).isEmpty,
+              let first = event.characters?.unicodeScalars.first,
+              first.value >= 32 && !(0xF700...0xF8FF).contains(first.value) || event.keyCode == 53 else { return false }
+        window?.makeFirstResponder(composer)
+        composer.keyDown(with: event)
+        return true
+    }
+
+    private func menu(_ row: Int, _ event: NSEvent) {
+        guard row < itemOfLine.count, let item = session.items.first(where: { $0.id == itemOfLine[row] }), let window else { return }
+        let at = window.convertPoint(toScreen: event.locationInWindow)
+        guard PlatinumMenuSession.popUp([PMItem(title: "Copy message")], selected: 0,
+                                        over: NSRect(x: at.x, y: at.y - 9, width: 1, height: 18)) == 0 else { return }
+        put(item.kind == .tool ? (ChatText.inputLines(item).map(\.text) + [item.result]).joined(separator: "\n") : item.text)
+    }
+
+    @objc func copy(_ sender: Any?) {
+        put(list.marked.sorted().filter { $0 < lines.count }
+            .map { lines[$0].row.runs.map(\.0).joined() }.joined(separator: "\n"))
+    }
+
+    private func put(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    // The conversation as rows.
+
+    private func buildLines(width: CGFloat) {
+        if width != builtWidth {
+            built = [:]
+            builtWidth = width
+        }
+        lines = []
+        itemOfLine = []
+        func add(_ more: [Line], item: Int = -1) {
+            lines += more
+            itemOfLine += Array(repeating: item, count: more.count)
+        }
+        let blank = Line(row: .init(runs: [], selectable: false))
+        func note(_ text: String) -> [Line] { text.isEmpty ? [] : plain([(text, Platinum.dark)]) }
+        if !session.loaded && !session.gone {
+            return add(note(session.problem.isEmpty ? "Loading…" : session.problem))
+        }
+        let shown = session.items.suffix(Self.page * pages)
+        if shown.count < session.items.count {
+            add([Line(row: .init(runs: [("Earlier messages", Platinum.accent)]), action: .earlier), blank])
+        }
+        for item in shown {
+            let open = item.kind == .tool && session.isOpen(item)
+            if let have = built[item.id], have.item == item, have.open == open {
+                add(have.lines, item: item.id)
+            } else {
+                let made = build(item, open) + [blank]
+                built[item.id] = (item, open, made)
+                add(made, item: item.id)
+            }
+        }
+        if !session.streaming.isEmpty { add(markdown(session.streaming, indent: 0) + [blank]) }
+        for text in session.sending { add(plain([(text, Platinum.disabled)]) + [blank]) }
+        if session.gone {
+            add(note("This conversation was ended."))
+        } else if let since = session.busySince, session.prompt == nil {
+            add(note("\(session.activity.isEmpty ? "Working" : session.activity)… \(ChatText.elapsed(since))"))
+        } else if session.items.isEmpty && session.sending.isEmpty {
+            add(note("Ask Claude something."))
+        }
+        if !session.live && !session.gone { add(note("Reconnecting…")) }
+        if lines.last?.row.selectable == false {
+            lines.removeLast()
+            itemOfLine.removeLast()
+        }
+    }
+
+    private func plain(_ runs: [Run], font: NSFont = Platinum.app, indent: CGFloat = 0, background: NSColor? = nil) -> [Line] {
+        Self.wrap(runs, width: builtWidth - indent, font: font).map {
+            Line(row: .init(runs: $0, indent: indent, bg: background, font: font))
+        }
+    }
+
+    private func code(_ text: [ChatText.Line], indent: CGFloat) -> [Line] {
+        text.flatMap { line -> [Line] in
+            let color: NSColor
+            switch line.tone {
+            case .plain: color = .black
+            case .muted: color = Platinum.dark
+            case .added: color = Self.green
+            case .removed: color = Self.red
+            }
+            return plain([(line.text.replacingOccurrences(of: "\t", with: "    "), color)], font: PlatinumGitView.mono, indent: indent)
+        }
+    }
+
+    private func build(_ item: ChatItem, _ open: Bool) -> [Line] {
+        switch item.kind {
+        case .said: return plain([(item.text, .black)], background: Platinum.face)
+        case .text: return markdown(item.text, indent: 0)
+        case .notice: return plain([(item.text, Platinum.dark)])
+        case .tool: break
+        }
+        let mark: Run
+        switch item.state {
+        case .running: mark = ("… ", Platinum.dark)
+        case .done: mark = ("✓ ", Self.green)
+        case .failed: mark = ("✗ ", Self.red)
+        case .stopped: mark = ("■ ", Platinum.dark)
+        }
+        var runs: [Run] = [(open ? "▾ " : "▸ ", Platinum.dark), mark, (item.tool + "  ", .black)]
+        if let counts = ChatText.changeCounts(item) {
+            if counts.added > 0 { runs.append(("+\(counts.added) ", Self.green)) }
+            if counts.removed > 0 { runs.append(("−\(counts.removed) ", Self.red)) }
+        }
+        runs.append((ChatText.summary(item, root: session.root), Platinum.dark))
+        var out = [Line(row: .init(runs: runs), action: .toggle(item.id))]
+        guard open else {
+            if item.state == .failed && !item.result.isEmpty {
+                out.append(Line(row: .init(runs: [(item.result.components(separatedBy: "\n")[0], Self.red)], indent: 16)))
+            }
+            return out
+        }
+        out += item.tool == "ExitPlanMode" ? markdown(item.input["plan"] as? String ?? "", indent: 16)
+            : code(ChatText.inputLines(item), indent: 16)
+        out += code(ChatText.outputLines(item), indent: 16)
+        let path = ChatText.path(item)
+        if !path.isEmpty {
+            out.append(Line(row: .init(runs: [("Open file", Platinum.accent)], indent: 16), action: .open(path)))
+        }
+        return out
+    }
+
+    private func markdown(_ text: String, indent: CGFloat) -> [Line] {
+        var out: [Line] = []
+        func runs(_ text: AttributedString) -> ([Run], URL?) {
+            var link: URL?
+            let runs = text.runs.map { run -> Run in
+                if let url = run.link { link = link ?? url }
+                return (String(text[run.range].characters), run.link == nil ? .black : Platinum.accent)
+            }
+            return (runs, link)
+        }
+        func add(_ text: AttributedString, font: NSFont = Platinum.app, indent more: CGFloat = 0, marker: String = "") {
+            let (pieces, link) = runs(text)
+            var made = plain(pieces, font: font, indent: indent + more)
+            for index in made.indices where made[index].row.runs.contains(where: { $0.1 == Platinum.accent }) {
+                made[index].link = link
+            }
+            if !marker.isEmpty, !made.isEmpty {
+                let width = Platinum.width(marker + " ", font)
+                made[0].row.indent -= width
+                made[0].row.runs.insert((marker + " ", Platinum.dark), at: 0)
+            }
+            out += made
+        }
+        func gap() { if !out.isEmpty { out.append(Line(row: .init(runs: []))) } }
+        var inList = false
+        for block in ChatMarkdown.blocks(text) {
+            if case .item(let depth, let marker, let text) = block {
+                if !inList { gap() }
+                inList = true
+                add(text, indent: CGFloat(depth) * 18, marker: marker)
+                continue
+            }
+            inList = false
+            gap()
+            switch block {
+            case .paragraph(let text): add(text)
+            case .heading(_, let text): add(text, font: Platinum.system)
+            case .quote(let text): add(text, indent: 18)
+            case .code(let source): out += code(source.components(separatedBy: "\n").map { .init(text: $0) }, indent: indent + 12)
+            case .rule: out += plain([(String(repeating: "–", count: 20), Platinum.shadow)], indent: indent)
+            case .table(let rows, let alignments):
+                out += table(rows.map { $0.map { String($0.characters) } }, alignments, indent: indent)
+            case .item: break
+            }
+        }
+        return out
+    }
+
+    /// A table lined up in the fixed-width font; the widest columns wrap
+    /// when it doesn't fit.
+    private func table(_ rows: [[String]], _ alignments: [ChatAlignment], indent: CGFloat) -> [Line] {
+        let font = PlatinumGitView.mono
+        let columns = max(8, Int((builtWidth - indent) / max(1, Platinum.width("M", font))))
+        var widths = alignments.indices.map { column in max(1, rows.map { $0[column].count }.max() ?? 1) }
+        while let widest = widths.max(), widest > 4, widths.reduce(0, +) + 3 * (widths.count - 1) > columns {
+            widths[widths.firstIndex(of: widest)!] -= 1
+        }
+        var out: [Line] = []
+        for (rowIndex, row) in rows.enumerated() {
+            let cells = zip(row, widths).map { cell, width in
+                Self.wrap([(cell, .black)], width: CGFloat(width) * Platinum.width("M", font), font: font).map { $0.map(\.0).joined() }
+            }
+            for part in 0..<(cells.map(\.count).max() ?? 0) {
+                let text = zip(zip(cells, widths), alignments).map { sized, alignment -> String in
+                    let (cell, width) = sized
+                    let piece = part < cell.count ? cell[part].trimmingCharacters(in: .whitespaces) : ""
+                    let space = max(0, width - piece.count)
+                    let left = alignment == .right ? space : alignment == .center ? space / 2 : 0
+                    return String(repeating: " ", count: left) + piece + String(repeating: " ", count: space - left)
+                }.joined(separator: " | ")
+                out.append(Line(row: .init(runs: [(text, .black)], indent: indent, bg: rowIndex == 0 ? Platinum.face : nil, font: font)))
+            }
+        }
+        return out
+    }
+
+    /// Runs broken into lines at most `width` wide, at spaces where there
+    /// are any.
+    private static func wrap(_ runs: [Run], width: CGFloat, font: NSFont) -> [[Run]] {
+        var lines: [[Run]] = [[]]
+        var x: CGFloat = 0
+        func put(_ text: String, _ color: NSColor, _ textWidth: CGFloat) {
+            if x > 0 && x + textWidth > width {
+                lines.append([])
+                x = 0
+            }
+            let last = lines.count - 1
+            if let run = lines[last].last, run.1 == color {
+                lines[last][lines[last].count - 1].0 += text
+            } else {
+                lines[last].append((text, color))
+            }
+            x += textWidth
+        }
+        for (text, color) in runs {
+            for (index, part) in text.components(separatedBy: "\n").enumerated() {
+                if index > 0 {
+                    lines.append([])
+                    x = 0
+                }
+                var word = ""
+                func flush() {
+                    guard !word.isEmpty else { return }
+                    let wordWidth = Platinum.width(word, font)
+                    if wordWidth <= width {
+                        put(word, color, wordWidth)
+                    } else {
+                        for character in word { put(String(character), color, Platinum.width(String(character), font)) }
+                    }
+                    word = ""
+                }
+                for character in part {
+                    if character != " " && word.last == " " { flush() }
+                    word.append(character)
+                }
+                flush()
+            }
+        }
+        return lines
+    }
+}
+
 /// The links in a detail's text as `NSAttributedString` ranges (the core
 /// gives codepoint columns on 0-based lines).
 private func detailLinks(_ text: String, _ links: [[Any]]) -> [(NSRange, URL)] {
@@ -14135,6 +14850,8 @@ final class PButton: PNode {
 }
 
 final class PCheck: PNode {
+    /// Instead of telling the dialog.
+    var onPress: (() -> Void)?
     private var pressed = false { didSet { needsDisplay = true } }
     private var on: Bool { (node["n"] as? Int ?? 0) != 0 }
     private var label: String { node["text"] as? String ?? "" }
@@ -14164,12 +14881,14 @@ final class PCheck: PNode {
             var n = node
             n["n"] = on ? 0 : 1
             node = n
-            dialog?.set(key, on ? "1" : "0")
+            if let onPress { onPress() } else { dialog?.set(key, on ? "1" : "0") }
         }
     }
 }
 
 final class PPopup: PNode {
+    /// Instead of telling the dialog.
+    var onPick: ((Int) -> Void)?
     private var options: [String] { node["opts"] as? [String] ?? [] }
     private var selected: Int { node["n"] as? Int ?? 0 }
     private var pressed = false { didSet { needsDisplay = true } }
@@ -14197,7 +14916,7 @@ final class PPopup: PNode {
             var n = node
             n["n"] = i
             node = n
-            dialog?.set(key, "\(i)")
+            if let onPick { onPick(i) } else { dialog?.set(key, "\(i)") }
         }
     }
 }
@@ -17966,10 +18685,15 @@ final class ClaudePush {
         lookAtProjects(ask: ask)
         // After the alerts, which carry the projects too.
         defer { tellProjects() }
-        guard let data = ask(#"{"id": 0, "op": "claude_sessions"}"#),
-              let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let sessions = answer["result"] as? [[String: Any]]
-        else { return }
+        func list(_ op: String) -> [[String: Any]]? {
+            guard let data = ask("{\"id\": 0, \"op\": \"\(op)\"}"),
+                  let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            else { return nil }
+            return answer["result"] as? [[String: Any]]
+        }
+        guard var sessions = list("claude_sessions") else { return }
+        // A chat is known by its directory where a terminal is by its session.
+        sessions += (list("chats") ?? []).map { $0.merging(["session": $0["dir"] ?? ""]) { $1 } }
         let blocked = sessions.filter { $0["claude"] as? String == "blocked" }
         let waitingNow = Set(blocked.compactMap { $0["session"] as? String })
         for s in blocked where !waiting.contains(s["session"] as? String ?? "") {

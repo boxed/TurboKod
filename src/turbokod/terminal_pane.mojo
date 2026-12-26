@@ -34,7 +34,7 @@ and cleared by the host each tick.
 
 from std.collections.list import List
 
-from .canvas import Canvas
+from .canvas import Canvas, HOST_CHAT, HostItem, SCALE_ONE
 from .cell import Cell
 from .claude_session import new_claude_session_dir, store_claude_dock
 from .claude_view import ClaudeView
@@ -950,6 +950,14 @@ struct TerminalPane(Copyable, Movable):
             self.selection._last_body = Rect.empty()
             return
         if self.is_chat():
+            if canvas.host_draws_chrome:
+                canvas.add_host_item(HostItem(
+                    HOST_CHAT, (body.a.x - canvas.origin.x) * SCALE_ONE,
+                    (body.a.y - canvas.origin.y) * SCALE_ONE,
+                    body.width() * SCALE_ONE, body.height() * SCALE_ONE,
+                    False, self.focused, 0, 0, bg, 0, self.chat.session.dir,
+                ))
+                return
             self.chat.paint(canvas, body, self.focused, registry)
             return
         # Sync the emulator's grid size to the body. Anything other

@@ -33,6 +33,8 @@ targets:
       Release: Config.xcconfig
     sources:
       - path: TurboKodRemote
+      # The chat's model and views, the Mac's native panes' too.
+      - path: ../chat
       # The Mac's flat C ABI over libghostty-vt, compiled as is.
       - path: ../turbokod-shim/src/tk_vt.c
       # The Mac's cell font (CellFace).
