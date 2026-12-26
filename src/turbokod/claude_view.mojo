@@ -1096,6 +1096,11 @@ def _change_counts(before: String, after: String) -> Tuple[Int, Int]:
     """Lines added and removed, the common start and end left out."""
     var old = split_lines(before) if len(before.as_bytes()) > 0 else List[String]()
     var new = split_lines(after) if len(after.as_bytes()) > 0 else List[String]()
+    # The end of the last line isn't a line.
+    if before.endswith("\n") and len(old) > 0 and old[len(old) - 1] == "":
+        _ = old.pop()
+    if after.endswith("\n") and len(new) > 0 and new[len(new) - 1] == "":
+        _ = new.pop()
     var start = 0
     while start < len(old) and start < len(new) and old[start] == new[start]:
         start += 1

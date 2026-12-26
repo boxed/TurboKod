@@ -246,6 +246,10 @@ public final class ChatSession: ObservableObject {
         return "Claude wants to use \(prompt.tool)"
     }
 
+    /// The command Claude wants to run: what's allowed has to be in sight,
+    /// wherever the transcript is scrolled.
+    var promptCommand: String { prompt?.tool == "Bash" ? prompt?.input["command"] as? String ?? "" : "" }
+
     public var choices: [ChatChoice] {
         guard let prompt else { return [] }
         var out: [ChatChoice] = []
@@ -340,7 +344,7 @@ public final class ChatSession: ObservableObject {
     // MARK: what's shown
 
     public func isOpen(_ item: ChatItem) -> Bool {
-        let byDefault = ["TodoWrite", "ExitPlanMode"].contains(item.tool)
+        let byDefault = item.tool == "ExitPlanMode"
             || (!item.toolID.isEmpty && item.toolID == prompt?.toolID && item.tool != "AskUserQuestion")
         return byDefault != toggled.contains(item.id)
     }

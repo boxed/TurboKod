@@ -95,6 +95,22 @@ final class ChatTests: XCTestCase {
         XCTAssertEqual(session.state, "idle")
     }
 
+    func testHeadlines() {
+        func headline(_ tool: String, _ input: JSONObject) -> [String] {
+            var item = ChatItem(id: 0, kind: .tool)
+            item.tool = tool
+            item.input = input
+            let line = ChatText.headline(item, root: "/p")
+            return [line.name, line.code, line.detail]
+        }
+        XCTAssertEqual(headline("Edit", ["file_path": "/p/a.py"]), ["Edit", "a.py", ""])
+        XCTAssertEqual(headline("Bash", ["command": "ls", "description": "List files"]), ["", "", "List files"])
+        XCTAssertEqual(headline("Bash", ["command": "ls"]), ["Run", "ls", ""])
+        XCTAssertEqual(ChatText.title(model: "claude-opus-5-6"), "Opus 5.6")
+        XCTAssertEqual(ChatText.title(model: "claude-opus-4-20250514"), "Opus 4")
+        XCTAssertEqual(ChatText.title(model: ""), "Model")
+    }
+
     func testMarkdownBlocks() {
         let blocks = ChatMarkdown.blocks("- one\n  1. deep\n\n  still one\n- two\n\n| a | b |\n|---|--:|\n| | 1 |\n\n```\nx\n\ny\n```")
         let shown = blocks.map { block -> String in

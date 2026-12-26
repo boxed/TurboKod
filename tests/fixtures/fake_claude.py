@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A scripted Claude Code speaking stream-json, for the relay and the chat
 pane (docs/claude-relay.md). What it does is picked by the message:
-``permission``, ``question``, ``table``, ``slow`` (until interrupted), ``deaf`` (not even then), ``die``;
+``permission``, ``question``, ``table``, ``tools``, ``slow`` (until interrupted), ``deaf`` (not even then), ``die``;
 anything else is said back."""
 
 import json
@@ -89,6 +89,20 @@ def turn(text):
     elif text == "table":
         say("# Files\n\nHere is a **table**:\n\n| Name | Size |\n|---|---:|\n| `a.py` | 12 |\n| bee.py | 3456 |\n\n"
             "- one\n- two with `code`\n\n```python\ndef f():\n    return 1\n```\n")
+    elif text == "tools":
+        for name, tool_input in [
+            ("Read", {"file_path": "/p/src/parser.py"}),
+            ("Edit", {"file_path": "/p/src/parser.py", "old_string": "a\nb", "new_string": "a\nc\nd"}),
+            ("Write", {"file_path": "/p/src/lexer.py", "content": "one\ntwo\nthree\n"}),
+            ("Bash", {"command": "pytest -q tests", "description": "Run the tests"}),
+            ("Bash", {"command": "git status"}),
+            ("Grep", {"pattern": "def parse"}),
+            ("TodoWrite", {"todos": [{"content": "Fix it", "status": "completed"}, {"content": "Test it", "status": "pending"}]}),
+        ]:
+            tool_id = "toolu_" + uuid.uuid4().hex
+            message("assistant", {"type": "tool_use", "id": tool_id, "name": name, "input": tool_input})
+            message("user", {"type": "tool_result", "tool_use_id": tool_id, "is_error": name == "Grep", "content": "ok"})
+        say("The parser takes `tabs` now, and the tests pass.")
     elif text == "slow":
         delta("Still ")
         while True:

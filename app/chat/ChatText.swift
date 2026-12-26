@@ -62,6 +62,30 @@ public enum ChatText {
         return input.sorted { $0.key < $1.key }.lazy.compactMap { $0.value as? String }.first.map(firstLine) ?? ""
     }
 
+    /// A model as Claude's own apps name it: "Opus 5.6".
+    static func title(model: String) -> String {
+        let parts = label(model: model).split(separator: "-").filter { !($0.count == 8 && Int($0) != nil) }
+        guard let name = parts.first else { return "Model" }
+        let version = parts.dropFirst().joined(separator: ".")
+        return name.prefix(1).uppercased() + name.dropFirst() + (version.isEmpty ? "" : " " + version)
+    }
+
+    /// A tool call's line: the tool, the code it's about, and other words.
+    /// A command goes by its description, when it has one.
+    static func headline(_ item: ChatItem, root: String) -> (name: String, code: String, detail: String) {
+        let about = summary(item, root: root)
+        let description = firstLine(item.input["description"] as? String ?? "")
+        if !path(item).isEmpty { return (item.tool, about, "") }
+        switch item.tool {
+        case "Bash": return description.isEmpty ? ("Run", about, "") : ("", "", description)
+        case "TodoWrite": return ("Updated todos", "", about)
+        case "AskUserQuestion": return ("Asked", "", about)
+        case "ExitPlanMode": return ("Plan", "", "")
+        case "Task", "Agent": return ("Agent", "", description.isEmpty ? about : description)
+        default: return (item.tool, about, "")
+        }
+    }
+
     /// A line of an opened tool call.
     public struct Line: Equatable {
         public enum Tone { case plain, muted, added, removed }
@@ -89,7 +113,10 @@ public enum ChatText {
 
     /// Lines added and removed, the common start and end left out.
     public static func changeCounts(_ item: ChatItem) -> (added: Int, removed: Int)? {
-        guard let (before, after) = change(item) else { return nil }
+        guard var (before, after) = change(item) else { return nil }
+        // The end of the last line isn't a line.
+        if before.last == "" { before.removeLast() }
+        if after.last == "" { after.removeLast() }
         let shorter = min(before.count, after.count)
         var start = 0, end = 0
         while start < shorter && before[start] == after[start] { start += 1 }

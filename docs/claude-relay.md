@@ -112,7 +112,8 @@ else can be compiled in one module with it).
 - `ChatText` is the words (labels, summaries, diffs) and `ChatMarkdown` the
   markdown, parsed by Foundation, as blocks. Tables are native grids that
   scroll sideways.
-- `ChatView` is the SwiftUI view, `ChatTextView` the Mac's box and its keys.
+- `ChatView` is the SwiftUI view, laid out like Claude Code's desktop app (tool
+  calls as bare lines, an outlined box with the mode and model under it), `ChatTextView` the Mac's box and its keys.
   The transcript is a plain `VStack` of the last 80 items: a lazy one guesses
   heights, and then the end isn't where it says.
 
