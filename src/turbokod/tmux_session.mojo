@@ -118,7 +118,7 @@ def tmux_kind(
     if len(run_target.as_bytes()) > 0:
         return String("run-") + run_target
     if len(startup_command.as_bytes()) > 0:
-        return String(startup_command.split(" ")[0])
+        return String(List(startup_command.split(" "))[0])
     return String("shell")
 
 
@@ -511,7 +511,7 @@ def _list_sessions() -> List[_SessionRow]:
         return out^
     var lines = res.split("\n")
     for ref line in lines:
-        var fields = String(line).split("\t")
+        var fields = List(String(line).split("\t"))
         if len(fields) < 8:
             continue
         var name = String(fields[0])

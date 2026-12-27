@@ -510,7 +510,7 @@ struct TestResultsView(Copyable, Movable):
             text = text + out
         object.put(String("text"), json_str(text))
         var links = json_array()
-        var lines = text.split("\n")
+        var lines = List(text.split("\n"))
         for line_index in range(len(lines)):
             var hits = extract_all_links(String(lines[line_index]))
             for ref hit in hits:
@@ -1129,7 +1129,7 @@ def _append_wrapped(
         avail = 1
     var clean = clean_output(text)
     # Drop trailing blank lines: the list puts its own gap after a failure.
-    var lines = clean.split("\n")
+    var lines = List(clean.split("\n"))
     var length = len(lines)
     while length > 0 and len(String(lines[length - 1]).strip().as_bytes()) == 0:
         length -= 1

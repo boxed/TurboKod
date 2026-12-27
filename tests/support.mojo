@@ -213,7 +213,7 @@ def _sweep_process_dirs(parent: String):
     an old directory, so a live one is never swept.
     """
     for name in list_directory(parent):
-        var parts = name.split("-")
+        var parts = List(name.split("-"))
         if len(parts) != 2:
             continue
         var pid: Int

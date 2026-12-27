@@ -712,7 +712,7 @@ struct ClaudeSessionInfo(Copyable, Movable):
         self.dock = String("")
         self.auto_hide = False
         try:
-            var words = read_file(join_path(dir, String("dock"))).split(" ")
+            var words = List(read_file(join_path(dir, String("dock"))).split(" "))
             if len(words) == 2:
                 self.dock = String(words[0])
                 self.auto_hide = String(words[1]) == "1"

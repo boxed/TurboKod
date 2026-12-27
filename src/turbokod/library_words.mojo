@@ -42,7 +42,7 @@ def _parse_into(content: String, mut out: Dict[String, Int]):
     """Merge ``key<TAB>day`` lines into ``out``, keeping the later day."""
     var lines = split_lines_no_trailing(content)
     for ref line in lines:
-        var parts = line.split("\t")
+        var parts = List(line.split("\t"))
         if len(parts) != 2 or len(parts[0].as_bytes()) == 0:
             continue
         var key = String(parts[0])

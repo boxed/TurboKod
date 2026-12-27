@@ -61,7 +61,7 @@ def is_library_location(path: String, project_root: String) -> Bool:
     if not path.startswith(prefix):
         return True
     var rel = byte_slice(path, len(prefix.as_bytes()), len(path.as_bytes()))
-    var parts = rel.split("/")
+    var parts = List(rel.split("/"))
     for part_index in range(len(parts) - 1):
         var part = String(parts[part_index])
         if part == "site-packages" or part == "dist-packages" \

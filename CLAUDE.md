@@ -811,6 +811,11 @@ Three things bite when porting older code, all of which the 1.0 compiler catches
    fields are still destroyed automatically. `JsonValue` in `json.mojo` is the
    worked example, with the reasoning in a comment.
 
+What the 1.4 nightlies changed:
+
+- `String.split` returns a lazy `SplitIter`: iterating is unchanged, but
+  `len()` and indexing need a list — `List(text.split(" "))`.
+
 What 1.3 changed (the nightlies, then the 1.3.0 release):
 
 - **`s = prefix + s` is an aliasing error**: the result is built while `s`
