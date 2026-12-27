@@ -129,6 +129,42 @@ def test_numbers_come_back_as_written() raises:
         _ = parse_json("-")
 
 
+def test_escapes_anywhere_in_a_long_string_round_trip() raises:
+    """The string scans go 32 bytes a step: an escape in every lane, the
+    step boundaries and the bytes after the last whole step."""
+    for stop in ["\"", "\\", "\n", "\x01", "\x1f"]:
+        for at in range(0, 72):
+            var text = String("")
+            for offset in range(80):
+                if offset == at:
+                    text += stop
+                else:
+                    text += chr(0x61 + offset % 26)
+            var encoded = encode_json(json_str(text))
+            assert_equal(_parse_str(encoded), text, String(at))
+            assert_equal(len(encoded.as_bytes()), 82 + (1 if stop == "\"" or stop == "\\" or stop == "\n" else 5), String(at))
+    # Nothing to escape: one run, the full length of a step or more.
+    for length in [31, 32, 33, 64, 100]:
+        var text = String("é") * length
+        assert_equal(_parse_str(encode_json(json_str(text))), text)
+
+
+def test_integers_at_the_edges_of_64_bits() raises:
+    var text = String(
+        "[0,-0,7,-7,10,-10,999999999999999999,-999999999999999999,"
+        "1000000000000000000,-1000000000000000000,"
+        "9223372036854775807,-9223372036854775808]"
+    )
+    var value = parse_json(text)
+    assert_equal(value.array_at(6).as_int(), 999999999999999999)
+    assert_equal(value.array_at(9).as_int(), -1000000000000000000)
+    assert_equal(value.array_at(10).as_int(), 9223372036854775807)
+    assert_equal(value.array_at(11).as_int(), -9223372036854775807 - 1)
+    assert_equal(encode_json(value), text.replace("-0,", "0,"))
+    with assert_raises():
+        _ = parse_json("-x")
+
+
 def test_literals() raises:
     assert_true(parse_json("true").as_bool())
     assert_true(not parse_json("false").as_bool())

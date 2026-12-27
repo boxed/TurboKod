@@ -23,6 +23,7 @@ encodings stay stable in tests.
 from std.collections.dict import Dict
 from std.collections.list import List
 from std.collections.optional import Optional
+from std.math import iota
 
 from .string_utils import append_utf8, hex_digit_byte, hex_digit_value
 
@@ -340,6 +341,49 @@ def json_string_array(items: Span[String, _]) -> JsonValue:
     return array^
 
 
+# --- string scanning -------------------------------------------------------
+
+
+comptime _SCAN_W: Int = 32
+"""Bytes per SIMD step of :func:`_string_stop` (as ``FOLD_W`` in
+``case_fold.mojo``: one NEON pair / one AVX2 register)."""
+
+
+@always_inline
+def _is_string_stop(c: UInt8) -> Bool:
+    return c == 0x22 or c == 0x5C or c < 0x20
+
+
+def _string_stop(bytes: Span[UInt8, _], start: Int) -> Int:
+    """The offset of the first byte at or after ``start`` that a plain
+    string run can't contain — ``"``, ``\\`` or a control byte — or
+    ``len(bytes)``. Both the parser (where a string ends or needs
+    unescaping) and the encoder (what needs escaping) ask exactly this,
+    32 bytes a step: a source file's lines, a message's prose."""
+    var length = len(bytes)
+    var p = bytes.unsafe_ptr()
+    var quote = SIMD[DType.uint8, _SCAN_W](0x22)
+    var backslash = SIMD[DType.uint8, _SCAN_W](0x5C)
+    var space = SIMD[DType.uint8, _SCAN_W](0x20)
+    var lanes = iota[DType.uint8, _SCAN_W]()
+    var none = SIMD[DType.uint8, _SCAN_W](_SCAN_W)
+    var offset = start
+    while offset + _SCAN_W <= length:
+        var v = p.unsafe_offset(offset).unsafe_load[width=_SCAN_W]()
+        var hit = v.eq(quote) | v.eq(backslash) | v.lt(space)
+        # The first hit's lane, branch-free: lanes that didn't hit read
+        # ``_SCAN_W``, and one horizontal min (``uminv``) picks the rest.
+        var lane = Int(hit.select(lanes, none).reduce_min())
+        if lane < _SCAN_W:
+            return offset + lane
+        offset += _SCAN_W
+    while offset < length:
+        if _is_string_stop(p.unsafe_offset(offset)[]):
+            return offset
+        offset += 1
+    return length
+
+
 # --- encoder ---------------------------------------------------------------
 
 
@@ -392,7 +436,7 @@ struct JsonObjectWriter(Movable):
 
     def put_int(mut self, k: StringSpan, v: Int):
         self.key(k)
-        _append_bytes(self.buf, String(v))
+        _append_int(self.buf, v)
 
     def put_bool(mut self, k: StringSpan, v: Bool):
         self.key(k)
@@ -415,7 +459,7 @@ def _encode(value: JsonValue, mut buffer: List[UInt8]):
         _append_bytes(buffer, "true" if value.as_bool() else "false")
         return
     if value.is_int():
-        _append_bytes(buffer, String(value.as_int()))
+        _append_int(buffer, value.int_v)
         return
     if value.is_float():
         # Float was preserved verbatim from parse; round-trip the text.
@@ -452,11 +496,13 @@ def _encode_string(text: StringSpan, mut buffer: List[UInt8]):
     buffer.append(UInt8(0x22))  # '"'
     var bytes = text.as_bytes()
     var length = len(bytes)
+    buffer.reserve(len(buffer) + length + 2)
     var run = 0
-    for offset in range(length):
+    while True:
+        var offset = _string_stop(bytes, run)
+        if offset >= length:
+            break
         var c = Int(bytes[offset])
-        if c >= 0x20 and c != 0x22 and c != 0x5C:
-            continue
         if offset > run:
             buffer.extend(bytes[run:offset])
         run = offset + 1
@@ -487,6 +533,33 @@ def _encode_string(text: StringSpan, mut buffer: List[UInt8]):
 
 def _append_bytes(mut buffer: List[UInt8], text: StringSpan):
     buffer.extend(text.as_bytes())
+
+
+def _append_int(mut buffer: List[UInt8], n: Int):
+    """Append ``n`` in decimal without building a ``String`` for it — a
+    semantic-tokens payload is one array of tens of thousands of ints."""
+    if n < 0:
+        if n < -999_999_999_999_999_999:
+            _append_bytes(buffer, String(n))  # ``-n`` may not fit
+            return
+        buffer.append(UInt8(0x2D))  # '-'
+        _append_int(buffer, -n)
+        return
+    if n < 10:
+        buffer.append(UInt8(0x30 + n))
+        return
+    var digits = 0
+    var rest = n
+    while rest > 0:
+        digits += 1
+        rest //= 10
+    var at = len(buffer) + digits
+    buffer.resize(at, UInt8(0))
+    rest = n
+    while rest > 0:
+        at -= 1
+        buffer[at] = UInt8(0x30 + rest % 10)
+        rest //= 10
 
 
 # --- parser ----------------------------------------------------------------
@@ -547,17 +620,11 @@ def _parse_value(text: String, mut pos: Int) raises -> JsonValue:
         pos = parsed[1]
         return json_str(parsed[0])
     if c == 0x74 or c == 0x66:
-        var r = _parse_bool(text, pos)
-        pos = r[1]
-        return r[0].copy()
+        return _parse_bool(text, pos)
     if c == 0x6E:
-        var r = _parse_null(text, pos)
-        pos = r[1]
-        return r[0].copy()
+        return _parse_null(text, pos)
     if c == 0x2D or (0x30 <= c and c <= 0x39):
-        var r = _parse_number(text, pos)
-        pos = r[1]
-        return r[0].copy()
+        return _parse_number(text, pos)
     raise _json_error("unexpected byte starting JSON value", text, pos)
 
 
@@ -669,12 +736,7 @@ def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
     # Fast path: a string with no escapes (nearly every key and value) is
     # one span of ``text`` — scan to its end and build the String from
     # it, with no per-byte append and no intermediate buffer.
-    var run = p
-    while run < length:
-        var c = Int(bytes[run])
-        if c == 0x22 or c == 0x5C or c < 0x20:
-            break
-        run += 1
+    var run = _string_stop(bytes, p)
     if run < length and bytes[run] == 0x22:
         return (
             String(StringSpan(unsafe_from_utf8=bytes[p:run])),
@@ -736,12 +798,7 @@ def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
         if c < 0x20:
             raise _json_error("control byte in string", text, p)
         # Copy the unescaped run up to the next quote / escape at once.
-        var end = p + 1
-        while end < length:
-            var d = Int(bytes[end])
-            if d == 0x22 or d == 0x5C or d < 0x20:
-                break
-            end += 1
+        var end = _string_stop(bytes, p + 1)
         out.extend(bytes[p:end])
         p = end
     raise _json_error("unterminated string", text, p)
@@ -754,15 +811,24 @@ def _hex_value(c: Int) raises -> Int:
     return v
 
 
-def _parse_number(text: String, pos: Int) raises -> Tuple[JsonValue, Int]:
+def _parse_number(text: String, mut pos: Int) raises -> JsonValue:
     var bytes = text.as_bytes()
     var start = pos
     var p = pos
     var is_float = False
+    var negative = False
     if p < len(bytes) and bytes[p] == 0x2D:
+        negative = True
         p += 1
+    # The integer's value is accumulated while its digits are scanned:
+    # no token ``String`` and no ``atol`` for the common case (every LSP
+    # position, every semantic-tokens entry).
+    var magnitude = 0
+    var digits_start = p
     while p < len(bytes) and Int(bytes[p]) >= 0x30 and Int(bytes[p]) <= 0x39:
+        magnitude = magnitude * 10 + Int(bytes[p]) - 0x30
         p += 1
+    var digit_count = p - digits_start
     if p < len(bytes) and bytes[p] == 0x2E:
         is_float = True
         p += 1
@@ -777,36 +843,43 @@ def _parse_number(text: String, pos: Int) raises -> Tuple[JsonValue, Int]:
             p += 1
     if p == start:
         raise _json_error("expected number", text, p)
-    var token = String(StringSpan(unsafe_from_utf8=bytes[start:p]))
+    pos = p
     if is_float:
         var value = JsonValue()
         value.kind = JSON_FLOAT
-        value.str_v = token^
-        return (value^, p)
-    var n = Int(atol(token))
-    return (json_int(n), p)
+        value.str_v = String(StringSpan(unsafe_from_utf8=bytes[start:p]))
+        return value^
+    if digit_count == 0:
+        raise _json_error("expected number", text, start)
+    if digit_count > 18:
+        # Past what can't overflow 64 bits: let ``atol`` decide.
+        return json_int(Int(atol(String(StringSpan(unsafe_from_utf8=bytes[start:p])))))
+    return json_int(-magnitude if negative else magnitude)
 
 
-def _parse_bool(text: String, pos: Int) raises -> Tuple[JsonValue, Int]:
+def _parse_bool(text: String, mut pos: Int) raises -> JsonValue:
     var bytes = text.as_bytes()
     if pos + 3 < len(bytes) \
             and bytes[pos] == 0x74 and bytes[pos+1] == 0x72 \
             and bytes[pos+2] == 0x75 and bytes[pos+3] == 0x65:
-        return (json_bool(True), pos + 4)
+        pos += 4
+        return json_bool(True)
     if pos + 4 < len(bytes) \
             and bytes[pos] == 0x66 and bytes[pos+1] == 0x61 \
             and bytes[pos+2] == 0x6C and bytes[pos+3] == 0x73 \
             and bytes[pos+4] == 0x65:
-        return (json_bool(False), pos + 5)
+        pos += 5
+        return json_bool(False)
     raise _json_error("expected true/false", text, pos)
 
 
-def _parse_null(text: String, pos: Int) raises -> Tuple[JsonValue, Int]:
+def _parse_null(text: String, mut pos: Int) raises -> JsonValue:
     var bytes = text.as_bytes()
     if pos + 3 < len(bytes) \
             and bytes[pos] == 0x6E and bytes[pos+1] == 0x75 \
             and bytes[pos+2] == 0x6C and bytes[pos+3] == 0x6C:
-        return (json_null(), pos + 4)
+        pos += 4
+        return json_null()
     raise _json_error("expected null", text, pos)
 
 
