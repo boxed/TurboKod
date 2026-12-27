@@ -45,6 +45,7 @@ from turbokod.rg import parse_rg_row
 from turbokod.project_find import _parse_rg_line, _project_find_argv, find_hit, paint_match_row
 from turbokod.text_select import PaneTextSelect
 from turbokod.search_options import SearchOptions
+from turbokod.text_area import TextArea
 from turbokod.text_field import TextField
 from turbokod.quick_open import QuickOpen, quick_open_match
 from turbokod.doc_store import DocEntry
@@ -68,7 +69,7 @@ from turbokod.settings import SECTION_LANGUAGES, Settings
 from turbokod.json import encode_json
 from turbokod.ui_tree import UINode, ui_to_json
 from turbokod.events import (
-    Event, KEY_BACKSPACE, KEY_DOWN, KEY_ENTER, KEY_ESC, KEY_HOME, KEY_LEFT,
+    Event, KEY_BACKSPACE, KEY_DELETE, KEY_DOWN, KEY_ENTER, KEY_ESC, KEY_HOME, KEY_LEFT,
     KEY_RIGHT, KEY_TAB,
     KEY_UP, MOD_ALT, MOD_CTRL, MOD_META, MOD_NONE, MOD_SHIFT,
     MENU_HIT_OUTSIDE, MOUSE_BUTTON_LEFT, MOUSE_WHEEL_DOWN,
@@ -2402,6 +2403,56 @@ def test_text_field_word_motion_matches_the_editor() raises:
     _ = field.handle_key(_key(KEY_LEFT, MOD_ALT))
     _ = field.handle_key(_key(KEY_LEFT, MOD_ALT))
     assert_equal(field.cursor, 8)
+
+
+def test_text_field_deletes_whole_words() raises:
+    """Alt (or Ctrl) + Backspace / Delete remove a word, to where the same
+    modifier with Left / Right goes, as one undo step; a multi-line input
+    (the Claude chat's) gets it from the field."""
+    var field = TextField()
+    field.set_text(String("git commit -m"))
+    _ = field.handle_key(_key(KEY_BACKSPACE, MOD_ALT))
+    assert_equal(field.text, String("git commit -"))
+    _ = field.handle_key(_key(KEY_BACKSPACE, MOD_ALT))
+    _ = field.handle_key(_key(KEY_BACKSPACE, MOD_CTRL))
+    assert_equal(field.text, String("git "))
+    _ = field.undo()
+    assert_equal(field.text, String("git commit "))
+    field.cursor = 0
+    field.anchor = 0
+    _ = field.handle_key(_key(KEY_DELETE, MOD_ALT))
+    assert_equal(field.text, String(" commit "))
+    var area = TextArea()
+    area.set_text(String("first line\nsecond word"))
+    _ = area.handle_key(_key(KEY_BACKSPACE, MOD_ALT))
+    assert_equal(area.text(), String("first line\nsecond "))
+
+
+def test_cmd_backspace_and_delete_take_the_rest_of_the_line() raises:
+    """Cmd+Backspace / Cmd+Delete delete to where Cmd+Left / Right go: the
+    field's start / end; in a multi-line input the row's, and at a row's
+    start the line break, as plain Backspace."""
+    var field = TextField()
+    field.set_text(String("one two three"))
+    field.cursor = 7
+    field.anchor = 7
+    _ = field.handle_key(_key(KEY_DELETE, MOD_META))
+    assert_equal(field.text, String("one two"))
+    _ = field.handle_key(_key(KEY_BACKSPACE, MOD_META))
+    assert_equal(field.text, String(""))
+    _ = field.undo()
+    assert_equal(field.text, String("one two"))
+    var area = TextArea()
+    area.set_text(String("first line\nsecond line"))
+    var canvas = Canvas(40, 4)
+    area.paint(canvas, Rect(0, 0, 40, 4), True)  # lays out its rows
+    _ = area.handle_key(_key(KEY_BACKSPACE, MOD_META))
+    assert_equal(area.text(), String("first line\n"))
+    _ = area.handle_key(_key(KEY_BACKSPACE, MOD_META))
+    assert_equal(area.text(), String("first line"))
+    _ = area.handle_key(_key(KEY_LEFT, MOD_ALT))
+    _ = area.handle_key(_key(KEY_DELETE, MOD_META))
+    assert_equal(area.text(), String("first "))
 
 
 def test_text_field_scrolls_to_keep_cursor_visible() raises:

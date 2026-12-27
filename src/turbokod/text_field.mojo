@@ -12,7 +12,9 @@ movement so a dialog field behaves like a tiny one-line editor:
   one word (``\\w`` clusters, same class as the editor).
 * Home/End jumps to the start/end of the field.
 * Shift+<any movement> extends the selection.
-* Backspace / Delete remove the selection if any, else one char.
+* Backspace / Delete remove the selection if any, else one char;
+  with Ctrl/Alt, one word (to where Ctrl/Alt+Left/Right go); with
+  Cmd, the rest of the line in that direction.
 * Cmd+A / Ctrl+A selects all the field's text.
 * Ctrl+C copies the selection (or the whole field when nothing is
   selected) to the system clipboard.
@@ -397,6 +399,30 @@ struct TextField(Copyable, Movable):
         self.text = _splice(self.text, self.cursor, next_position, String(""))
         return True
 
+    def delete_to(mut self, offset: Int) -> Bool:
+        """Delete from the caret to byte ``offset``, on either side of it,
+        as one undo step. A selection goes instead, as with Backspace."""
+        if self.has_selection():
+            self._push_undo()
+            return self.delete_selection()
+        var start = min(offset, self.cursor)
+        var end = max(offset, self.cursor)
+        if start == end:
+            return False
+        self._push_undo()
+        self.text = _splice(self.text, start, end, String(""))
+        self.cursor = start
+        self.anchor = start
+        return True
+
+    def delete_word_backward(mut self) -> Bool:
+        """Alt / Ctrl+Backspace: back to where Alt / Ctrl+Left goes."""
+        return self.delete_to(previous_token_start(self.text, self.cursor))
+
+    def delete_word_forward(mut self) -> Bool:
+        """Alt / Ctrl+Delete: up to where Alt / Ctrl+Right goes."""
+        return self.delete_to(next_token_end(self.text, self.cursor))
+
     # --- main key entrypoint ------------------------------------------
 
     def handle_key(mut self, event: Event) -> TextFieldKeyResult:
@@ -449,8 +475,18 @@ struct TextField(Copyable, Movable):
             return TextFieldKeyResult(True, False)
         # --- editing ---
         if key == KEY_BACKSPACE:
+            if line_jump:
+                return TextFieldKeyResult(True, self.delete_to(0))
+            if word_jump:
+                return TextFieldKeyResult(True, self.delete_word_backward())
             return TextFieldKeyResult(True, self.backspace())
         if key == KEY_DELETE:
+            if line_jump:
+                return TextFieldKeyResult(
+                    True, self.delete_to(len(self.text.as_bytes())),
+                )
+            if word_jump:
+                return TextFieldKeyResult(True, self.delete_word_forward())
             return TextFieldKeyResult(True, self.delete_forward())
         # --- clipboard / select-all ---
         # Chord recognition lives in clipboard.mojo so the editor and

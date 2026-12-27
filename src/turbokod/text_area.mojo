@@ -14,7 +14,8 @@ from .canvas import Canvas
 from .clipboard import CLIP_PASTE, clipboard_chord, clipboard_paste
 from .colors import DARK_GRAY, Attr
 from .events import (
-    ClickCycle, Event, EVENT_KEY, EVENT_MOUSE, KEY_DOWN, KEY_END, KEY_HOME,
+    ClickCycle, Event, EVENT_KEY, EVENT_MOUSE, KEY_BACKSPACE, KEY_DELETE,
+    KEY_DOWN, KEY_END, KEY_HOME,
     KEY_LEFT, KEY_RIGHT, KEY_UP, MOD_META, MOD_SHIFT, MOUSE_BUTTON_LEFT,
 )
 from .geometry import Point, Rect
@@ -169,6 +170,18 @@ struct TextArea(Copyable, Movable):
             self.field._move(self._offset_at(to, self._goal), extend)
             return TextFieldKeyResult(True, False)
         self._goal = -1
+        # Cmd+Backspace / Cmd+Delete: to the start / end of the row, as
+        # Cmd+Left / Right go; at it, the line break, as without Cmd.
+        if line_jump and event.key == KEY_BACKSPACE:
+            var start = self._rows[row].byte_start
+            if start == self.field.cursor:
+                return TextFieldKeyResult(True, self.field.backspace())
+            return TextFieldKeyResult(True, self.field.delete_to(start))
+        if line_jump and event.key == KEY_DELETE:
+            var end = self._offset_at(row, 1 << 30)
+            if end == self.field.cursor:
+                return TextFieldKeyResult(True, self.field.delete_forward())
+            return TextFieldKeyResult(True, self.field.delete_to(end))
         if event.key == KEY_HOME or (event.key == KEY_LEFT and line_jump):
             self.field._move(self._rows[row].byte_start, extend)
             return TextFieldKeyResult(True, False)
