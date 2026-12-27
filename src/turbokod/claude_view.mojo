@@ -732,17 +732,10 @@ struct ClaudeView(Copyable, Movable):
         mut self, mut canvas: Canvas, area: Rect, focused: Bool,
         mut registry: GrammarRegistry,
     ):
-        """``registry`` highlights the code in messages."""
-        self._frame.slot = FONT_TERMINAL
-        var grid = self._frame.begin(canvas, area, text_attr())
-        var cells = self._frame.grid
-        self._paint(grid, cells, focused, registry)
-        self._frame.end(canvas, grid^)
-
-    def _paint(
-        mut self, mut canvas: Canvas, area: Rect, focused: Bool,
-        mut registry: GrammarRegistry,
-    ):
+        """The transcript in the terminal font, in a grid of its own
+        (``_frame``); everything around it — the prompt, the input, the
+        footer, the scroll bar — is the UI's, in the screen's cells.
+        ``registry`` highlights the code in messages."""
         var width = area.width()
         var height = area.height()
         var left = area.a.x
@@ -750,10 +743,12 @@ struct ClaudeView(Copyable, Movable):
         self._links = List[OutputLink]()
         self._log_rect = Rect.empty()
         self._prompt_rect = Rect.empty()
+        self._frame = GridFrame.empty(FONT_TERMINAL)
+        var painter = Painter(area)
+        painter.fill(canvas, area, String(" "), text_attr())
         if width < 10 or height < 4:
             return
         self._sync_prompt()
-        var painter = Painter(area)
         var bottom = area.b.y - 1
         self._paint_footer(canvas, painter, Rect(left, bottom, area.b.x, area.b.y))
 
@@ -794,22 +789,26 @@ struct ClaudeView(Copyable, Movable):
             for x in range(left, area.b.x):
                 painter.set(canvas, x, bottom, Cell(String("─"), muted_attr(), 1))
 
-        var bar_cells = canvas.scroll_bar_cells
-        self._lay_out(max(width - bar_cells, 1), registry)
-        self._log_rect = Rect(left, top, area.b.x - bar_cells, bottom)
-        self._log.paint(canvas, self._log_rect)
-        self._bar.paint(
-            canvas, Rect(left, top, area.b.x, bottom), len(self._log.last_visual),
-            self._log.last_first_visual, text_attr(),
+        var grid = self._frame.begin(
+            canvas, Rect(left, top, area.b.x - canvas.scroll_bar_cells, bottom),
+            text_attr(),
         )
+        self._log_rect = self._frame.grid
+        self._lay_out(max(self._log_rect.width(), 1), registry)
+        self._log.paint(grid, self._log_rect)
         if len(self._line_items) == 0:
-            _ = painter.put_text(
-                canvas, Point(left, top),
+            _ = Painter(self._log_rect).put_text(
+                grid, self._log_rect.a,
                 String("Starting…") if not self.session.live
                     else String("Ask Claude something."),
                 muted_attr(),
             )
-        self._paint_links(canvas)
+        self._paint_links(grid)
+        self._frame.end(canvas, grid^)
+        self._bar.paint(
+            canvas, Rect(left, top, area.b.x, bottom), len(self._log.last_visual),
+            self._log.last_first_visual, text_attr(),
+        )
 
     def _status_line(self) -> RichLine:
         if self.session.gone:
@@ -1012,22 +1011,23 @@ struct ClaudeView(Copyable, Movable):
         else:
             self.session.deny(prompt, typed)
 
-    def handle_mouse(mut self, screen_event: Event) -> Bool:
+    def handle_mouse(mut self, event: Event) -> Bool:
         """A mouse event over the view, or during a drag that started in
-        it; in screen cells."""
-        if screen_event.kind != EVENT_MOUSE:
+        it; in screen cells. The transcript's are mapped into its grid
+        (``_frame``)."""
+        if event.kind != EVENT_MOUSE:
             return False
-        var event = self._frame.map(screen_event)
         var scroll = self._bar.handle_mouse(event)
         if scroll >= 0:
             self._log.scroll_to_top_row(scroll)
             return True
         if self.draft.handle_mouse(event):
             return True
+        var log_event = self._frame.map(event)
         if self._log.selection.dragging:
-            return self._log.handle_mouse(event)
+            return self._log.handle_mouse(log_event)
         if event.button == MOUSE_WHEEL_UP or event.button == MOUSE_WHEEL_DOWN:
-            return self._log.handle_mouse(event)
+            return self._log.handle_mouse(log_event)
         if event.button != MOUSE_BUTTON_LEFT or not event.pressed or event.motion:
             return True
         if self._model_rect.contains(event.pos):
@@ -1042,17 +1042,17 @@ struct ClaudeView(Copyable, Movable):
                     and self._settled():
                 self._choose(self._prompt_lines[line])
             return True
-        if not self._log_rect.contains(event.pos):
+        if not self._frame.contains(event) or not self._log_rect.contains(log_event.pos):
             return True
-        if self.link_click.click(self._links, event.pos):
+        if self.link_click.click(self._links, log_event.pos):
             return True
-        var row = self._log.last_first_visual + event.pos.y - self._log_rect.a.y
+        var row = self._log.last_first_visual + log_event.pos.y - self._log_rect.a.y
         if row < len(self._log.last_visual):
             var item = self._line_items[self._log.last_visual[row].line_index]
             if item != -1:
                 self._toggle(item)
                 return True
-        return self._log.handle_mouse(event)
+        return self._log.handle_mouse(log_event)
 
     def dragging(self) -> Bool:
         return self._log.selection.dragging or self.draft._dragging or self._bar.dragging

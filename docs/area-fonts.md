@@ -116,6 +116,28 @@ Since anything painted later (popups, menus, dialogs) goes back to UI, this
 gets z-order right for free. A new view that wants a slot does the same
 switch, scoped to its content and not its chrome.
 
+### Chrome is always the UI's
+
+Chrome (an input, a scroll bar, a divider, a footer, a rule) is drawn in the
+UI font and in the screen's cells: in the Turbo Vision look that's the
+built-in VGA font, and a pane whose chrome came out in the terminal font
+looks wrong next to the rest of the window. So the `GridFrame` / slot switch
+goes around the content only (the transcript, the log, the grid), and the
+view paints everything else on the screen canvas, mapping only the
+content's mouse events with `GridFrame.map`. `DebugPane`, `TestResultsView`
+and `ClaudeView` are the worked examples.
+
+The framework's own chrome enforces this: `TextField`, `TextArea`,
+`VScrollbar` / `HScrollbar` (so `ScrollBarArea` and `ListBox`'s bar) and
+`SplitArea` paint through `Canvas.begin_chrome`, which switches to the UI
+slot whatever the canvas was in. Called while the canvas is in another slot,
+a `GridFrame`'s grid included, it also counts the mistake in
+`Canvas.misplaced_chrome`; `place_sub_grid` adds a grid's count to the
+frame's. The face is then right, but in a sub-grid the chrome would still
+come out at the area's cell size, so tests assert the count is 0
+(`tests/test_area_fonts.mojo`). Chrome you paint by hand (a footer, a rule)
+isn't counted, so keep it out of the grid yourself.
+
 On the wire, `pack_canvas` puts the slot in bits 21..23 of word 0, between
 the codepoint (bits 0..20) and the width byte. The host refetches the cell
 font (`tk_font_name` / `tk_font_size`, which are the *cell* font's) and each

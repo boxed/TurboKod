@@ -167,7 +167,13 @@ struct SplitArea(Copyable, Movable):
         """The divider in cells, in ``attr`` (its foreground
         ``BORDER_FOCUS`` while dragged), or — when the host draws chrome
         (``canvas.host_draws_chrome``: the macOS-style and Mac OS 9 looks) — a
-        ``HOST_SPLIT`` item over blank cells, which still take the mouse."""
+        ``HOST_SPLIT`` item over blank cells, which still take the mouse.
+        In the UI's font (``Canvas.begin_chrome``)."""
+        var font = canvas.begin_chrome()
+        self._paint(canvas, attr)
+        canvas.font = font
+
+    def _paint(self, mut canvas: Canvas, attr: Attr):
         var r = self.divider_rect()
         if r.is_empty():
             return

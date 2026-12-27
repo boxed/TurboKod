@@ -232,6 +232,14 @@ struct Canvas(Copyable, Movable):
     the shown half of a blink this frame: the editor's Blinking caret
     setting and phase, stamped by the Desktop (``_stamp_caret_phase``).
     True — a steady caret — unless something sets it."""
+    var misplaced_chrome: Int
+    """How many times framework chrome (a scroll bar, an input, a split
+    divider: ``begin_chrome``) was painted into an area's content — while
+    ``font`` was another slot than the UI's, a sub-grid included. Chrome is
+    the UI's and goes on the screen's cells, around the ``GridFrame``; in a
+    sub-grid it would be drawn at the area's cell size. ``place_sub_grid``
+    adds a grid's count to this canvas's, so a frame's count covers every
+    view in it, and tests assert it stays 0."""
 
     def __init__(out self, width: Int, height: Int):
         self.width = width
@@ -250,6 +258,18 @@ struct Canvas(Copyable, Movable):
         self.host_items = List[HostItem]()
         self.scroll_bar_cells = 1
         self.caret_on = True
+        self.misplaced_chrome = 0
+
+    def begin_chrome(mut self) -> UInt8:
+        """Start painting framework chrome: switch to the UI font, which
+        chrome is always drawn in, and return the slot to restore
+        (``self.font = …``) after. Chrome started while painting an area's
+        content counts as ``misplaced_chrome``."""
+        if self.font != FONT_UI:
+            self.misplaced_chrome += 1
+        var previous = self.font
+        self.font = FONT_UI
+        return previous
 
     def inherit_chrome(mut self, parent: Canvas):
         """Take ``parent``'s framework-chrome settings and caret phase, for
@@ -281,6 +301,7 @@ struct Canvas(Copyable, Movable):
         kept for the host, and ``rect``'s cells are marked as showing it
         until something paints over them."""
         var scale = self.scale_of(slot)
+        self.misplaced_chrome += grid.misplaced_chrome
         # The grid's host chrome, from its cells into this canvas's.
         for ref host_item in grid.host_items:
             var it = host_item.copy()

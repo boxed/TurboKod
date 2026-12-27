@@ -724,8 +724,14 @@ struct TextField(Copyable, Movable):
         offset.
 
         Every dialog with an editable input strip routes through this
-        method so the cyan-field idiom is consistent across the app.
+        method so the cyan-field idiom is consistent across the app. In
+        the UI's font (``Canvas.begin_chrome``).
         """
+        var font = canvas.begin_chrome()
+        self._paint(canvas, rect, focused)
+        canvas.font = font
+
+    def _paint(mut self, mut canvas: Canvas, rect: Rect, focused: Bool):
         var attr = text_field_attr()
         var selected_attr = text_field_selected_attr()
         var painter = Painter(rect)

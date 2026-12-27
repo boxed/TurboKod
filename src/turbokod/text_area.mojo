@@ -221,7 +221,16 @@ struct TextArea(Copyable, Movable):
         placeholder: String = String(""),
     ):
         """``placeholder`` is shown dimmed while the text is empty, the
-        caret on its first cell."""
+        caret on its first cell. In the UI's font
+        (``Canvas.begin_chrome``)."""
+        var font = canvas.begin_chrome()
+        self._paint(canvas, rect, focused, placeholder)
+        canvas.font = font
+
+    def _paint(
+        mut self, mut canvas: Canvas, rect: Rect, focused: Bool,
+        placeholder: String,
+    ):
         self._rect = rect
         if rect.is_empty():
             return

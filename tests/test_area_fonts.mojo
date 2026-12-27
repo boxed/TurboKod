@@ -7,6 +7,11 @@ Shared fixtures live in ``tests/support.mojo`` and
 
 from std.testing import TestSuite, assert_equal, assert_true
 from turbokod.canvas import Canvas, SCALE_ONE
+from turbokod.claude_view import ClaudeView
+from turbokod.highlight import GrammarRegistry
+from turbokod.json import parse_json
+from turbokod.scrollbar import ScrollBarArea
+from turbokod.text_field import TextField
 from turbokod.cell import Cell, FONT_CODE, FONT_DEBUGGER, FONT_TERMINAL, FONT_UI
 from turbokod.colors import default_attr
 from turbokod.config import (
@@ -18,7 +23,7 @@ from turbokod.desktop import Desktop
 from turbokod.grid_frame import GridFrame
 from turbokod.events import Event, MOUSE_BUTTON_LEFT
 from turbokod.geometry import Point, Rect
-from turbokod.json import json_get_int, parse_json
+from turbokod.json import json_get_int
 from turbokod.host_abi import CELL_WORDS, pack_canvas
 from turbokod.settings import Settings
 from turbokod.terminal_pane import TerminalPane
@@ -214,6 +219,7 @@ def test_a_terminal_pane_lays_out_its_grid_in_the_terminal_fonts_cells() raises:
     _half_size_terminal(canvas)
     pane.paint(canvas, panel)
     assert_equal(len(canvas.sub_grids), 1)
+    assert_equal(canvas.misplaced_chrome, 0)
     var g = canvas.sub_grids[0].copy()
     assert_equal(pane.vt.cols(), g.cols)
     assert_equal(pane.vt.rows(), g.rows)
@@ -264,9 +270,65 @@ def test_the_debug_panes_log_wraps_to_the_terminal_fonts_grid() raises:
     _half_size_terminal(h)
     pane.paint(h, Rect(0, 0, 80, 20))
     assert_equal(len(h.sub_grids), 1)
+    assert_equal(h.misplaced_chrome, 0)
     assert_equal(Int(h.sub_grids[0].slot), Int(FONT_TERMINAL))
     assert_equal(narrow, 2)
     assert_equal(len(pane.output.last_visual), 1)
+
+
+def test_chrome_is_drawn_in_the_ui_font_and_counted_when_misplaced() raises:
+    """Framework chrome (inputs, scroll bars, split dividers) draws in the
+    UI's font whatever slot the canvas is in, and painted into an area's
+    content — a sub-grid included — it counts as ``misplaced_chrome``,
+    which the frame's canvas collects."""
+    var canvas = Canvas(30, 6)
+    var field = TextField()
+    field.set_text(String("ab"))
+    field.paint(canvas, Rect(0, 0, 10, 1), False)
+    assert_equal(canvas.misplaced_chrome, 0)
+    canvas.font = FONT_TERMINAL
+    field.paint(canvas, Rect(0, 1, 10, 2), False)
+    assert_equal(Int(canvas.get(0, 1).font), Int(FONT_UI))
+    assert_equal(Int(canvas.font), Int(FONT_TERMINAL))
+    assert_equal(canvas.misplaced_chrome, 1)
+    canvas.font = FONT_UI
+    var frame = GridFrame.empty(FONT_TERMINAL)
+    var grid = frame.begin(canvas, Rect(0, 2, 30, 6), default_attr())
+    var bar = ScrollBarArea()
+    bar.paint(grid, frame.grid, 50, 0, default_attr())
+    frame.end(canvas, grid^)
+    assert_equal(canvas.misplaced_chrome, 2)
+
+
+def test_the_chat_draws_only_its_transcript_in_the_terminal_font() raises:
+    """A Claude chat's transcript is the terminal font's; its chrome — the
+    rule, the input, the footer, the scroll bar — is the UI's, in the
+    screen's cells, whatever size the terminal font has (in the Turbo
+    Vision look that's the built-in VGA font, like the rest of the UI)."""
+    var view = ClaudeView()
+    view.session.heard(parse_json(String('{"type":"relay","event":"said","text":"Hi"}')))
+    view.session.heard(parse_json(String('{"type":"relay","event":"live","next":2}')))
+    for scale in [SCALE_ONE, 500]:
+        var registry = GrammarRegistry()
+        var canvas = Canvas(60, 20)
+        canvas.area_scale[2 * Int(FONT_TERMINAL)] = scale
+        canvas.area_scale[2 * Int(FONT_TERMINAL) + 1] = scale
+        view.paint(canvas, Rect(2, 2, 60, 20), True, registry)
+        registry.release()
+        assert_equal(canvas.misplaced_chrome, 0)
+        assert_equal(len(canvas.sub_grids), 0 if scale == SCALE_ONE else 1)
+        if scale == SCALE_ONE:
+            assert_equal(canvas.get(2, 2).glyph, String(">"))
+            assert_equal(Int(canvas.get(2, 2).font), Int(FONT_TERMINAL))
+        # Footer, input, "Working…" and rule, bottom up.
+        assert_equal(Int(canvas.get(2, 19).font), Int(FONT_UI))
+        assert_equal(canvas.get(2, 18).glyph, String(">"))
+        assert_equal(Int(canvas.get(2, 18).font), Int(FONT_UI))
+        assert_equal(Int(canvas.get(4, 18).font), Int(FONT_UI))
+        assert_equal(canvas.get(2, 17).glyph, String("W"))
+        assert_equal(Int(canvas.get(2, 17).font), Int(FONT_UI))
+        assert_equal(canvas.get(5, 16).glyph, String("─"))
+        assert_equal(Int(canvas.get(5, 16).font), Int(FONT_UI))
 
 
 def test_area_font_sizes_round_trip_clamped() raises:

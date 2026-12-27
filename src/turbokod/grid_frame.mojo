@@ -75,6 +75,7 @@ struct GridFrame(Copyable, ImplicitlyCopyable, Movable):
             host_items=List[HostItem](),
             scroll_bar_cells=canvas.scroll_bar_cells,
             caret_on=canvas.caret_on,
+            misplaced_chrome=0,
         )
 
     def end(self, mut canvas: Canvas, var grid: Canvas):

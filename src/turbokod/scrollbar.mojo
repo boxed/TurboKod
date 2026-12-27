@@ -213,7 +213,13 @@ struct VScrollbar(ImplicitlyCopyable, Movable):
         """The bar in cells — or, when the host draws framework chrome
         (``canvas.host_draws_chrome``: the macOS-style and Mac OS 9 looks), a
         ``HOST_VSCROLL`` item over blank cells, which keep the mouse, so
-        ``hit`` / ``drag_to`` answer as in every other look."""
+        ``hit`` / ``drag_to`` answer as in every other look. In the UI's
+        font (``Canvas.begin_chrome``)."""
+        var font = canvas.begin_chrome()
+        self._paint(canvas, painter, attr)
+        canvas.font = font
+
+    def _paint(self, mut canvas: Canvas, painter: Painter, attr: Attr):
         var metrics = self.metrics()
         if not metrics.present:
             return
@@ -286,6 +292,11 @@ struct HScrollbar(ImplicitlyCopyable, Movable):
     def paint(self, mut canvas: Canvas, painter: Painter, attr: Attr):
         """The bar in cells, or a ``HOST_HSCROLL`` item (see
         ``VScrollbar.paint``)."""
+        var font = canvas.begin_chrome()
+        self._paint(canvas, painter, attr)
+        canvas.font = font
+
+    def _paint(self, mut canvas: Canvas, painter: Painter, attr: Attr):
         var metrics = self.metrics()
         if not metrics.present:
             return

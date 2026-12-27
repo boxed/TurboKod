@@ -226,7 +226,10 @@ The Font is the code's; terminal-like panes, the debugger and (outside the
 Turbo Vision look) the UI can each have a face of their own at the one
 shared cell size. A cell carries a font slot (`Cell.font`) stamped by
 `Canvas` from `canvas.font`. A view switches the slot around its *content*
-(not its chrome) and restores it after. The Turbo Vision look's cell is
+(not its chrome) and restores it after. Chrome stays UI: the framework's
+inputs, scroll bars and dividers draw through `Canvas.begin_chrome`, which
+forces the UI slot and counts `Canvas.misplaced_chrome` when they land in
+content (tests assert 0). The Turbo Vision look's cell is
 always the built-in VGA font at its ideal size, and its UI is drawn in it,
 because box drawing only joins up in that font.
 
