@@ -54,7 +54,7 @@ from .events import (
     MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_NONE, MOUSE_BUTTON_RIGHT,
 )
 from .clipboard import clipboard_copy, clipboard_paste
-from .open_url import open_url
+from .open_url import open_in_viewer, open_url, opens_in_viewer
 from .config import (
     MAX_FONT_SIZE, MIN_FONT_SIZE, OnSaveAction,
     AREA_BUNDLED_FONT, CHICAGO_FONT, TurbokodConfig, WRAP_NONE,
@@ -1917,6 +1917,8 @@ struct Desktop(Movable):
     via ``consume_main_focus_request``; the terminal frontend never reads
     it. Sibling of ``panel_focus_request`` (which raises the *panel*
     window); this raises the *editor* window."""
+    var viewer_opened: String
+    """The last file handed to the system's viewer (``_open_in_viewer``)."""
     # Latched current-execution location. Painted as ``▶`` in the gutter
     # of whichever editor has a matching ``file_path``. Cleared on
     # ``continued`` / ``terminated`` events.
@@ -2477,6 +2479,7 @@ struct Desktop(Movable):
         self.panel_focus_request = False
         self.panel_front_request = False
         self.main_focus_request = False
+        self.viewer_opened = String("")
         self._dap_exec_path = String("")
         self._dap_exec_line = -1
         self._dap_exec_match = List[Bool]()
@@ -6695,6 +6698,9 @@ struct Desktop(Movable):
         path. Path comparison uses ``realpath`` so symlink + canonical
         spellings are treated as the same file.
         """
+        if opens_in_viewer(path):
+            self._open_in_viewer(path)
+            return
         var existing = self._find_window_for_path(path)
         if existing >= 0:
             self.windows.focus_by_index(existing)
@@ -6761,6 +6767,9 @@ struct Desktop(Movable):
         an already-open file still lands the user on the requested
         spot.
         """
+        if opens_in_viewer(path):
+            self._open_in_viewer(path)
+            return
         var existing = self._find_window_for_path(path)
         if existing < 0:
             self.open_file(path, screen)
@@ -6788,6 +6797,22 @@ struct Desktop(Movable):
         # floating panel window sitting on top. The macOS host drains
         # this each tick; the terminal frontend never reads it.
         self.main_focus_request = True
+
+    def _open_in_viewer(mut self, path: String):
+        """Show an image or a PDF (``opens_in_viewer``) in the system's
+        viewer: as text it is a screen of garbage. Over SSH that viewer
+        would open on the far machine's screen, so the status bar says
+        why nothing happened instead."""
+        var name = basename(path)
+        if not stat_file(path).ok:
+            self._say_error(String("Can't read ") + name)
+            return
+        if len(getenv_value(String("SSH_CONNECTION")).as_bytes()) > 0 \
+                or len(getenv_value(String("SSH_TTY")).as_bytes()) > 0:
+            self._say(name + String(" isn't text: open it on the Mac"))
+            return
+        self.viewer_opened = path
+        open_in_viewer(path)
 
     def _open_pane_link(
         mut self, req: Tuple[String, Int], url: String, screen: Rect,

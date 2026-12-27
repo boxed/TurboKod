@@ -38,6 +38,7 @@ from .colors import (
 )
 from .desktop import Desktop
 from .editor import Editor
+from .open_url import opens_in_viewer
 from .file_io import (
     basename, make_dir, join_path, list_directory_typed, make_parent_dirs, parent_path,
     read_file, stat_file, write_file,
@@ -657,6 +658,10 @@ def _read(mut desktop: Desktop, path_arg: String) raises -> JsonValue:
         raise Error("no such file: " + path)
     if Int(info.size) > _MAX_READ_BYTES:
         raise Error("too big to send: " + path)
+    if opens_in_viewer(path):
+        # Its bytes aren't UTF-8: as JSON text the phone can't decode the
+        # reply. The phone shows an image itself (``ImageScreen``).
+        raise Error("not a text file: " + path)
     var editor = Editor.from_file(path)
     return _text_json(editor, desktop, path, False)
 

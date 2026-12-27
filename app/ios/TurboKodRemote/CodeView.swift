@@ -53,6 +53,14 @@ struct CodeScreen: View {
     }
 
     var body: some View {
+        if ImageScreen.shows(path) {
+            ImageScreen(connection: connection, project: project, path: path)
+        } else {
+            code
+        }
+    }
+
+    private var code: some View {
         VStack(spacing: 0) {
             if tabs.count > 1 { tabStrip }
             ZStack(alignment: .bottom) {
@@ -225,6 +233,122 @@ struct CodeScreen: View {
             error = nil
         } catch {
             if connection.link == .up { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// An image a chat (or anything else) links to: as text it can't be sent
+/// (the Mac's `read` refuses it), so its bytes come over SSH and it is
+/// shown fitted to the screen, pinch or double-tap to zoom.
+struct ImageScreen: View {
+    @ObservedObject var connection: Connection
+    let project: String
+    /// Project-relative or absolute.
+    let path: String
+    @State private var image: UIImage?
+    @State private var error: String?
+
+    /// The Mac's `opens_in_viewer` list (`open_url.mojo`), less the PDF.
+    static func shows(_ path: String) -> Bool {
+        ["png", "jpg", "jpeg", "gif", "webp", "heic", "avif", "bmp", "tif", "tiff", "ico", "icns"]
+            .contains((path as NSString).pathExtension.lowercased())
+    }
+
+    private static let limit = 32 << 20
+
+    var body: some View {
+        Group {
+            if let image {
+                ZoomableImage(image: image).ignoresSafeArea(edges: .bottom)
+            } else if let error {
+                Text(error).foregroundStyle(.red).padding().frame(maxHeight: .infinity)
+            } else {
+                ProgressView().frame(maxHeight: .infinity)
+            }
+        }
+        .linkBanner(connection)
+        .navigationTitle((path as NSString).lastPathComponent)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button { Task { await load() } } label: { Image(systemName: "arrow.clockwise") }
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        guard let ssh = connection.ssh else { return }
+        let absolute = path.hasPrefix("/") ? path : (project as NSString).appendingPathComponent(path)
+        do {
+            let (out, status) = try await ssh.output("cat -- \(shq(absolute))", limit: Self.limit)
+            if status != 0 {
+                error = "Can't read \(absolute)."
+            } else if out.count >= Self.limit {
+                error = "Too big to show here."
+            } else if let decoded = UIImage(data: Data(out)) {
+                image = decoded
+                error = nil
+            } else {
+                error = "Not an image this phone can show."
+            }
+        } catch {
+            if connection.link == .up { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// `UIScrollView` zooming: SwiftUI's own has no pinch-to-zoom that keeps
+/// the image's point under the fingers.
+private struct ZoomableImage: UIViewRepresentable {
+    let image: UIImage
+
+    func makeUIView(context: Context) -> UIScrollView {
+        let scroll = UIScrollView()
+        scroll.delegate = context.coordinator
+        scroll.minimumZoomScale = 1
+        scroll.maximumZoomScale = 8
+        scroll.bouncesZoom = true
+        let view = UIImageView(image: image)
+        view.contentMode = .scaleAspectFit
+        view.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            view.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            view.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            view.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            view.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
+        ])
+        let doubleTap = UITapGestureRecognizer(target: context.coordinator,
+                                               action: #selector(Coordinator.doubleTapped(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        scroll.addGestureRecognizer(doubleTap)
+        context.coordinator.imageView = view
+        return scroll
+    }
+
+    func updateUIView(_ scroll: UIScrollView, context: Context) {
+        context.coordinator.imageView?.image = image
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator: NSObject, UIScrollViewDelegate {
+        var imageView: UIImageView?
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+
+        /// In 3× at the tap, or back out.
+        @objc func doubleTapped(_ tap: UITapGestureRecognizer) {
+            guard let scroll = tap.view as? UIScrollView, let imageView else { return }
+            if scroll.zoomScale > 1 {
+                scroll.setZoomScale(1, animated: true)
+            } else {
+                let at = tap.location(in: imageView)
+                let size = CGSize(width: scroll.bounds.width / 3, height: scroll.bounds.height / 3)
+                scroll.zoom(to: CGRect(x: at.x - size.width / 2, y: at.y - size.height / 2,
+                                       width: size.width, height: size.height), animated: true)
+            }
         }
     }
 }

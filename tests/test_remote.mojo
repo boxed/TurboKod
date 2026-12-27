@@ -15,6 +15,7 @@ from turbokod.json import (
     JsonValue, json_get_bool, json_get_int, json_get_string, parse_json,
 )
 from turbokod.claude_session import stop_claude_session
+from turbokod.open_url import opens_in_viewer
 from turbokod.posix import monotonic_ms, realpath_or_self, setenv_value, sleep_ms
 from turbokod.remote_api import REMOTE_PROTOCOL, push_registry_path, remote_respond
 from turbokod.string_utils import starts_with, string_list
@@ -216,6 +217,36 @@ def test_read_an_open_file_sends_the_unsaved_buffer() raises:
     assert_true(json_get_bool(e.array_at(0), String("focused"), False))
     assert_equal(json_get_int(e.array_at(0), String("row"), -1), 1)
     _free_desktop(handle)
+
+
+def test_an_image_is_not_opened_as_text() raises:
+    """A PNG a chat links to: on the Mac it goes to the system's viewer
+    (no editor window of garbage), and the phone's ``read`` refuses it
+    rather than send bytes that aren't UTF-8 as JSON text."""
+    var root = _project(String("_remote_image"))
+    var path = join_path(root, String("shot.png"))
+    _ = write_file(path, String("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"))
+    var handle = _heap_desktop()
+    _desk(handle)[].open_project(root)
+    var before = len(_desk(handle)[].windows.windows)
+    _desk(handle)[].open_file_at(String("shot.png"), 0, 0, Rect(0, 0, 120, 40))
+    _desk(handle)[].open_file_at(path, 0, 0, Rect(0, 0, 120, 40))
+    assert_equal(len(_desk(handle)[].windows.windows), before)
+    assert_equal(_desk(handle)[].viewer_opened, path)
+    _desk(handle)[].open_file(join_path(root, String("missing.png")), Rect(0, 0, 120, 40))
+    assert_equal(_desk(handle)[].viewer_opened, path)
+    assert_equal(len(_desk(handle)[].windows.windows), before)
+    var desks = List[Int]()
+    desks.append(handle)
+    var a = _ask(desks, String("{\"id\": 1, \"op\": \"read\", \"project\": ") + _q(root) + String(", \"path\": \"shot.png\"}"))
+    assert_false(json_get_bool(a, String("ok"), True))
+    assert_true("not a text file" in json_get_string(a, String("error")))
+    _free_desktop(handle)
+    # Only documents: ``open`` would run an app or a script.
+    assert_true(opens_in_viewer(String("/a/B.PNG")))
+    assert_true(opens_in_viewer(String("doc.pdf")))
+    for path_text in ["/a/Tool.app", "run.command", "/a/x.png/tool", "Makefile", "/a.png.sh"]:
+        assert_false(opens_in_viewer(String(path_text)), path_text)
 
 
 def test_terminals_of_a_project_without_tmux_are_none() raises:

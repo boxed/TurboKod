@@ -265,3 +265,8 @@ def setup_test_env():
     _ = external_call["setenv", Int32](
         c_fake.unsafe_ptr(), c_one.unsafe_ptr(), Int32(1),
     )
+    # Nor a browser or Preview for a test that opens a link or an image.
+    var c_browser = String("TURBOKOD_FAKE_BROWSER\0")
+    _ = external_call["setenv", Int32](
+        c_browser.unsafe_ptr(), c_one.unsafe_ptr(), Int32(1),
+    )
