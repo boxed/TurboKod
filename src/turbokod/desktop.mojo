@@ -4761,6 +4761,7 @@ struct Desktop(Movable):
         The companion to the main-surface `paint` for the panels whose
         edge is `EDGE_FLOAT`. Lays the visible panels out via `_panel_window_slots`; when none
         are open it paints the background plus a one-line hint."""
+        self._stamp_caret_phase(canvas, self.panels_host_focused)
         self._sync_host_chrome()
         self._track_key_target()
         self._coalesce_dock_states()
@@ -5227,6 +5228,7 @@ struct Desktop(Movable):
         window (companion to ``paint_panels``). When Settings just closed
         and the host hasn't hidden the window yet, paint a flat dialog
         surface rather than leaving stale cells."""
+        self._stamp_caret_phase(canvas, self._own_window_live())
         var surfaces = self._sync_settings_grids()
         if len(surfaces) == 0:
             Painter(screen).fill(
@@ -6277,6 +6279,7 @@ struct Desktop(Movable):
         self._review_pending_chunk_edge = 0
 
     def paint(mut self, mut canvas: Canvas, screen: Rect):
+        self._stamp_caret_phase(canvas, self.host_focused)
         # Remember the live screen rect so spawn-time code running in a
         # key handler (before the next paint) can size child terminals
         # to the actual pane width — see ``_debug_pane_term_size``.
@@ -10336,6 +10339,21 @@ struct Desktop(Movable):
         self._maybe_open_context_menu()
         return Optional[String]()
 
+    def _stamp_caret_phase(self, mut canvas: Canvas, window_live: Bool):
+        """Give this frame's text inputs (``Canvas.caret_on``) the editor's
+        caret blink: on with ``config.cursor_blink`` in a window that has
+        the keyboard (``window_live``), steady otherwise. Which input has
+        the focus is each input's ``focused``, as ever."""
+        canvas.caret_on = True
+        if self.config.cursor_blink and window_live:
+            canvas.caret_on = Desktop._caret_on_at(monotonic_ms(), self._last_input_ms)
+
+    def _own_window_live(self) -> Bool:
+        """For a window of its own (Settings, the dialog window, the git
+        view): the keyboard is there, as far as the core can tell, when
+        neither the project window nor the panels' window has it."""
+        return not self.host_focused and not self.panels_host_focused
+
     @staticmethod
     def _caret_on_at(now_ms: Int, last_input_ms: Int) -> Bool:
         """Caret-blink phase: solid for the first ~530 ms half of each cycle
@@ -10754,6 +10772,7 @@ struct Desktop(Movable):
     def paint_dialog_window(mut self, mut canvas: Canvas, screen: Rect):
         """Paint the dialog window: the dialog filling it, and anything
         that opened over it."""
+        self._stamp_caret_phase(canvas, self._own_window_live())
         self._dialog_screen = screen
         var kind = self.dialog_window()
         if len(kind.as_bytes()) == 0:
@@ -10833,6 +10852,7 @@ struct Desktop(Movable):
             and self.git_window_key
 
     def paint_git_window(mut self, mut canvas: Canvas, screen: Rect):
+        self._stamp_caret_phase(canvas, self._own_window_live())
         if not self.local_changes.active:
             # Just closed, and the host hasn't hidden the window yet.
             Painter(screen).fill(

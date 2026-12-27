@@ -227,6 +227,11 @@ struct Canvas(Copyable, Movable):
     look (a Platinum bar is 16 points, two of its 8-point cells), 1
     everywhere else. Views that keep content out of the bar's way reserve
     this many columns."""
+    var caret_on: Bool
+    """Whether a text input's caret (``TextField`` / ``TextArea``) is in
+    the shown half of a blink this frame: the editor's Blinking caret
+    setting and phase, stamped by the Desktop (``_stamp_caret_phase``).
+    True — a steady caret — unless something sets it."""
 
     def __init__(out self, width: Int, height: Int):
         self.width = width
@@ -244,12 +249,14 @@ struct Canvas(Copyable, Movable):
         self.host_draws_chrome = False
         self.host_items = List[HostItem]()
         self.scroll_bar_cells = 1
+        self.caret_on = True
 
     def inherit_chrome(mut self, parent: Canvas):
-        """Take ``parent``'s framework-chrome settings, for a canvas painted
-        to be placed in it (a sub-grid)."""
+        """Take ``parent``'s framework-chrome settings and caret phase, for
+        a canvas painted to be placed in it (a sub-grid)."""
         self.host_draws_chrome = parent.host_draws_chrome
         self.scroll_bar_cells = parent.scroll_bar_cells
+        self.caret_on = parent.caret_on
 
     def add_host_item(mut self, var item: HostItem):
         self.host_items.append(item^)

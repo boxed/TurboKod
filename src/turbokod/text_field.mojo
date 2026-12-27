@@ -37,7 +37,7 @@ from .clipboard import (
     CLIP_COPY, CLIP_CUT, CLIP_PASTE, CLIP_SELECT_ALL, clipboard_chord,
     clipboard_copy, clipboard_paste,
 )
-from .colors import Attr, BLACK, BLUE, CYAN, WHITE
+from .colors import Attr, BLACK, BLUE, CARET_BG, CARET_FG, CYAN, WHITE
 
 
 # Standard single-line input style, shared by every dialog. Cyan bg
@@ -52,6 +52,16 @@ def text_field_attr() -> Attr:
 
 def text_field_selected_attr() -> Attr:
     return Attr(WHITE, BLUE)
+
+
+def paint_input_caret(
+    mut canvas: Canvas, painter: Painter, x: Int, y: Int, glyph: String,
+):
+    """A text input's caret block at ``(x, y)`` over ``glyph``: the editor's
+    — the theme's caret colors, hidden in the dark half of a blink
+    (``Canvas.caret_on``)."""
+    if canvas.caret_on:
+        painter.set(canvas, x, y, Cell(glyph, Attr(CARET_FG, CARET_BG), 1))
 from .events import (
     Event, EVENT_KEY, EVENT_MOUSE, KEY_BACKSPACE, KEY_DELETE, KEY_END,
     KEY_HOME, KEY_LEFT, KEY_RIGHT, MOD_ALT, MOD_CTRL, MOD_META, MOD_SHIFT,
@@ -699,8 +709,8 @@ struct TextField(Copyable, Movable):
     ):
         """Render ``self.text`` into ``rect`` (one row) using the
         standard input-field colors: cyan background, white-on-blue
-        selection. The cursor cell is painted as the field colors
-        swapped (reverse-video) when ``focused`` is True.
+        selection. The cursor cell is the editor's caret block
+        (``paint_input_caret``) when ``focused`` is True.
 
         ``rect`` is the strip the text occupies — typically one row
         tall. Painting clips at ``rect.b.x`` so the field never
@@ -754,12 +764,8 @@ struct TextField(Copyable, Movable):
         if focused:
             var current_x = rect.a.x + self.cursor_cell() - self._scroll
             if current_x < rect.b.x and current_x >= rect.a.x:
-                # Reverse-video block over the current cell: the field's own
-                # fg/bg swapped, so the caret contrasts with the field under
-                # every theme (a fixed color pair can land invisible when a
-                # theme darkens the field surface). Inside a selection we
-                # still paint it — the user expects to see *where* their
-                # caret sits.
+                # Inside a selection we still paint it — the user expects
+                # to see *where* their caret sits.
                 var glyph: String
                 # Use the existing glyph at that cell if we painted one
                 # (so a selected char shows under the caret), else " ".
@@ -767,10 +773,7 @@ struct TextField(Copyable, Movable):
                     glyph = canvas.get(current_x, rect.a.y).glyph
                 else:
                     glyph = String(" ")
-                painter.set(
-                    canvas, current_x, rect.a.y,
-                    Cell(glyph, Attr(attr.bg, attr.fg), 1),
-                )
+                paint_input_caret(canvas, painter, current_x, rect.a.y, glyph)
 
     def _text_end_x(self, base_x: Int) -> Int:
         """Strip column just past the last visible codepoint of

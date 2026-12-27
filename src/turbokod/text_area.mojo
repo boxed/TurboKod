@@ -11,7 +11,6 @@ What Enter means is the owner's business (``insert`` a newline, or submit).
 from std.collections.list import List
 
 from .canvas import Canvas
-from .cell import Cell
 from .clipboard import CLIP_PASTE, clipboard_chord, clipboard_paste
 from .colors import DARK_GRAY, Attr
 from .events import (
@@ -23,7 +22,8 @@ from .painter import Painter
 from .posix import monotonic_ms
 from .string_utils import byte_of_cell_in, byte_slice, cells_between, word_range_at
 from .text_field import (
-    TextField, TextFieldKeyResult, text_field_attr, text_field_selected_attr,
+    TextField, TextFieldKeyResult, paint_input_caret, text_field_attr,
+    text_field_selected_attr,
 )
 from .text_view import VisualLine, wrap_range
 
@@ -259,4 +259,4 @@ struct TextArea(Copyable, Movable):
             if x < rect.b.x:
                 var under = canvas.get(x, y)
                 var glyph = under.glyph if under.width > 0 else String(" ")
-                painter.set(canvas, x, y, Cell(glyph, Attr(attr.bg, attr.fg), 1))
+                paint_input_caret(canvas, painter, x, y, glyph)

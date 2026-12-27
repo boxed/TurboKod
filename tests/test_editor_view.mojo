@@ -8,9 +8,11 @@ and ``scripts/run_tests.sh`` runs every suite.
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from turbokod.canvas import Canvas
 from turbokod.painter import Painter
-from turbokod.colors import Attr, BLACK, WHITE
+from turbokod.colors import Attr, BLACK, CARET_BG, CARET_FG, WHITE
 from turbokod.editor import Editor
 from turbokod.scrollbar import HScrollbar, VScrollbar
+from turbokod.text_area import TextArea
+from turbokod.text_field import TextField
 from turbokod.desktop import Desktop, synth_key_action
 from turbokod.text_view import Selection, VisualLine, wrap_lines
 from turbokod.posix import monotonic_ms
@@ -84,6 +86,46 @@ def test_caret_blink_resets_on_synth_key_movement() raises:
     _ = desktop.dispatch_action(synth_key_action(KEY_LEFT, MOD_META), _SCREEN)
     # The clock moved up to the dispatch, so the caret is solid again.
     assert_true(desktop._last_input_ms >= t0)
+
+
+def test_input_caret_is_the_editor_caret() raises:
+    """A text input's caret is the editor's: the theme's caret colors (not
+    the field's colors swapped, a black block on cyan), and hidden in the
+    dark half of a blink (``Canvas.caret_on``)."""
+    var field = TextField()
+    field.set_text(String("ab"))
+    var area = TextArea()
+    area.set_text(String("ab"))
+    for blink_on in [True, False]:
+        var canvas = Canvas(20, 4)
+        canvas.caret_on = blink_on
+        field.paint(canvas, Rect(0, 0, 10, 1), True)
+        area.paint(canvas, Rect(0, 2, 10, 4), True)
+        for y in [0, 2]:
+            var caret = canvas.get(2, y)
+            assert_equal(caret.attr.bg == CARET_BG, blink_on)
+            assert_equal(caret.attr.fg == CARET_FG, blink_on)
+
+
+def test_desktop_stamps_the_blink_phase_on_input_carets() raises:
+    """The Desktop hands its frame the editor's blink phase: hidden in the
+    dark half with blinking on, steady with it off or without the keyboard."""
+    var desktop = Desktop()
+    desktop.config.cursor_blink = True
+    desktop.host_focused = True
+    # 5000 ms after the last input is a hidden half-cycle (see above).
+    desktop._last_input_ms = monotonic_ms() - 5000
+    var canvas = Canvas(20, 4)
+    desktop._stamp_caret_phase(canvas, True)
+    assert_false(canvas.caret_on)
+    var sub = Canvas(4, 1)
+    sub.inherit_chrome(canvas)
+    assert_false(sub.caret_on)
+    desktop._stamp_caret_phase(canvas, False)
+    assert_true(canvas.caret_on)
+    desktop.config.cursor_blink = False
+    desktop._stamp_caret_phase(canvas, True)
+    assert_true(canvas.caret_on)
 
 
 def test_scrollbar_hidden_when_content_fits() raises:
