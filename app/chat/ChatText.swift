@@ -76,7 +76,7 @@ public enum ChatText {
     }
 
     /// A model as Claude's own apps name it: "Opus 5.6".
-    static func title(model: String) -> String {
+    public static func title(model: String) -> String {
         let parts = label(model: model).split(separator: "-").filter { !($0.count == 8 && Int($0) != nil) }
         guard let name = parts.first else { return "Model" }
         let version = parts.dropFirst().joined(separator: ".")

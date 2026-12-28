@@ -26,6 +26,19 @@ public struct ChatItem: Identifiable, Equatable {
     }
 }
 
+/// A model Claude offers (its `initialize` answer, through the relay's
+/// `models`).
+public struct ChatModel: Equatable {
+    /// What `setModel` takes: an alias or a full name.
+    public let value: String
+    public let name: String
+    public let description: String
+    /// The full name it stands for now, as `model` says the one in use.
+    public let resolved: String
+    /// An older one, not offered first.
+    public let more: Bool
+}
+
 /// A tool call waiting for the user: a permission, a question or a plan.
 public struct ChatPrompt {
     public let id: String
@@ -87,6 +100,8 @@ public final class ChatSession: ObservableObject {
     public private(set) var suggestion = ""
     /// What the user called the chat (`rename`); "" for none.
     public private(set) var name = ""
+    /// What Claude offers, as the relay last said; empty until it has.
+    public private(set) var models: [ChatModel] = []
 
     public var draft = "" { willSet { objectWillChange.send() } }
     /// Tool calls opened or closed by hand, against their default.
@@ -381,7 +396,17 @@ public final class ChatSession: ObservableObject {
         prompt != nil ? "blocked" : busySince != nil ? "working" : failed ? "failed" : "idle"
     }
 
-    public static let models = ["default", "opus", "sonnet", "haiku"]
+    /// The models a picker offers: the newer ones; the default until
+    /// Claude has said what it has.
+    public var offeredModels: [ChatModel] {
+        let newer = models.filter { !$0.more }
+        return newer.isEmpty ? [ChatModel(value: "default", name: "Default", description: "", resolved: "", more: false)] : newer
+    }
+
+    /// Which of `offeredModels` is in use: the first that stands for `model`.
+    public var currentModel: Int? {
+        offeredModels.firstIndex { !model.isEmpty && ($0.resolved == model || $0.value == model) }
+    }
     public var modes: [String] { ["default", "acceptEdits", "plan", "auto"].filter { !refusedModes.contains($0) } }
 
     public func nextMode() {
@@ -488,6 +513,14 @@ public final class ChatSession: ObservableObject {
             }
         case "answered": dropPrompt(event["request_id"] as? String ?? "")
         case "renamed": name = event["title"] as? String ?? ""
+        case "models":
+            let heard = (event["models"] as? [JSONObject] ?? []).compactMap { model -> ChatModel? in
+                guard let value = model["value"] as? String else { return nil }
+                return ChatModel(value: value, name: model["name"] as? String ?? value,
+                                 description: model["description"] as? String ?? "",
+                                 resolved: model["resolved"] as? String ?? value, more: model["more"] as? Bool ?? false)
+            }
+            if !heard.isEmpty { models = heard }
         case "mode": mode = event["mode"] as? String ?? ""
         case "model": model = event["model"] as? String ?? ""
         case "refused":

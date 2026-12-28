@@ -65,6 +65,16 @@ viewer, one JSON object a line: `say`, `answer`, `interrupt`, `model`, `mode`,
   message starts another.
 - `mode` and `model` are logged once Claude has accepted them; otherwise the
   viewers get `refused`.
+- **The models come from Claude**, never a list of ours: the relay's
+  `initialize` (sent as Claude starts) is answered with what it offers,
+  and the relay keeps each one's alias, display name, description, the full
+  name it stands for (`resolved`) and whether it's an older one (`more`)
+  in `models.json` beside the sessions. That file is shared by every
+  session and rewritten whenever any of them starts Claude, so a chat whose
+  Claude hasn't started (an old one, reopened) has the list too: each
+  attach gets it as a `models` event before `live`, and a change goes to
+  everyone. The pickers offer the newer ones (`ChatSession.offeredModels`,
+  `ClaudeView.pick_model`) and fall back to "Default" until a list is known.
 - Claude runs with `--prompt-suggestions`: after a turn it sends a
   `prompt_suggestion`, a guess at the user's next message, which the log
   keeps. Each model holds the latest (`suggestion`) until the next turn

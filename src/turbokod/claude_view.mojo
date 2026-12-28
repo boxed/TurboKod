@@ -607,10 +607,14 @@ struct ClaudeView(Copyable, Movable):
     def pick_model(mut self):
         """Choices for the model, where Claude's prompts go."""
         self._pick()
-        for name in ["Default", "Opus", "Sonnet", "Haiku"]:
-            self._choices.append(Choice(
-                ChoiceKind.model, String(name), String(""), String(name).lower(),
-            ))
+        for ref model in self.session.models:
+            if not model.more:
+                self._choices.append(Choice(
+                    ChoiceKind.model, model.name, model.description, model.value,
+                ))
+        if len(self._choices) == 0:
+            # Claude hasn't said what it offers yet.
+            self._choices.append(Choice(ChoiceKind.model, String("Default"), String(""), String("default")))
 
     def pick_mode(mut self):
         self._pick()

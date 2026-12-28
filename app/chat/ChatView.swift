@@ -653,8 +653,12 @@ struct ChatComposer: View {
                     Text(session.problem.isEmpty ? "Reconnecting…" : session.problem).lineLimit(1)
                 }
                 Menu(ChatText.title(model: session.model)) {
-                    ForEach(ChatSession.models, id: \.self) { name in
-                        Button(name.capitalized) { session.setModel(name) }
+                    let current = session.currentModel
+                    ForEach(Array(session.offeredModels.enumerated()), id: \.offset) { index, model in
+                        Button { session.setModel(model.value) } label: {
+                            if index == current { Label(model.name, systemImage: "checkmark") } else { Text(model.name) }
+                            if !model.description.isEmpty { Text(model.description) }
+                        }
                     }
                 }
                 .fixedSize()

@@ -11,6 +11,13 @@ import time
 import uuid
 
 SESSION = "11111111-2222-3333-4444-555555555555"
+# What `initialize` answers with, as Claude Code's does (cut down).
+MODELS = [
+    {"value": "default", "displayName": "Default (recommended)", "description": "Fake 9 · For everything",
+     "resolvedModel": "claude-fake-9"},
+    {"value": "fake", "displayName": "Fake 9", "description": "For everything", "resolvedModel": "claude-fake-9"},
+    {"value": "claude-fake-8", "displayName": "Fake 8", "description": "For everything", "overflow": True},
+]
 
 
 def emit(**event):
@@ -121,6 +128,9 @@ while True:
     if request["type"] == "control_request" and request["request"].get("mode") == "nonsense":
         emit(type="control_response", response={"subtype": "error", "request_id": request["request_id"],
                                                "error": "no mode called nonsense"})
+    elif request["type"] == "control_request" and request["request"]["subtype"] == "initialize":
+        emit(type="control_response", response={"subtype": "success", "request_id": request["request_id"],
+                                               "response": {"commands": [], "models": MODELS}})
     elif request["type"] == "control_request":
         emit(type="control_response", response={"subtype": "success", "request_id": request["request_id"],
                                                "response": {"commands": []}})

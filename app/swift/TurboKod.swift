@@ -10993,9 +10993,9 @@ final class PlatinumChat: NSView {
             guard let self else { return }
             if self.stops { session.interrupt() } else { session.sendDraft() }
         }
-        model.onPick = { [weak self] in
-            let names = self?.model.node["opts"] as? [String] ?? []
-            if ChatSession.models.contains(names[$0]) { session.setModel(names[$0]) }
+        model.onPick = {
+            let offered = session.offeredModels
+            if $0 < offered.count { session.setModel(offered[$0].value) }
         }
         mode.onPick = { session.setMode(session.modes[$0]) }
         for view in [list, scroll, send, model, mode] as [NSView] { addSubview(view) }
@@ -11039,9 +11039,11 @@ final class PlatinumChat: NSView {
 
         send.node = ["k": "button", "text": stops ? "Stop" : "Send",
                      "f": session.live && (stops || !session.draft.allSatisfy(\.isWhitespace)) ? 0 : UIFlag.DISABLED]
-        let modelName = ChatText.label(model: session.model)
-        let models = (ChatSession.models.contains(modelName) ? [] : [modelName]) + ChatSession.models
-        model.node = ["k": "choice", "opts": models, "n": models.firstIndex(of: modelName) ?? 0]
+        // Claude's own list; the model in use after it when it isn't one.
+        var models = session.offeredModels.map(\.name)
+        let current = session.currentModel ?? models.count
+        if current == models.count { models.append(ChatText.title(model: session.model)) }
+        model.node = ["k": "choice", "opts": models, "n": current]
         let modes = session.modes.map { ChatText.label(mode: $0) }
         mode.node = ["k": "choice", "opts": modes, "n": session.modes.firstIndex(of: session.mode) ?? 0]
         var bottom = bounds.height - margin

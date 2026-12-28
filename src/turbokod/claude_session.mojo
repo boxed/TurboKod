@@ -93,6 +93,20 @@ struct ClaudePrompt(Copyable, Movable):
         self.suggestions = _member(request, String("permission_suggestions"))
 
 
+@fieldwise_init
+struct ClaudeModel(Copyable, Movable):
+    """A model Claude offers (its ``initialize`` answer, through the
+    relay's ``models``)."""
+    var value: String
+    """What ``set_model`` takes: an alias or a full name."""
+    var name: String
+    var description: String
+    var more: Bool
+    """An older one, not offered first."""
+    var resolved: String
+    """The full name it stands for now, as ``model`` says the one in use."""
+
+
 def _member(value: JsonValue, key: String) -> JsonValue:
     var found = value.object_get(key)
     if found:
@@ -145,6 +159,8 @@ struct ClaudeSession(Copyable, Movable):
     ``--prompt-suggestions``); "" once another turn starts."""
     var name: String
     """What the user called the chat (``rename``); "" for none."""
+    var models: List[ClaudeModel]
+    """What Claude offers, as the relay last said; empty until it has."""
 
     @no_inline
     def __deinit__(deinit self):
@@ -180,6 +196,7 @@ struct ClaudeSession(Copyable, Movable):
         self.attention_events = 0
         self.suggestion = String("")
         self.name = String("")
+        self.models = List[ClaudeModel]()
 
     # --- connection -------------------------------------------------------
 
@@ -439,6 +456,20 @@ struct ClaudeSession(Copyable, Movable):
             self._drop_prompt(json_get_string(event, String("request_id")))
         elif what == "renamed":
             self.name = json_get_string(event, String("title"))
+        elif what == "models":
+            var models = List[ClaudeModel]()
+            var listed = _member(event, String("models"))
+            if listed.is_array():
+                for ref model in listed.arr_v:
+                    models.append(ClaudeModel(
+                        json_get_string(model, String("value")),
+                        json_get_string(model, String("name")),
+                        json_get_string(model, String("description")),
+                        json_get_bool(model, String("more"), False),
+                        json_get_string(model, String("resolved")),
+                    ))
+            if len(models) > 0:
+                self.models = models^
         elif what == "mode":
             self.mode = json_get_string(event, String("mode"))
         elif what == "model":

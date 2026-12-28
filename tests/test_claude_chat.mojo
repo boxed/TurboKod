@@ -200,6 +200,28 @@ def test_a_name_is_the_title() raises:
     assert_equal(view.session.title(), "fix the parser")
 
 
+def test_the_model_picker_offers_what_claude_offers() raises:
+    """The models come from Claude (its ``initialize``, through the relay),
+    not a list of ours: the newer ones by name and description, the older
+    ones left out."""
+    var view = ClaudeView()
+    view.pick_model()
+    assert_equal(len(view._choices), 1)
+    view._stop_picking()
+    _hear(
+        view,
+        '{"type":"relay","event":"models","models":[{"value":"default","name":"Default (recommended)","description":"Opus 9","more":false},{"value":"fable","name":"Fable 9","description":"For your toughest challenges","more":false},{"value":"claude-fable-8","name":"Fable 8","description":"","more":true}]}',
+        _LIVE,
+    )
+    view.pick_model()
+    assert_equal(len(view._choices), 2)
+    var rows = _screen(view)
+    assert_true(_row_with(rows, "Fable 9") >= 0)
+    assert_true(_row_with(rows, "For your toughest challenges") >= 0)
+    assert_equal(_row_with(rows, "Fable 8"), -1)
+    assert_equal(view._choices[1].value, "fable")
+
+
 def test_clear_starts_over() raises:
     var view = ClaudeView()
     _hear(

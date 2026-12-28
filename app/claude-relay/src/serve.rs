@@ -52,6 +52,9 @@ struct Session {
     /// An interrupt Claude hasn't answered: its request id, and until when
     /// it may.
     interrupting: Option<(String, Instant)>,
+    /// The `initialize` Claude hasn't answered: its request id. The answer
+    /// has the models it offers (`models`).
+    initializing: Option<String>,
     /// `/resume`'s question, while it's open.
     picker: Option<resume::Picker>,
     /// Claude is being ended for not answering one.
@@ -145,7 +148,7 @@ impl Session {
         let mut session = Session {
             dir: dir.to_path_buf(), meta, log, log_file, streaming: Vec::new(), viewers: BTreeMap::new(),
             pending: Vec::new(), claude: None, run: 0, next_request: 1,
-            changing: Vec::new(), interrupting: None, picker: None, deaf: false, turn: false,
+            changing: Vec::new(), interrupting: None, initializing: None, picker: None, deaf: false, turn: false,
             program: std::env::current_exe().ok().and_then(|path| stamp(&path).map(|s| (path, s))), outbox,
         };
         if started {
@@ -244,6 +247,9 @@ impl Session {
         }
         for event in &self.streaming {
             let _ = viewer.send(format!("-\t{event}"));
+        }
+        if let Some(models) = self.models() {
+            let _ = viewer.send(format!("-\t{}", events::relay("models", &[("models", models)])));
         }
         let live = events::relay("live", &[("next", self.log.len().into())]);
         let _ = viewer.send(format!("-\t{live}"));
@@ -411,6 +417,11 @@ impl Session {
             self.pending.push(id);
         } else if kind == "control_response" {
             let response = &event["response"];
+            if self.initializing.as_ref().is_some_and(|id| response["request_id"] == id.as_str()) {
+                self.initializing = None;
+                self.heard_models(&response["response"]["models"]);
+                return;
+            }
             if self.interrupting.as_ref().is_some_and(|(id, _)| response["request_id"] == id.as_str()) {
                 self.interrupting = None;
                 return;
@@ -452,6 +463,40 @@ impl Session {
         }
     }
 
+    // --- models ----------------------------------------------------------
+
+    /// The models Claude offers, as every chat last heard them: one file
+    /// beside the sessions, refreshed whenever any of them starts Claude,
+    /// so a chat whose Claude hasn't started has them too.
+    fn models_file(&self) -> PathBuf {
+        self.dir.parent().unwrap_or(&self.dir).join("models.json")
+    }
+
+    fn models(&self) -> Option<Value> {
+        let models: Value = serde_json::from_slice(&std::fs::read(self.models_file()).ok()?).ok()?;
+        models.is_array().then_some(models)
+    }
+
+    /// From `initialize`: what a picker needs of each, kept and shown when
+    /// it isn't what was known.
+    fn heard_models(&mut self, offered: &Value) {
+        let Some(offered) = offered.as_array().filter(|offered| !offered.is_empty()) else { return };
+        let models = Value::Array(offered.iter().filter(|model| model["value"].is_string()).map(|model| json!({
+            "value": model["value"], "name": model["displayName"].as_str().unwrap_or(model["value"].as_str().unwrap_or("")),
+            "description": model["description"].as_str().unwrap_or(""), "more": model["overflow"] == true,
+            "resolved": model["resolvedModel"].as_str().unwrap_or(model["value"].as_str().unwrap_or("")),
+        })).collect());
+        if self.models().as_ref() == Some(&models) {
+            return;
+        }
+        let path = self.models_file();
+        let temporary = path.with_extension(format!("{}", std::process::id()));
+        if std::fs::write(&temporary, models.to_string()).is_ok() {
+            let _ = std::fs::rename(&temporary, &path);
+        }
+        self.pass(events::relay("models", &[("models", models)]));
+    }
+
     /// Remember Claude's own session id, which `--resume` takes; `/clear`
     /// starts a new one.
     fn note_session(&mut self, init: &Value) {
@@ -482,7 +527,7 @@ impl Session {
                     let _ = outbox.send(Message::ClaudeEnded(run));
                 });
                 self.claude = Some((child, stdin));
-                self.control(json!({"subtype": "initialize"}));
+                self.initializing = Some(self.control(json!({"subtype": "initialize"})));
             }
             Err(e) => self.keep(events::relay("ended", &[("message", format!("Can't start Claude: {e}").into())])),
         }

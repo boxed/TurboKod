@@ -33,6 +33,9 @@ class Viewer:
             env={**os.environ, **environment})
         self.lines = queue.Queue()
         self.numbers = []
+        # The models the relay said last: set aside, so the checks of what
+        # a replay holds needn't mention them.
+        self.models = None
         threading.Thread(target=self.read, daemon=True).start()
 
     def read(self):
@@ -48,13 +51,17 @@ class Viewer:
         self.process.stdin.flush()
 
     def next(self, timeout=5):
-        line = self.lines.get(timeout=timeout)
-        if line is None:
-            return None
-        number, event = line.split("\t", 1)
-        if number != "-":
-            self.numbers.append(int(number))
-        return json.loads(event)
+        while True:
+            line = self.lines.get(timeout=timeout)
+            if line is None:
+                return None
+            number, event = line.split("\t", 1)
+            if number != "-":
+                self.numbers.append(int(number))
+            event = json.loads(event)
+            if event.get("event") != "models":
+                return event
+            self.models = event["models"]
 
     def until(self, kind, name=None):
         """The events up to and including the first of `kind` (a type, or
@@ -416,6 +423,44 @@ def check_follows_an_update():
     check_stop(session, viewer)
 
 
+def check_models():
+    """The models Claude's `initialize` offers go to the viewers and into a
+    file every session shares, so one whose Claude hasn't started has them."""
+    cache = os.path.join(WORK, "models.json")
+    if os.path.exists(cache):
+        os.remove(cache)
+    session = os.path.join(WORK, "models")
+    viewer = Viewer(session)
+    viewer.until("live")
+    deadline = time.time() + 5
+    while viewer.models is None and time.time() < deadline:
+        try:
+            viewer.next(timeout=0.2)
+        except queue.Empty:
+            pass
+    models = viewer.models
+    assert models, "no models"
+    assert [model["value"] for model in models] == ["default", "fake", "claude-fake-8"], models
+    assert models[0] == {"value": "default", "name": "Default (recommended)",
+                         "description": "Fake 9 · For everything", "more": False, "resolved": "claude-fake-9"}, models[0]
+    assert models[2]["more"] is True
+    with open(cache) as f:
+        assert json.load(f) == models
+    # Another session, whose Claude hasn't started: from the file.
+    other = os.path.join(WORK, "models-later")
+    os.makedirs(other)
+    with open(os.path.join(other, "meta.json"), "w") as f:
+        json.dump({"project": WORK, "cwd": WORK, "session": "", "prompt": "x"}, f)
+    with open(os.path.join(other, "log.jsonl"), "w") as f:
+        f.write(json.dumps({"type": "relay", "event": "said", "text": "x"}) + "\n")
+    later = Viewer(other, new=False)
+    later.until("live")
+    assert later.models == models, later.models
+    later.leave()
+    check_stop(session, viewer)
+    subprocess.run([RELAY, "stop", other], check=True)
+
+
 def check_stop_command():
     session = os.path.join(WORK, "stopped")
     for kill_first in (False, True):
@@ -501,6 +546,7 @@ def main():
         check_many_at_once()
         check_rename()
         check_follows_an_update()
+        check_models()
         check_stop_command()
         check_join()
         check_orphan()
