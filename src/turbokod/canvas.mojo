@@ -86,6 +86,7 @@ enum HostKind(ImplicitlyCopyable, Equatable, Writable):
     case dock_tab
     case ui
     case chat
+    case image
 
     def name(self) -> String:
         """The kind as ``tk_desktop_host_items`` spells it."""
@@ -108,6 +109,8 @@ enum HostKind(ImplicitlyCopyable, Equatable, Writable):
                 return String("ui")
             case .chat:
                 return String("chat")
+            case .image:
+                return String("image")
 
 
 comptime HOST_SPLIT = HostKind.split
@@ -150,6 +153,13 @@ down the tab; ``active`` is the panel having the focus; ``side_by_side``
 is True on the left edge (the tab reads bottom to top there, top to
 bottom on the right). ``tag`` is the panel (``DOCK_*`` kind × 1000 +
 index)."""
+comptime HOST_IMAGE = HostKind.image
+"""A picture in a Claude chat drawn in cells (``ClaudeView``): ``label`` is
+the image file (absolute). The rect is the part on screen; ``knob_a`` ..
+``knob_b`` is where the whole picture's top and bottom are along y (as a
+scroll bar's thumb), so one scrolled half out of view is clipped, not
+squashed. The host draws the image fitted in that, at its top left. Only
+where ``Canvas.host_draws_images``; draw-only, like the bars."""
 
 
 
@@ -222,6 +232,9 @@ struct Canvas(Copyable, Movable):
     in this one (a sub-grid) takes the flag from it."""
     var host_items: List[HostItem]
     """This frame's host-drawn chrome, for the host to fetch."""
+    var host_draws_images: Bool
+    """The host draws pictures (``HOST_IMAGE``) over the cells: the native
+    app in every look, never a terminal."""
     var scroll_bar_cells: Int
     """How many cells thick a framework scroll bar is: 2 in the Mac OS 9
     look (a Platinum bar is 16 points, two of its 8-point cells), 1
@@ -256,6 +269,7 @@ struct Canvas(Copyable, Movable):
         self.origin = Point(0, 0)
         self.host_draws_chrome = False
         self.host_items = List[HostItem]()
+        self.host_draws_images = False
         self.scroll_bar_cells = 1
         self.caret_on = True
         self.misplaced_chrome = 0
@@ -275,6 +289,7 @@ struct Canvas(Copyable, Movable):
         """Take ``parent``'s framework-chrome settings and caret phase, for
         a canvas painted to be placed in it (a sub-grid)."""
         self.host_draws_chrome = parent.host_draws_chrome
+        self.host_draws_images = parent.host_draws_images
         self.scroll_bar_cells = parent.scroll_bar_cells
         self.caret_on = parent.caret_on
 

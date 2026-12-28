@@ -25,7 +25,7 @@ from std.memory import unsafe_memcpy
 from std.sys import size_of
 
 from turbokod.canvas import (
-    Canvas, HOST_CHAT, HOST_DOCK_TAB, HOST_SURFACE_DIALOG, HOST_SURFACE_GIT,
+    Canvas, HOST_CHAT, HOST_DOCK_TAB, HOST_IMAGE, HOST_SURFACE_DIALOG, HOST_SURFACE_GIT,
     HOST_SURFACE_MAIN, HOST_SURFACE_PANELS, HOST_SURFACE_SETTINGS,
     HOST_SURFACES, SubGrid,
 )
@@ -2299,6 +2299,8 @@ def tk_desktop_host_items(
     (``HostKind.name``) ``"split"`` / ``"vscroll"`` / ``"hscroll"`` /
     ``"test_header"`` / ``"test_list"`` / ``"test_detail"`` / ``"ui"`` /
     ``"chat"`` (``label`` its session's directory, ``active`` focused) /
+    ``"image"`` (``label`` the image file; ``ka`` .. ``kb`` the whole
+    picture's top and bottom, the rect the part on screen) /
     ``"dock_tab"`` (with its ``label``, a side strip's tab: ``side`` is the
     left edge, ``active`` the panel focused); ``tag`` the instance the host
     asks the core about (a test results view, a ``"ui"`` pane, a dock
@@ -2314,7 +2316,7 @@ def tk_desktop_host_items(
     for ref it in desktop.host_items[surface]:
         var object = json_object()
         object.put(String("kind"), json_str(it.kind.name()))
-        if it.kind == HOST_DOCK_TAB or it.kind == HOST_CHAT:
+        if it.kind == HOST_DOCK_TAB or it.kind == HOST_CHAT or it.kind == HOST_IMAGE:
             object.put(String("label"), json_str(it.label))
         object.put(String("x"), json_int(it.x))
         object.put(String("y"), json_int(it.y))

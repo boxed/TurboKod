@@ -8188,6 +8188,8 @@ struct Desktop(Movable):
         var canvas = Canvas(cols, rows)
         canvas.area_scale = self.area_scale.copy()
         canvas.host_draws_chrome = self.host_draws_chrome()
+        # Only the Swift host owns the menu; ``tk-tui`` draws in a terminal.
+        canvas.host_draws_images = self.host_owns_menu
         canvas.scroll_bar_cells = self.scroll_bar_cells()
         return canvas^
 
@@ -8214,6 +8216,8 @@ struct Desktop(Movable):
             canvas.area_scale[area_index] = self.area_scale[area_index] \
                 if area_fonts and area_index < len(self.area_scale) else SCALE_ONE
         canvas.host_draws_chrome = self.host_draws_chrome()
+        # Only the Swift host owns the menu; ``tk-tui`` draws in a terminal.
+        canvas.host_draws_images = self.host_owns_menu
         canvas.scroll_bar_cells = self.scroll_bar_cells()
         return canvas^
 

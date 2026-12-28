@@ -149,7 +149,13 @@ struct ChatScreen: View {
     }
 
     var body: some View {
-        ChatView(session: link.session) { file = OpenedFile(path: $0) }
+        ChatView(session: link.session, openFile: { file = OpenedFile(path: $0) }, loadImage: { path in
+            // The picture's bytes from the Mac, as `ImageScreen` has them.
+            guard let ssh = connection.ssh,
+                  let (out, status) = try? await ssh.output("cat -- \(shq(path))", limit: 32 << 20),
+                  status == 0, out.count < 32 << 20 else { return nil }
+            return Data(out)
+        })
             .linkBanner(connection)
             .modifier(ChatTitle(session: link.session, listed: chat.title))
             .navigationBarTitleDisplayMode(.inline)

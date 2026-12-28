@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 
 // A Claude chat in SwiftUI: the phone's screen, and the Mac's pane in the
@@ -10,6 +11,8 @@ public struct ChatView: View {
     @ObservedObject var session: ChatSession
     /// Shows a file the conversation names.
     let openFile: (String) -> Void
+    /// The bytes of an image file on the Mac, for a thumbnail.
+    let loadImage: (String) async -> Data?
     @State private var earlier = 0
     @State private var follow = Follow()
     private static let bottom = "bottom"
@@ -23,13 +26,17 @@ public struct ChatView: View {
         var viewport: CGFloat = 0
     }
 
-    public init(session: ChatSession, openFile: @escaping (String) -> Void) {
+    /// `loadImage`: nil reads the file here (the Mac).
+    public init(session: ChatSession, openFile: @escaping (String) -> Void,
+                loadImage: ((String) async -> Data?)? = nil) {
         self.session = session
         self.openFile = openFile
+        self.loadImage = loadImage ?? { FileManager.default.contents(atPath: $0) }
     }
 
     public var body: some View {
-        GeometryReader { space in
+        let context = ChatContext(root: session.root, openFile: openFile, loadImage: loadImage)
+        return GeometryReader { space in
             VStack(spacing: 0) {
                 Group { if session.loaded || session.gone { transcript } else { waiting } }
                     .frame(maxHeight: .infinity)
@@ -45,6 +52,13 @@ public struct ChatView: View {
                 }
             }
         }
+        .environment(\.chatContext, context)
+        // A link to a file in what's said opens it here, as the Mac does.
+        .environment(\.openURL, OpenURLAction { url in
+            guard let path = ChatContext.filePath(url) else { return .systemAction }
+            context.open(path)
+            return .handled
+        })
     }
 
     private var waiting: some View {
@@ -158,7 +172,17 @@ struct ChatItemRow: View, Equatable {
     var body: some View {
         switch item.kind {
         case .said: ChatSaid(text: item.text)
-        case .text: ChatMarkdownText(text: item.text).contextMenu { ChatCopyButton(text: item.text) }
+        case .text:
+            VStack(alignment: .leading, spacing: 8) {
+                #if os(iOS)
+                // Copying it all is in the selection's menu: a long press
+                // selects (`ChatSelectableText`).
+                ChatMarkdownText(text: item.text)
+                #else
+                ChatMarkdownText(text: item.text).contextMenu { ChatCopyButton(text: item.text) }
+                #endif
+                ForEach(ChatMarkdown.images(item.text), id: \.self) { ChatThumbnail(path: $0) }
+            }
         case .notice: ChatNotice(text: item.text)
         case .tool: ChatToolRow(item: item, open: open, root: root, toggle: toggle, openFile: openFile)
         }
@@ -187,11 +211,17 @@ struct ChatSaid: View {
     var body: some View {
         HStack {
             Spacer(minLength: 60)
+            #if os(iOS)
+            ChatSelectableText(text: ChatSelectableText.styled(AttributedString(text)), whole: text, fits: true)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Color.gray.opacity(0.16), in: RoundedRectangle(cornerRadius: 9))
+            #else
             Text(text)
                 .textSelection(.enabled)
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(Color.gray.opacity(0.16), in: RoundedRectangle(cornerRadius: 9))
                 .contextMenu { ChatCopyButton(text: text) }
+            #endif
         }
     }
 }
@@ -267,6 +297,7 @@ struct ChatToolRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(item.tool), \(ChatText.summary(item, root: root))")
+            if let image = ChatText.image(item) { ChatThumbnail(path: image) }
             if open {
                 VStack(alignment: .leading, spacing: 6) {
                     if item.tool == "ExitPlanMode" {
@@ -293,8 +324,14 @@ struct ChatLines: View {
     var body: some View {
         if !lines.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
+                #if os(iOS)
+                ChatSelectableText(text: ChatSelectableText.styled(text, style: .caption1, monospaced: true),
+                                   wraps: false)
+                    .padding(8)
+                #else
                 Text(text).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                     .fixedSize().padding(8)
+                #endif
             }
             .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
         }
@@ -329,6 +366,26 @@ struct ChatMarkdownText: View {
 
     @ViewBuilder private func view(_ block: ChatBlock) -> some View {
         switch block {
+        #if os(iOS)
+        // Text views, so a long press selects a word and the handles any
+        // piece: SwiftUI's `textSelection` on iOS copies a whole `Text`.
+        case .paragraph(let text): ChatSelectableText(text: ChatSelectableText.styled(text), whole: self.text)
+        case .heading(let level, let text):
+            ChatSelectableText(text: ChatSelectableText.styled(
+                text, style: level <= 1 ? .title2 : level == 2 ? .title3 : .headline, bold: level <= 2),
+                whole: self.text)
+                .padding(.top, 4)
+        case .item(let depth, let marker, let text):
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(marker).foregroundStyle(.secondary).monospacedDigit().frame(minWidth: 14, alignment: .trailing)
+                ChatSelectableText(text: ChatSelectableText.styled(text), whole: self.text)
+            }
+            .padding(.leading, CGFloat(depth - 1) * 18)
+        case .quote(let text):
+            ChatSelectableText(text: ChatSelectableText.styled(text, secondary: true), whole: self.text)
+                .padding(.leading, 12)
+                .overlay(alignment: .leading) { Color.gray.opacity(0.5).frame(width: 3) }
+        #else
         case .paragraph(let text): Text(text)
         case .heading(let level, let text):
             Text(text).font(level <= 1 ? .title2.bold() : level == 2 ? .title3.bold() : .headline).padding(.top, 4)
@@ -341,6 +398,7 @@ struct ChatMarkdownText: View {
         case .quote(let text):
             Text(text).foregroundStyle(.secondary).padding(.leading, 12)
                 .overlay(alignment: .leading) { Color.gray.opacity(0.5).frame(width: 3) }
+        #endif
         case .code(let source): ChatLines(lines: source.components(separatedBy: "\n").map { .init(text: $0) })
         case .rule: Divider()
         case .table(let rows, let alignments): ChatTable(rows: rows, alignments: alignments)
@@ -643,3 +701,229 @@ struct ChatComposer: View {
     }
     #endif
 }
+
+/// What the views of a chat share: where its project is, how a file is
+/// shown, and how an image's bytes are had (from the Mac, on the phone).
+struct ChatContext {
+    var root = ""
+    var openFile: (String) -> Void = { _ in }
+    var loadImage: (String) async -> Data? = { FileManager.default.contents(atPath: $0) }
+
+    /// `path` as the Mac has it: relative ones are in the project.
+    func absolute(_ path: String) -> String {
+        path.hasPrefix("/") || root.isEmpty ? path : (root as NSString).appendingPathComponent(path)
+    }
+
+    func open(_ path: String) { openFile(absolute(path)) }
+
+    /// The file a link names, nil for a web address and the like.
+    static func filePath(_ url: URL) -> String? {
+        if let scheme = url.scheme, scheme != "file" { return nil }
+        let path = url.isFileURL ? url.path : (url.relativeString.removingPercentEncoding ?? url.relativeString)
+        return path.isEmpty ? nil : path
+    }
+}
+
+private struct ChatContextKey: EnvironmentKey {
+    static let defaultValue = ChatContext()
+}
+
+extension EnvironmentValues {
+    var chatContext: ChatContext {
+        get { self[ChatContextKey.self] }
+        set { self[ChatContextKey.self] = newValue }
+    }
+}
+
+/// Thumbnails, decoded once.
+enum ChatImages {
+    final class Box {
+        let image: CGImage
+        init(_ image: CGImage) { self.image = image }
+    }
+
+    /// Decoded off the main thread, which `CGImage` may cross.
+    struct Decoded: @unchecked Sendable { let image: CGImage? }
+
+    static let cache: NSCache<NSString, Box> = {
+        let cache = NSCache<NSString, Box>()
+        cache.countLimit = 100
+        return cache
+    }()
+
+    /// At most `pixels` on its longer side, turned upright.
+    static func thumbnail(_ data: Data, pixels: Int = 900) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: pixels,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+}
+
+/// A picture the conversation shows: what Claude read or linked to. A tap
+/// shows the file (`openFile`).
+struct ChatThumbnail: View {
+    /// As written: relative to the project, or absolute.
+    let path: String
+    @Environment(\.chatContext) private var context
+    @Environment(\.displayScale) private var displayScale
+    @State private var image: CGImage?
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(decorative: image, scale: displayScale)
+                    .resizable().interpolation(.high).scaledToFit()
+                    .frame(maxWidth: min(CGFloat(image.width) / displayScale, 280), maxHeight: 200,
+                           alignment: .topLeading)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.gray.opacity(0.3), lineWidth: 1))
+                    .contentShape(Rectangle())
+                    .onTapGesture { context.open(path) }
+                    .accessibilityElement()
+                    .accessibilityLabel((path as NSString).lastPathComponent)
+                    .accessibilityAddTraits(.isButton)
+            } else if !failed {
+                RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(0.1))
+                    .frame(width: 120, height: 80)
+                    .overlay { ProgressView().controlSize(.small) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: path) { await load() }
+    }
+
+    private func load() async {
+        let file = context.absolute(path)
+        if let box = ChatImages.cache.object(forKey: file as NSString) {
+            image = box.image
+            return
+        }
+        guard let data = await context.loadImage(file) else {
+            failed = true
+            return
+        }
+        let decoded = await Task.detached(priority: .utility) { ChatImages.Decoded(image: ChatImages.thumbnail(data)) }.value
+        guard let thumbnail = decoded.image else {
+            failed = true
+            return
+        }
+        ChatImages.cache.setObject(.init(thumbnail), forKey: file as NSString)
+        image = thumbnail
+    }
+}
+
+#if os(iOS)
+/// Text that selects as text does elsewhere on the phone: a long press
+/// takes a word, the handles any piece of it. Its menu adds Copy Message
+/// (`whole`), and a link to a file shows the file.
+struct ChatSelectableText: UIViewRepresentable {
+    let text: NSAttributedString
+    /// What Copy Message copies; nil for no such item.
+    var whole: String?
+    /// Lines wrap at the width given; else as wide as the longest.
+    var wraps = true
+    /// As narrow as it can be, up to the width given (a bubble), rather
+    /// than all of it.
+    var fits = false
+    @Environment(\.chatContext) private var chat
+
+    /// `text` in the system's fonts: the markdown's bold, italics, code and
+    /// strikethrough, and its links.
+    static func styled(_ text: AttributedString, style: UIFont.TextStyle = .body, bold: Bool = false,
+                       secondary: Bool = false, monospaced: Bool = false) -> NSAttributedString {
+        let preferred = UIFont.preferredFont(forTextStyle: style)
+        let base = monospaced
+            ? UIFont.monospacedSystemFont(ofSize: preferred.pointSize, weight: bold ? .bold : .regular)
+            : bold ? UIFont.systemFont(ofSize: preferred.pointSize, weight: .bold) : preferred
+        let out = NSMutableAttributedString()
+        for run in text.runs {
+            var font = base
+            var attributes: [NSAttributedString.Key: Any] = [:]
+            if let intent = run.inlinePresentationIntent {
+                if intent.contains(.code) {
+                    font = .monospacedSystemFont(ofSize: base.pointSize * 0.94, weight: .regular)
+                    attributes[.backgroundColor] = UIColor.tertiarySystemFill
+                }
+                var traits = font.fontDescriptor.symbolicTraits
+                if intent.contains(.stronglyEmphasized) { traits.insert(.traitBold) }
+                if intent.contains(.emphasized) { traits.insert(.traitItalic) }
+                if let descriptor = font.fontDescriptor.withSymbolicTraits(traits) {
+                    font = UIFont(descriptor: descriptor, size: font.pointSize)
+                }
+                if intent.contains(.strikethrough) {
+                    attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+                }
+            }
+            attributes[.font] = font
+            attributes[.foregroundColor] = run.swiftUI.foregroundColor.map { UIColor($0) }
+                ?? (secondary ? UIColor.secondaryLabel : UIColor.label)
+            if let link = run.link { attributes[.link] = link }
+            out.append(NSAttributedString(string: String(text[run.range].characters), attributes: attributes))
+        }
+        return out
+    }
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.isEditable = false
+        view.isSelectable = true
+        view.isScrollEnabled = false
+        view.backgroundColor = .clear
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.dataDetectorTypes = []
+        view.linkTextAttributes = [.foregroundColor: UIColor.tintColor]
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        view.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        view.delegate = context.coordinator
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.whole = whole
+        context.coordinator.chat = chat
+        if !(view.attributedText?.isEqual(to: text) ?? false) { view.attributedText = text }
+        view.textContainer.lineBreakMode = wraps ? .byWordWrapping : .byClipping
+    }
+
+    /// Measured from the text, which has no insets or padding to add.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+        let given = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        let limit = wraps ? (given ?? 10_000) : 100_000
+        let fit = text.boundingRect(with: CGSize(width: limit, height: .greatestFiniteMagnitude),
+                                    options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+        let width = !wraps || fits || given == nil ? min(ceil(fit.width), limit) : limit
+        return CGSize(width: width, height: ceil(fit.height))
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var whole: String?
+        var chat = ChatContext()
+
+        func textView(_ textView: UITextView, editMenuForTextIn range: NSRange,
+                      suggestedActions: [UIMenuElement]) -> UIMenu? {
+            guard let whole else { return nil }
+            let copy = UIAction(title: "Copy Message", image: UIImage(systemName: "doc.on.doc")) { _ in
+                UIPasteboard.general.string = whole
+            }
+            return UIMenu(children: suggestedActions + [copy])
+        }
+
+        func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem,
+                      defaultAction: UIAction) -> UIAction? {
+            guard case .link(let url) = textItem.content, let path = ChatContext.filePath(url) else {
+                return defaultAction
+            }
+            let chat = chat
+            return UIAction { _ in chat.open(path) }
+        }
+    }
+}
+#endif

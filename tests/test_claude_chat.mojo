@@ -6,7 +6,7 @@ from std.collections.list import List
 from std.ffi import external_call
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
-from turbokod.canvas import Canvas, HOST_CHAT
+from turbokod.canvas import Canvas, HOST_CHAT, HOST_IMAGE
 from turbokod.claude_session import (
     ClaudeItemKind, claude_project_sessions, tmux_claude_session,
 )
@@ -251,6 +251,69 @@ def test_links_and_long_transcripts() raises:
     _click(view, 3, 0)
     view._log.scroll_to_top_row(0)
     assert_true(_screen(view)[0].startswith("▲ Earlier messages (101)"))
+
+
+def test_pictures_the_host_draws() raises:
+    """A ``Read`` of an image and an image a message links to get room in
+    the transcript and a ``HOST_IMAGE`` each, clipped when scrolled half
+    out of view — in the native app. A terminal shows the text alone."""
+    var dir = _temp_path(String("_chat_pictures"))
+    make_dir(dir)
+    var shot = join_path(dir, String("shot.png"))
+    _ = write_file(shot, String("\x89PNG"))
+    _ = write_file(join_path(dir, String("b.png")), String("\x89PNG"))
+    var view = ClaudeView()
+    view.session.project = dir
+    view.session.heard(parse_json(
+        String('{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t9","name":"Read","input":{"file_path":"')
+        + shot + '"}}]}}',
+    ))
+    _hear(
+        view,
+        '{"type":"assistant","message":{"content":[{"type":"text","text":"Here: ![b](b.png), [gone](gone.png), [b again](b.png)."}]}}',
+    )
+
+    def paint(mut view: ClaudeView, images: Bool, height: Int) -> Canvas:
+        var registry = GrammarRegistry()
+        var canvas = Canvas(70 + _LEFT, height + _TOP)
+        canvas.host_draws_images = images
+        view.paint(canvas, Rect(_LEFT, _TOP, _LEFT + 70, _TOP + height), True, registry)
+        registry.release()
+        return canvas^
+
+    var plain = paint(view, False, 40)
+    assert_equal(len(plain.host_items), 0)
+    var canvas = paint(view, True, 40)
+    var labels = List[String]()
+    for ref item in canvas.host_items:
+        if item.kind == HOST_IMAGE:
+            labels.append(item.label)
+            assert_equal(item.h, 8 * 1000)
+            assert_equal(item.knob_b - item.knob_a, 8 * 1000)
+    assert_equal(len(labels), 2)
+    assert_equal(labels[0], shot)
+    assert_equal(labels[1], join_path(dir, String("b.png")))
+    # A click on the first picture opens it.
+    var first_top = -1
+    for ref item in canvas.host_items:
+        if item.kind == HOST_IMAGE and first_top < 0:
+            first_top = item.y // 1000 - _TOP
+    _click(view, 4, first_top + 3)
+    assert_equal(view.link_click.take_file()[0], shot)
+    # Scrolled so the first picture is half off the top: the part shown,
+    # and where the whole one is.
+    _ = paint(view, True, 12)
+    view._log.scroll_to_top_row(first_top + 3)
+    canvas = paint(view, True, 12)
+    var clipped = False
+    for ref item in canvas.host_items:
+        if item.kind == HOST_IMAGE and item.label == shot:
+            clipped = True
+            assert_equal(item.y, _TOP * 1000)
+            assert_equal(item.knob_a, (_TOP - 3) * 1000)
+            assert_equal(item.knob_b, (_TOP + 5) * 1000)
+            assert_true(item.h <= 5 * 1000)
+    assert_true(clipped)
 
 
 def test_terminal_session_lookup() raises:

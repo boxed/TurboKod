@@ -73,6 +73,7 @@ struct GridFrame(Copyable, ImplicitlyCopyable, Movable):
             origin=rect.a,
             host_draws_chrome=canvas.host_draws_chrome,
             host_items=List[HostItem](),
+            host_draws_images=canvas.host_draws_images,
             scroll_bar_cells=canvas.scroll_bar_cells,
             caret_on=canvas.caret_on,
             misplaced_chrome=0,

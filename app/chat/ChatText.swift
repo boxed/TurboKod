@@ -46,6 +46,19 @@ public enum ChatText {
         item.input["file_path"] as? String ?? item.input["notebook_path"] as? String ?? ""
     }
 
+    /// Whether `path` is a picture a chat shows a thumbnail of: the Mac's
+    /// `shows_as_image` (`open_url.mojo`).
+    public static func isImage(_ path: String) -> Bool {
+        ["png", "jpg", "jpeg", "gif", "webp", "heic", "avif", "bmp", "tif", "tiff", "ico", "icns"]
+            .contains((path as NSString).pathExtension.lowercased())
+    }
+
+    /// The picture a tool call shows: what a `Read` of an image read.
+    public static func image(_ item: ChatItem) -> String? {
+        let file = path(item)
+        return item.tool == "Read" && isImage(file) ? file : nil
+    }
+
     /// What a tool call is about, in a line.
     public static func summary(_ item: ChatItem, root: String) -> String {
         let input = item.input
@@ -191,6 +204,34 @@ public enum ChatMarkdown {
         cache.countLimit = 500
         return cache
     }()
+
+    /// The images a message links to or shows (`![…](…)`), each once, in
+    /// order: as written, relative to the project or absolute.
+    public static func images(_ text: String) -> [String] {
+        guard text.contains("](") else { return [] }
+        var out: [String] = []
+        func add(_ url: URL?) {
+            guard let url else { return }
+            if let scheme = url.scheme, scheme != "file" { return }
+            let path = url.isFileURL ? url.path : (url.relativeString.removingPercentEncoding ?? url.relativeString)
+            if ChatText.isImage(path), !out.contains(path) { out.append(path) }
+        }
+        for block in blocks(text) {
+            let pieces: [AttributedString]
+            switch block {
+            case .paragraph(let piece), .heading(_, let piece), .item(_, _, let piece), .quote(let piece): pieces = [piece]
+            case .table(let rows, _): pieces = rows.flatMap { $0 }
+            case .code, .rule: pieces = []
+            }
+            for piece in pieces {
+                for run in piece.runs {
+                    add(run.link)
+                    add(run.imageURL)
+                }
+            }
+        }
+        return out
+    }
 
     public static func blocks(_ text: String) -> [ChatBlock] {
         if let box = cache.object(forKey: text as NSString) { return box.blocks }

@@ -82,6 +82,12 @@ def opens_in_viewer(path: String) -> Bool:
     return False
 
 
+def shows_as_image(path: String) -> Bool:
+    """Whether ``path`` is a picture (``opens_in_viewer`` but for a PDF):
+    what a chat shows a thumbnail of."""
+    return opens_in_viewer(path) and not path.lower().endswith(".pdf")
+
+
 def open_in_viewer(path: String):
     """Open the file ``path`` in the app the system has for it. Only for
     what :func:`opens_in_viewer` accepts; silent on failure, and bypassed

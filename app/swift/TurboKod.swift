@@ -5925,10 +5925,10 @@ extension AppController {
         }, remove: { host in MainActor.assumeIsolated { host.remove() } }) { changed = true }
         chrome(id).chats = chats
         let barItems = list.enumerated().filter {
-            ["split", "vscroll", "hscroll", "dock_tab"].contains($0.element["kind"] as? String ?? "")
+            ["split", "vscroll", "hscroll", "dock_tab", "image"].contains($0.element["kind"] as? String ?? "")
         }
         func family(_ kind: String) -> String {
-            kind == "split" || kind == "dock_tab" ? kind : "bar"
+            kind == "split" || kind == "dock_tab" || kind == "image" ? kind : "bar"
         }
         if reconcileViews(&current, barItems, key: { e in
             "\(platinum ? "p" : "n"):\(family(e.element["kind"] as? String ?? "")):\(e.offset)"
@@ -5936,6 +5936,7 @@ extension AppController {
             let h: HostItemView
             switch (platinum, family(e.element["kind"] as? String ?? "")) {
             case (_, "dock_tab"): h = DockTab(platinum: platinum)
+            case (_, "image"): h = HostImage()
             case (true, "bar"): h = PlatinumHostScrollBar()
             case (true, _): h = PlatinumSplitDivider()
             case (false, "bar"): h = HostScrollBar()
@@ -11901,6 +11902,46 @@ class HostItemBase: NSView, HostItemView {
     }
 
     func apply(_ o: [String: Any]) {}
+}
+
+/// A picture in a Claude chat drawn in cells (`HOST_IMAGE`): fitted at
+/// the top left of where the whole picture is (`ka` .. `kb` along y), and
+/// clipped to the part on screen, which is the view's frame.
+final class HostImage: HostItemBase {
+    private var path = ""
+    private var top: CGFloat = 0, height: CGFloat = 0
+    private var image: NSImage?
+    /// Decoded pictures by path, with the file's modification date.
+    private static var cache: [String: (Date, NSImage)] = [:]
+
+    override func apply(_ o: [String: Any]) {
+        let file = o["label"] as? String ?? ""
+        top = CGFloat(o["ka"] as? Int ?? 0) / 1000 * CELL_H - hostItemFrame(o).minY
+        height = CGFloat((o["kb"] as? Int ?? 0) - (o["ka"] as? Int ?? 0)) / 1000 * CELL_H
+        if file != path || image == nil {
+            path = file
+            image = Self.load(file)
+        }
+    }
+
+    private static func load(_ path: String) -> NSImage? {
+        let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+        guard let modified else { return nil }
+        if let (date, image) = cache[path], date == modified { return image }
+        guard let image = NSImage(contentsOfFile: path) else { return nil }
+        if cache.count > 64 { cache.removeAll() }
+        cache[path] = (modified, image)
+        return image
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let image, image.size.width > 0, image.size.height > 0, height > 0 else { return }
+        let scale = min(bounds.width / image.size.width, height / image.size.height, 1)
+        let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
+        image.draw(in: NSRect(x: 0, y: top, width: size.width, height: size.height),
+                   from: .zero, operation: .sourceOver, fraction: 1,
+                   respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high])
+    }
 }
 
 /// The rect of a host item, from thousandths of a cell.

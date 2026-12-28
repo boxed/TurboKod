@@ -12,7 +12,7 @@ about looking at it: scrolling, which tools are open, the draft.
 from std.collections.list import List
 from std.collections.optional import Optional
 
-from .canvas import Canvas
+from .canvas import Canvas, HOST_IMAGE, HostItem, SCALE_ONE
 from .cell import Cell, FONT_TERMINAL
 from .claude_session import (
     ClaudeItem, ClaudeItemKind, ClaudePrompt, ClaudeSession, ToolState, parse_or_null,
@@ -38,6 +38,8 @@ from .markdown import (
 )
 from .output_links import LinkLatch, OutputLink, paint_row_links
 from .painter import Painter
+from .file_io import join_path, stat_file
+from .open_url import shows_as_image
 from .posix import monotonic_ms
 from .scrollbar import ScrollBarArea
 from .string_utils import (
@@ -177,6 +179,22 @@ def tool_summary(tool: String, input: JsonValue, root: String) -> String:
     return String("")
 
 
+comptime _IMAGE_ROWS = 8
+"""How tall a picture in the transcript is, in rows."""
+comptime _IMAGE_COLUMNS = 40
+"""How wide at most; the host fits the picture in, at the left."""
+
+
+@fieldwise_init
+struct _ChatImage(Copyable, Movable):
+    """A picture in the transcript: blank log lines the host draws it over
+    (``HOST_IMAGE``)."""
+    var path: String
+    """Absolute."""
+    var first_line: Int
+    var columns: Int
+
+
 struct ClaudeView(Copyable, Movable):
     var session: ClaudeSession
     var draft: TextArea
@@ -193,6 +211,12 @@ struct ClaudeView(Copyable, Movable):
     """Per log line that opens or closes an item: which. -1 for others, -2
     for "Earlier messages"."""
     var _line_links: List[List[RichLink]]
+    var _line_images: List[Int]
+    """Per log line: the picture (``_images``) it is a row of, or -1."""
+    var _images: List[_ChatImage]
+    var _images_shown: Bool
+    """Whether the last canvas drew pictures (``host_draws_images``): the
+    layout has room for them only then."""
     var _items_end: Int
     """The log's lines before the message being written."""
     var _toggled: List[Bool]
@@ -239,6 +263,9 @@ struct ClaudeView(Copyable, Movable):
         self._item_lines = List[Int]()
         self._line_items = List[Int]()
         self._line_links = List[List[RichLink]]()
+        self._line_images = List[Int]()
+        self._images = List[_ChatImage]()
+        self._images_shown = False
         self._items_end = 0
         self._toggled = List[Bool]()
         self._asked_tool = String("")
@@ -264,12 +291,43 @@ struct ClaudeView(Copyable, Movable):
     def _push(mut self, line: RichLine, item: Int = -1):
         self._line_items.append(item)
         self._line_links.append(line.links.copy())
+        self._line_images.append(-1)
         self._log.push_rich(line.text, line.attr, line.runs.copy(), line.hang)
+
+    def _push_image(mut self, path: String):
+        """Room for a picture of ``path`` (relative to the project, or
+        absolute), when the host draws them and the file is there."""
+        if not self._images_shown or not shows_as_image(path):
+            return
+        var absolute = path if path.startswith("/") \
+            else join_path(self.session.project, path)
+        if not stat_file(absolute).ok:
+            return
+        var block = len(self._images)
+        self._images.append(_ChatImage(
+            absolute, len(self._line_items), max(1, min(self._width - 2, _IMAGE_COLUMNS)),
+        ))
+        for _ in range(_IMAGE_ROWS):
+            self._push(RichLine(String(""), text_attr()))
+            self._line_images[len(self._line_images) - 1] = block
+
+    def _push_images(mut self, lines: List[RichLine]):
+        """Pictures of the images the lines link to, each once."""
+        var seen = List[String]()
+        for ref line in lines:
+            for ref link in line.links:
+                if link.target in seen or not shows_as_image(link.target):
+                    continue
+                seen.append(link.target)
+                self._push_image(link.target)
 
     def _cut(mut self, lines: Int):
         self._log.truncate(lines)
         self._line_items.shrink(min(lines, len(self._line_items)))
         self._line_links.shrink(min(lines, len(self._line_links)))
+        self._line_images.shrink(min(lines, len(self._line_images)))
+        while len(self._images) > 0 and self._images[len(self._images) - 1].first_line >= lines:
+            _ = self._images.pop()
 
     def _lay_out(mut self, width: Int, mut registry: GrammarRegistry):
         """Bring ``_log`` up to date: from the first item that changed on,
@@ -352,8 +410,10 @@ struct ClaudeView(Copyable, Movable):
                     self._push(line)
                     prefix = String("  ")
             case .text:
-                for ref line in render_markdown(item.text, self._width, registry):
+                var lines = render_markdown(item.text, self._width, registry)
+                for ref line in lines:
                     self._push(line)
+                self._push_images(lines)
             case .notice:
                 for ref text in split_lines(item.text):
                     self._push(RichLine(text, muted_attr()))
@@ -392,6 +452,8 @@ struct ClaudeView(Copyable, Movable):
                 head.add(String(" -") + String(counts[1]), Attr(LIGHT_RED, PANE_BG))
         head.add(after, muted_attr())
         self._push(head, item_index)
+        if item.tool == "Read":
+            self._push_image(json_get_string(item.input, String("file_path")))
         if not open:
             if item.state == ToolState.failed and len(item.result.strip().as_bytes()) > 0:
                 self._push(RichLine(
@@ -794,6 +856,9 @@ struct ClaudeView(Copyable, Movable):
             text_attr(),
         )
         self._log_rect = self._frame.grid
+        if grid.host_draws_images != self._images_shown:
+            self._images_shown = grid.host_draws_images
+            self._width = -1
         self._lay_out(max(self._log_rect.width(), 1), registry)
         self._log.paint(grid, self._log_rect)
         if len(self._line_items) == 0:
@@ -804,6 +869,7 @@ struct ClaudeView(Copyable, Movable):
                 muted_attr(),
             )
         self._paint_links(grid)
+        self._paint_images(grid)
         self._frame.end(canvas, grid^)
         self._bar.paint(
             canvas, Rect(left, top, area.b.x, bottom), len(self._log.last_visual),
@@ -884,6 +950,44 @@ struct ClaudeView(Copyable, Movable):
                     Point(0, 0), self._links, visual.cell_start,
                     visual.cell_start + visual.cell_count,
                 )
+
+    def _paint_images(mut self, mut grid: Canvas):
+        """Hand the host the pictures on screen (``HOST_IMAGE``): each once,
+        clipped to the log, and a click on one opens it."""
+        if not self._images_shown:
+            return
+        ref log = self._log
+        var last_block = -1
+        for row in range(self._log_rect.height()):
+            var visual_index = log.last_first_visual + row
+            if visual_index >= len(log.last_visual):
+                break
+            var line_index = log.last_visual[visual_index].line_index
+            var block = self._line_images[line_index]
+            if block < 0 or block == last_block:
+                continue
+            last_block = block
+            var y = self._log_rect.a.y + row
+            # Its rows are blank lines, one visual row each.
+            var top = y - (line_index - self._images[block].first_line)
+            var bottom = top + _IMAGE_ROWS
+            var shown_bottom = min(bottom, self._log_rect.b.y)
+            var x = self._log_rect.a.x + 2
+            var columns = min(self._images[block].columns, self._log_rect.b.x - x)
+            if columns <= 0:
+                continue
+            grid.add_host_item(HostItem(
+                HOST_IMAGE, (x - grid.origin.x) * SCALE_ONE,
+                (y - grid.origin.y) * SCALE_ONE,
+                columns * SCALE_ONE, (shown_bottom - y) * SCALE_ONE,
+                False, False,
+                (top - grid.origin.y) * SCALE_ONE, (bottom - grid.origin.y) * SCALE_ONE,
+                text_attr(), 0, self._images[block].path,
+            ))
+            for link_y in range(y, shown_bottom):
+                self._links.append(OutputLink(
+                    link_y, x, x + columns, self._images[block].path, 1, False,
+                ))
 
     # --- input ------------------------------------------------------------
 
