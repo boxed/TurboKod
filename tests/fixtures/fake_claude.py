@@ -138,6 +138,12 @@ while True:
         emit(type="system", subtype="init", session_id=SESSION, model="claude-fake", cwd="/", permissionMode="default",
              slash_commands=["compact", "context"], tools=["Bash"] * 50)
         turn(request["message"]["content"])
+        # As Claude Code 2.1 sends it after each response.
+        emit(type="rate_limit_event", rate_limit_info={
+            "status": "allowed", "resetsAt": 1798443000, "rateLimitType": "five_hour",
+            "unifiedWindows": {"five_hour": {"utilization": 0.25, "resetsAt": 1798443000, "status": "allowed"},
+                               "seven_day": {"utilization": 0.54, "resetsAt": 1798606800, "status": "allowed"}}},
+             uuid=str(uuid.uuid4()), session_id=SESSION)
         emit(type="result", subtype="success", is_error=False, duration_ms=5, result="…", session_id=SESSION)
         if request["message"]["content"] == "suggest" and "--prompt-suggestions" in sys.argv:
             emit(type="prompt_suggestion", suggestion="Run the tests", uuid=str(uuid.uuid4()), session_id=SESSION)

@@ -140,9 +140,63 @@ pub fn slim(event: &Value) -> Value {
     }
 }
 
+/// The plan's usage limits in a `rate_limit_event`'s `rate_limit_info`, as
+/// `limits.json` keeps them for the phone (docs/remote.md: `stats`): one
+/// `{kind, utilization, resets_at, status}` each, `utilization` 0–1 and
+/// `resets_at` in unix seconds. The windows (`five_hour`, `seven_day`, …)
+/// come under their own names; a limit some models have to themselves
+/// (`usageScopes`) is `model`, since its key names no model. `None` when
+/// the event says nothing about how much is used.
+pub fn limits(info: &Value) -> Option<Value> {
+    let mut out = Vec::new();
+    if let Some(windows) = info["unifiedWindows"].as_object() {
+        for (kind, window) in windows {
+            if window["utilization"].is_number() {
+                out.push(json!({"kind": kind, "utilization": window["utilization"],
+                                "resets_at": window["resetsAt"], "status": window["status"]}));
+            }
+        }
+    } else if info["utilization"].is_number() && info["rateLimitType"].is_string() {
+        // Older Claude Code: the one window the response counted toward.
+        out.push(json!({"kind": info["rateLimitType"], "utilization": info["utilization"],
+                        "resets_at": info["resetsAt"], "status": info["status"]}));
+    }
+    let scopes = &info["usageScopes"];
+    let claimed = scopes["claimed"].is_object().then_some(&scopes["claimed"]);
+    let others = scopes["others"].as_object().into_iter().flat_map(|others| others.values());
+    for scope in claimed.into_iter().chain(others) {
+        if scope["utilization"].is_number() {
+            let status = if scope["at_limit"] == true { "rejected" } else { "allowed" };
+            out.push(json!({"kind": "model", "utilization": scope["utilization"],
+                            "resets_at": scope["resets_at"], "status": status}));
+        }
+    }
+    (!out.is_empty()).then_some(Value::Array(out))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limits_of_a_rate_limit_event() {
+        // As Claude Code 2.1.358 sends it.
+        let info = json!({"status": "allowed", "resetsAt": 1798443000, "rateLimitType": "five_hour",
+            "overageStatus": "rejected", "isUsingOverage": false,
+            "unifiedWindows": {
+                "five_hour": {"utilization": 0.25, "resetsAt": 1798443000, "status": "allowed"},
+                "seven_day": {"utilization": 0.54, "resetsAt": 1798606800, "status": "allowed"}},
+            "usageScopes": {"others": {"264d05e766ec": {"utilization": 0.84, "resets_at": 1798606800, "at_limit": true}}}});
+        assert_eq!(limits(&info), Some(json!([
+            {"kind": "five_hour", "utilization": 0.25, "resets_at": 1798443000, "status": "allowed"},
+            {"kind": "seven_day", "utilization": 0.54, "resets_at": 1798606800, "status": "allowed"},
+            {"kind": "model", "utilization": 0.84, "resets_at": 1798606800, "status": "rejected"},
+        ])));
+        let older = json!({"status": "allowed_warning", "resetsAt": 5, "rateLimitType": "seven_day", "utilization": 0.9});
+        assert_eq!(limits(&older), Some(json!([
+            {"kind": "seven_day", "utilization": 0.9, "resets_at": 5, "status": "allowed_warning"}])));
+        assert_eq!(limits(&json!({"status": "allowed", "resetsAt": 5, "rateLimitType": "five_hour"})), None);
+    }
 
     #[test]
     fn what_is_kept() {

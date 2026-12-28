@@ -21,7 +21,7 @@ from turbokod.remote_api import REMOTE_PROTOCOL, push_registry_path, remote_resp
 from turbokod.string_utils import starts_with, string_list
 from turbokod.terminal_pane import TerminalPane
 from turbokod.tmux_session import tmux_available, tmux_kill_session
-from support import _ensure_dir, _rm_rf, _run_git, _temp_path, setup_test_env
+from support import _ensure_dir, _rm_rf, _run_git, _temp_path, _test_home, setup_test_env
 
 
 def _heap_desktop() -> Int:
@@ -632,3 +632,52 @@ def test_keychain_says_whether_it_is_locked_and_wants_a_password() raises:
     var no = _ask(desks, String("{\"id\": 2, \"op\": \"unlock_keychain\", \"password\": \"\"}"))
     assert_false(json_get_bool(no, String("ok"), True))
     assert_true("no password" in json_get_string(no, String("error")))
+
+
+def test_stats_say_how_busy_the_mac_is() raises:
+    """``stats``: the shim's sampler starts on the first request, which
+    may answer ``ready: false``, and has the CPU a second later; the
+    startup disk is there by its volume name, the busiest processes by
+    their program's name, and ``claude`` is the relay's ``limits.json``
+    as it is."""
+    var desks = List[Int]()
+    var claude_dir = join_path(_test_home(), String(".config/turbokod/claude"))
+    _ensure_dir(claude_dir)
+    var limits = join_path(claude_dir, String("limits.json"))
+    _ = delete_path(limits)
+    var before = _result(desks, String("{\"id\": 1, \"op\": \"stats\"}"))
+    assert_true(before.object_get(String("claude")).value().is_null())
+    _ = write_file(limits, String(
+        "{\"at\":1798440000,\"limits\":[{\"kind\":\"five_hour\",\"utilization\":0.25,"
+        + "\"resets_at\":1798443000,\"status\":\"allowed\"}]}"
+    ))
+    var deadline = monotonic_ms() + 5000
+    var s = _result(desks, String("{\"id\": 2, \"op\": \"stats\"}"))
+    while (
+        not json_get_bool(s, String("ready"), False)
+        or s.object_get(String("cpu")).value().is_null()
+    ) and monotonic_ms() < deadline:
+        sleep_ms(100)
+        s = _result(desks, String("{\"id\": 3, \"op\": \"stats\"}"))
+    var cpu = s.object_get(String("cpu")).value().copy()
+    assert_true(cpu.is_float() or cpu.is_int())
+    assert_true(json_get_int(s, String("cores"), 0) > 0)
+    var found_root = False
+    for ref disk in s.object_get(String("disks")).value().arr_v:
+        if json_get_string(disk, String("path")) == String("/"):
+            found_root = True
+            var total = json_get_int(disk, String("total"), 0)
+            var free = json_get_int(disk, String("free"), -1)
+            assert_true(total > 0 and free >= 0 and free <= total)
+            var name = json_get_string(disk, String("name"))
+            assert_true(len(name.as_bytes()) > 0 and name != String("/"))
+    assert_true(found_root)
+    for ref process in s.object_get(String("top")).value().arr_v:
+        var name = json_get_string(process, String("name"))
+        assert_true(len(name.as_bytes()) > 0 and not ("/" in name))
+        assert_true(json_get_int(process, String("pid"), 0) > 0)
+    var claude = s.object_get(String("claude")).value().copy()
+    assert_equal(json_get_int(claude, String("at"), 0), 1798440000)
+    var first = claude.object_get(String("limits")).value().array_at(0)
+    assert_equal(json_get_string(first, String("kind")), String("five_hour"))
+    assert_equal(json_get_int(first, String("resets_at"), 0), 1798443000)

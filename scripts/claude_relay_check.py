@@ -461,6 +461,28 @@ def check_models():
     subprocess.run([RELAY, "stop", other], check=True)
 
 
+def check_limits():
+    """The plan's limits from a `rate_limit_event` go into a file every
+    session shares, for the phone (`stats`), and not into the log."""
+    cache = os.path.join(WORK, "limits.json")
+    if os.path.exists(cache):
+        os.remove(cache)
+    session = os.path.join(WORK, "limits")
+    viewer = Viewer(session)
+    viewer.until("live")
+    viewer.say("hello")
+    events = viewer.until("result")
+    assert not [event for event in events if event["type"] == "rate_limit_event"], events
+    with open(cache) as f:
+        kept = json.load(f)
+    assert abs(kept["at"] - time.time()) < 60, kept
+    assert kept["limits"] == [
+        {"kind": "five_hour", "utilization": 0.25, "resets_at": 1798443000, "status": "allowed"},
+        {"kind": "seven_day", "utilization": 0.54, "resets_at": 1798606800, "status": "allowed"},
+    ], kept
+    check_stop(session, viewer)
+
+
 def check_stop_command():
     session = os.path.join(WORK, "stopped")
     for kill_first in (False, True):
@@ -547,6 +569,7 @@ def main():
         check_rename()
         check_follows_an_update()
         check_models()
+        check_limits()
         check_stop_command()
         check_join()
         check_orphan()

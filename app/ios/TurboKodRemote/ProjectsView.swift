@@ -116,6 +116,7 @@ struct ProjectsView: View {
     @State private var browsing = false
     @State private var creating = false
     @State private var keychain: KeychainState?
+    @State private var stats: MacStats?
     /// A project being opened on the Mac, until it shows up.
     @State private var opening: String?
     @State private var opened: ProjectInfo?
@@ -137,6 +138,7 @@ struct ProjectsView: View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
             KeychainSection(connection: connection, state: $keychain)
+            MacStatsSection(connection: connection, stats: stats)
             InboxSection(inbox: inbox, conns: [connection], showHost: false)
             Section("Open") {
                 if !loaded {
@@ -277,6 +279,7 @@ struct ProjectsView: View {
             loaded = true
             connection.showInWidget(projects)
             keychain = try? await remote.keychain()
+            stats = try? await remote.stats()
             error = nil
         } catch {
             if connection.link == .up { self.error = error.localizedDescription }

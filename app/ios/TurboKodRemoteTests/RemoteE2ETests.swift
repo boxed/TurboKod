@@ -495,6 +495,41 @@ final class RemoteE2ETests: XCTestCase {
         try await screen(NavigationStack { GitView(connection: connection, project: project.root) }, "loading-git", seconds: 1)
     }
 
+    /// `stats` as the Mac sends it, on the project list's row and its screen.
+    func testRenderMacStats() async throws {
+        let now = Int(Date().timeIntervalSince1970)
+        let json = #"{"ready": true, "cpu": 37.5, "cores": 10, "load": [3.1, 2.75, 2.5], "top": ["#
+            + #"{"pid": 489, "cpu": 157.8, "user": "_spotlight", "name": "mds_stores"},"#
+            + #" {"pid": 90774, "cpu": 99.1, "user": "boxed", "name": "mojo"}],"#
+            + #" "disks": [{"path": "/", "name": "Macintosh HD", "total": 994662584320, "free": 64424509440},"#
+            + #" {"path": "/Volumes/Backup", "name": "Backup", "total": 2000000000000, "free": 150000000000}],"#
+            + #" "claude": {"at": \#(now - 300), "limits": ["#
+            + #"{"kind": "five_hour", "utilization": 0.25, "resets_at": \#(now + 7800), "status": "allowed"},"#
+            + #" {"kind": "seven_day", "utilization": 0.54, "resets_at": \#(now + 300_000), "status": "allowed"},"#
+            + #" {"kind": "model", "utilization": 0.84, "resets_at": \#(now + 300_000), "status": "allowed"},"#
+            + #" {"kind": "seven_day_opus", "utilization": 0.97, "resets_at": \#(now - 60), "status": "rejected"}]}}"#
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let stats = try decoder.decode(MacStats.self, from: Data(json.utf8))
+        XCTAssertEqual(stats.startupDisk?.name, "Macintosh HD")
+        let limits = try XCTUnwrap(stats.claude?.limits)
+        XCTAssertEqual(limits.map(\.label), ["Current session", "Current week (all models)",
+                                             "Model-specific limit", "Current week (Opus)"])
+        // A window that has ended since: nothing used of the next one.
+        XCTAssertEqual(limits[3].used(Date()), 0)
+        XCTAssertEqual(limits[0].used(Date()), 0.25)
+        let older = try decoder.decode(MacStats.self, from: Data(#"{"ready": false, "claude": null}"#.utf8))
+        XCTAssertNil(older.cpu)
+        let connection = Connection(host: MacHost(name: "Sangha", hostname: "sangha.local", user: "u"))
+        try await screen(NavigationStack { List { MacStatsSection(connection: connection, stats: stats) } }, "mac-stats-row", seconds: 1)
+        try await screen(NavigationStack { MacStatsView(connection: connection, first: stats) }, "mac-stats", seconds: 1)
+        // The plan's limits, further down.
+        var limitsOnly = stats
+        limitsOnly.top = nil
+        limitsOnly.disks = nil
+        try await screen(NavigationStack { MacStatsView(connection: connection, first: limitsOnly) }, "mac-stats-claude", seconds: 1)
+    }
+
     func testRenderTheInbox() async throws {
         let connection = Connection(host: MacHost(name: "Sangha", hostname: "sangha.local", user: "u"))
         let blocked = ClaudeCard(hostDisplayName: "Sangha", session: ClaudeSession(
@@ -659,6 +694,16 @@ final class RemoteE2ETests: XCTestCase {
         } catch RemoteError.answer(let message) {
             XCTAssertTrue(message.contains("not open"), message)
         }
+
+        // How busy the Mac is: the CPU comes a moment after the first ask.
+        var stats = try await remote.stats()
+        for _ in 0..<30 where stats.cpu == nil {
+            try await Task.sleep(for: .milliseconds(200))
+            stats = try await remote.stats()
+        }
+        XCTAssertNotNil(stats.cpu)
+        XCTAssertNotNil(stats.startupDisk)
+        XCTAssertFalse(stats.top?.isEmpty ?? true)
 
         // The keychain's state, as the Mac app sees it (never unlocked here).
         let keychain = try await remote.keychain()

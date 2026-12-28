@@ -24,6 +24,7 @@ use std::sync::{LazyLock, Mutex};
 
 mod keychain;
 mod remote;
+mod stats;
 
 // --- Non-blocking write ---------------------------------------------------
 

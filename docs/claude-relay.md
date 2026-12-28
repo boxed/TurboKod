@@ -75,6 +75,10 @@ viewer, one JSON object a line: `say`, `answer`, `interrupt`, `model`, `mode`,
   attach gets it as a `models` event before `live`, and a change goes to
   everyone. The pickers offer the newer ones (`ChatSession.offeredModels`,
   `ClaudeView.pick_model`) and fall back to "Default" until a list is known.
+- **The plan's limits go to a file, not the log.** Claude sends a
+  `rate_limit_event` with each response; the relay keeps its usage
+  windows (`events::limits`) in `limits.json` beside the sessions,
+  `{at, limits}`, for the phone's `stats` ([remote.md](remote.md#how-busy-the-mac-is)).
 - Claude runs with `--prompt-suggestions`: after a turn it sends a
   `prompt_suggestion`, a guess at the user's next message, which the log
   keeps. Each model holds the latest (`suggestion`) until the next turn
@@ -174,7 +178,8 @@ The phone's side (`ChatScreen.swift`) is in [remote.md](remote.md).
   scripted events, and the phone on a real relay.
 
 - `scripts/claude_relay_check.py`: the relay with `tests/fixtures/fake_claude.py`
-  behind it: several viewers, races, deaths, restarts.
+  behind it: several viewers, races, deaths, restarts, the models and limits
+  files.
 - `tests/test_claude_chat.mojo`: the view from scripted events, and Desktops on
   a real relay with the fake Claude.
 - `tests/test_markdown.mojo`: the renderer and the text area.

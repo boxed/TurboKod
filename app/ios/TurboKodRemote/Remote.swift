@@ -159,6 +159,76 @@ struct KeychainState: Decodable, Equatable {
     var known: Bool
 }
 
+/// How busy the Mac is (`stats`): `ready` is false, and the rest absent,
+/// until its sampler has run once; then `cpu` is the whole machine's busy
+/// share, 0–100 (nil until a second sample). `claude` is the plan's usage
+/// limits as a Claude chat last reported them; nil before any has.
+struct MacStats: Decodable {
+    var ready: Bool
+    var cpu: Double?
+    var cores: Int?
+    var load: [Double]?
+    var top: [ProcessStat]?
+    var disks: [DiskStat]?
+    var claude: ClaudeLimits?
+
+    /// The startup disk.
+    var startupDisk: DiskStat? { disks?.first { $0.path == "/" } }
+}
+
+/// One of the busiest processes: `cpu` is a share of one core, so a busy
+/// multithreaded one goes past 100.
+struct ProcessStat: Decodable, Hashable, Identifiable {
+    var pid: Int
+    var cpu: Double
+    var user: String
+    var name: String
+    var id: Int { pid }
+}
+
+/// A volume: sizes in bytes; `free` without the purgeable space Finder
+/// counts too.
+struct DiskStat: Decodable, Hashable, Identifiable {
+    var path: String
+    var name: String
+    var total: Int64
+    var free: Int64
+    var id: String { path }
+    var used: Double { total > 0 ? Double(total - free) / Double(total) : 0 }
+}
+
+/// The plan's limits from the last Claude chat response, `at` unix seconds.
+struct ClaudeLimits: Decodable {
+    var at: Int
+    var limits: [ClaudeLimit]
+}
+
+/// `kind` is the window (`five_hour`, `seven_day`, …), or `model` for a
+/// limit some models have to themselves; `utilization` 0–1.
+struct ClaudeLimit: Decodable, Hashable {
+    var kind: String
+    var utilization: Double
+    var resetsAt: Int?
+    var status: String?
+
+    var resets: Date? { resetsAt.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
+    /// Its window has ended since it was reported: nothing is used of the new one.
+    func hasReset(_ now: Date) -> Bool { resets.map { $0 <= now } ?? false }
+    /// How much is used now, 0–1.
+    func used(_ now: Date) -> Double { hasReset(now) ? 0 : min(max(utilization, 0), 1) }
+
+    var label: String {
+        switch kind {
+        case "five_hour": return "Current session"
+        case "seven_day": return "Current week (all models)"
+        case "seven_day_opus": return "Current week (Opus)"
+        case "seven_day_sonnet": return "Current week (Sonnet)"
+        case "model": return "Model-specific limit"
+        default: return kind.replacingOccurrences(of: "_", with: " ").capitalized
+        }
+    }
+}
+
 /// A pane the Mac opened (`new_terminal`): its tmux session.
 struct NewTerminal: Decodable {
     var session: String
@@ -347,6 +417,7 @@ final class RemoteClient {
         try await request("open_project", ["path": path], as: Opened.self).root
     }
     func keychain() async throws -> KeychainState { try await request("keychain", as: KeychainState.self) }
+    func stats() async throws -> MacStats { try await request("stats", as: MacStats.self) }
     /// Unlock the Mac's login keychain, in the app's own session (where
     /// Claude and ssh-agent are); throws "wrong password" for a wrong one.
     func unlockKeychain(password: String) async throws -> KeychainState {

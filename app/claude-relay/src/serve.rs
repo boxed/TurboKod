@@ -436,6 +436,8 @@ impl Session {
                 self.pass(events::relay("refused", &[("message", response["error"].clone())]));
             }
             return;
+        } else if kind == "rate_limit_event" {
+            self.heard_limits(&event["rate_limit_info"]);
         } else if kind == "control_cancel_request" {
             self.pending.retain(|pending| *pending != id);
         } else if event["subtype"] == "init" {
@@ -495,6 +497,22 @@ impl Session {
             let _ = std::fs::rename(&temporary, &path);
         }
         self.pass(events::relay("models", &[("models", models)]));
+    }
+
+    /// The plan's usage limits, as the last response of any chat had them:
+    /// `limits.json` beside the sessions, `{at, limits}` (`events::limits`),
+    /// which the app hands the phone (`stats` in docs/remote.md). Only a
+    /// chat's Claude says; the file is as old as `at`.
+    fn heard_limits(&self, info: &Value) {
+        let Some(limits) = events::limits(info) else { return };
+        let at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        let path = self.dir.parent().unwrap_or(&self.dir).join("limits.json");
+        let temporary = path.with_extension(format!("{}", std::process::id()));
+        if std::fs::write(&temporary, json!({"at": at, "limits": limits}).to_string()).is_ok() {
+            let _ = std::fs::rename(&temporary, &path);
+        }
     }
 
     /// Remember Claude's own session id, which `--resume` takes; `/clear`

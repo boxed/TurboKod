@@ -32,6 +32,7 @@ from std.collections.list import List
 from std.collections.optional import Optional
 from std.ffi import external_call
 
+from .claude_session import claude_sessions_dir
 from .claude_view import tool_summary
 from .colors import (
     EDITOR_BG, EDITOR_FG, PANE_BG, PANE_FG,
@@ -48,7 +49,7 @@ from .git_changes import git_argv
 from .lsp import capture_command
 from .json import (
     JsonObjectWriter, JsonValue, encode_json, json_array, json_bool,
-    json_get_bool, json_get_int, json_get_string, json_int, json_object,
+    json_get_bool, json_get_int, json_get_string, json_int, json_null, json_object,
     json_str,
     parse_json,
 )
@@ -585,6 +586,33 @@ def _unlock_keychain(password: String) raises -> JsonValue:
     return _keychain()
 
 
+def _stats() raises -> JsonValue:
+    """How busy the Mac is: the shim's sampler (``tk_stats_json``, a thread
+    of its own, so this never waits on ``ps`` or a disk) gives ``{ready,
+    cpu, cores, load, top, disks}``, and ``claude`` is the plan's usage
+    limits as a chat's Claude last reported them (``limits.json``, kept
+    by the relay; null before any has). ``ready`` stays false for the
+    first request after a while without: the sampler starts then, and the
+    phone asks again."""
+    var buffer = List[UInt8](length=16384, fill=0)
+    var n = external_call["tk_stats_json", Int](buffer.unsafe_ptr(), len(buffer))
+    if n < 0:
+        buffer = List[UInt8](length=-n, fill=0)
+        n = external_call["tk_stats_json", Int](buffer.unsafe_ptr(), len(buffer))
+        if n < 0:
+            raise Error("stats: no room for the sample")
+    var object = parse_json(String(StringSpan(
+        unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=n),
+    )))
+    var claude = json_null()
+    try:
+        claude = parse_json(read_file(claude_sessions_dir() + "/limits.json"))
+    except:
+        pass
+    object.put_owned(String("claude"), claude^)
+    return object^
+
+
 def _text_json(
     editor: Editor, desktop: Desktop, path: String, open: Bool,
 ) -> JsonValue:
@@ -785,6 +813,8 @@ def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
         )
     if op == String("keychain"):
         return _keychain()
+    if op == String("stats"):
+        return _stats()
     if op == String("unlock_keychain"):
         return _unlock_keychain(json_get_string(req, String("password"), String("")))
     if op == String("claude_sessions"):
