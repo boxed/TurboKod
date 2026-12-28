@@ -128,8 +128,11 @@ final class ChatLink {
 
 struct ChatScreen: View {
     @ObservedObject var connection: Connection
-    let chat: ChatInfo
+    /// The chat shown: the one opened, until another is picked from the
+    /// switcher (a long press on the title).
+    @State private var chat: ChatInfo
     @State private var link: ChatLink
+    @State private var switching = false
     @State private var file: OpenedFile?
     @State private var ending = false
     @State private var renaming = false
@@ -144,8 +147,19 @@ struct ChatScreen: View {
 
     init(connection: Connection, chat: ChatInfo) {
         self.connection = connection
-        self.chat = chat
+        _chat = State(initialValue: chat)
         _link = State(initialValue: ChatLink(connection: connection, chat: chat))
+    }
+
+    /// Show `other` here instead: the old one is left as a list would.
+    private func switchTo(_ other: ChatInfo) {
+        switching = false
+        guard other.dir != chat.dir else { return }
+        link.hide()
+        file = nil
+        chat = other
+        link = ChatLink(connection: connection, chat: other)
+        link.show()
     }
 
     var body: some View {
@@ -156,8 +170,14 @@ struct ChatScreen: View {
                   status == 0, out.count < 32 << 20 else { return nil }
             return Data(out)
         })
+            // A new view for another chat: where it's scrolled is its own.
+            .id(chat.dir)
             .linkBanner(connection)
-            .modifier(ChatTitle(session: link.session, listed: chat.title))
+            .modifier(ChatTitle(session: link.session, listed: chat.title) { switching = true })
+            .sheet(isPresented: $switching) {
+                ChatSwitcher(connection: connection, current: chat.dir) { switchTo($0) }
+                    .presentationDetents([.medium, .large])
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 Menu {
@@ -199,10 +219,89 @@ private struct ChatTitle: ViewModifier {
     @ObservedObject var session: ChatSession
     /// What the list said, until the conversation is here.
     let listed: String
+    /// A long press on the title: the other chats.
+    let hold: () -> Void
 
     func body(content: Content) -> some View {
         let title = session.title.isEmpty ? listed : session.title
-        content.navigationTitle(title.isEmpty ? "Claude chat" : title)
+        let shown = title.isEmpty ? "Claude chat" : title
+        content
+            .navigationTitle(shown)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(shown).font(.headline).lineLimit(1)
+                        .padding(.horizontal, 8).padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                        .onLongPressGesture(minimumDuration: 0.35) {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            hold()
+                        }
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityAction(named: "Other chats") { hold() }
+                }
+            }
+    }
+}
+
+/// The Mac's chats, the ones that most want the user first (as the
+/// widget orders its projects): Claude needs you, an unseen ping, Claude
+/// working, then the rest, the ones nothing was said in last. A tap shows
+/// that one instead.
+struct ChatSwitcher: View {
+    @ObservedObject var connection: Connection
+    /// The chat shown now (its `dir`).
+    let current: String
+    let pick: (ChatInfo) -> Void
+    @State private var chats: [ChatInfo]?
+
+    /// Where `chat` goes: lower first.
+    static func rank(_ chat: ChatInfo) -> Int {
+        if chat.claude == "blocked" { return 0 }
+        if chat.unseen > 0 { return 1 }
+        if chat.claude == "working" { return 2 }
+        return chat.title.isEmpty ? 4 : 3
+    }
+
+    /// By `rank`, the Mac's order kept within one.
+    static func ordered(_ chats: [ChatInfo]) -> [ChatInfo] {
+        chats.enumerated().sorted { a, b in
+            let (ra, rb) = (rank(a.element), rank(b.element))
+            return ra != rb ? ra < rb : a.offset < b.offset
+        }.map(\.element)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let chats, chats.isEmpty {
+                    Text("No chats on this Mac.").foregroundStyle(.secondary)
+                } else if let chats {
+                    List(chats) { chat in
+                        Button { pick(chat) } label: {
+                            HStack {
+                                ChatRow(chat: chat, showProject: true)
+                                if chat.dir == current {
+                                    Image(systemName: "checkmark").foregroundStyle(.tint)
+                                        .accessibilityLabel("Shown")
+                                }
+                            }
+                        }
+                        .tint(.primary)
+                    }
+                    .listStyle(.plain)
+                } else {
+                    ProgressView()
+                }
+            }
+            .navigationTitle("Chats")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .task { await poll(every: 3) { await load() } }
+    }
+
+    private func load() async {
+        guard let remote = connection.remote else { return }
+        chats = Self.ordered(await remote.chats())
     }
 }
 

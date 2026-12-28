@@ -11265,10 +11265,54 @@ final class PlatinumChat: NSView {
         }
     }
 
+    /// Pictures decoded once, at most 2× the largest thumbnail.
+    private static let thumbnails: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 100
+        return cache
+    }()
+
+    private static func thumbnail(_ file: String) -> NSImage? {
+        let stamp = (try? FileManager.default.attributesOfItem(atPath: file)[.modificationDate] as? Date)?
+            .timeIntervalSince1970 ?? -1
+        guard stamp >= 0 else { return nil }
+        let key = "\(file)|\(stamp)" as NSString
+        if let have = thumbnails.object(forKey: key) { return have }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 600,
+        ]
+        guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: file) as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        // Pixels at the Retina scale, so a screenshot shows at its size.
+        let made = NSImage(cgImage: image, size: NSSize(width: CGFloat(image.width) / 2, height: CGFloat(image.height) / 2))
+        thumbnails.setObject(made, forKey: key)
+        return made
+    }
+
+    /// Rows a picture each, for the files at `paths` (relative ones are in
+    /// the project); a click shows the file.
+    private func pictures(_ paths: [String], indent: CGFloat) -> [Line] {
+        var out: [Line] = []
+        for path in paths {
+            let file = path.hasPrefix("/") || session.root.isEmpty ? path : (session.root as NSString).appendingPathComponent(path)
+            guard let image = Self.thumbnail(file), image.size.width > 0, image.size.height > 0 else { continue }
+            let scale = min(1, max(16, min(280, builtWidth - indent - 8)) / image.size.width, 200 / image.size.height)
+            let size = NSSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
+            if !out.isEmpty || indent == 0 { out.append(Line(row: .init(runs: [], selectable: false))) }
+            for slice in 0..<Int((size.height / 16).rounded(.up)) {
+                out.append(Line(row: .init(runs: [], indent: indent, picture: image, pictureSize: size, pictureRow: slice),
+                                action: .open(file)))
+            }
+        }
+        return out
+    }
+
     private func build(_ item: ChatItem, _ open: Bool) -> [Line] {
         switch item.kind {
         case .said: return plain([(item.text, .black)], background: Platinum.face)
-        case .text: return markdown(item.text, indent: 0)
+        case .text: return markdown(item.text, indent: 0) + pictures(ChatMarkdown.images(item.text), indent: 0)
         case .notice: return plain([(item.text, Platinum.dark)])
         case .tool: break
         }
@@ -11286,6 +11330,7 @@ final class PlatinumChat: NSView {
         }
         runs.append((ChatText.summary(item, root: session.root), Platinum.dark))
         var out = [Line(row: .init(runs: runs), action: .toggle(item.id))]
+        if let image = ChatText.image(item) { out += pictures([image], indent: 16) }
         guard open else {
             if item.state == .failed && !item.result.isEmpty {
                 out.append(Line(row: .init(runs: [(item.result.components(separatedBy: "\n")[0], Self.red)], indent: 16)))
@@ -17441,6 +17486,11 @@ final class PlatinumRows: NSView {
         var runBackgrounds: [NSColor?] = []
         /// The second column, at `detailX`; the runs are cut short of it.
         var detail: (String, NSColor)? = nil
+        /// A picture `pictureSize` big drawn over consecutive rows from its
+        /// top, this row showing its slice `pictureRow` (0 is the top).
+        var picture: NSImage? = nil
+        var pictureSize = NSSize.zero
+        var pictureRow = 0
     }
 
     static let scrollBarWidth: CGFloat = 16
@@ -17572,6 +17622,16 @@ final class PlatinumRows: NSView {
                 let detailLeft = rowRect.minX + detailX
                 Platinum.text(t, in: NSRect(x: detailLeft, y: rowRect.minY, width: rowRect.maxX - 2 - detailLeft, height: rowH),
                               font: f, color: c)
+            }
+            if let picture = row.picture {
+                let whole = NSRect(x: rowRect.minX + 6 + row.indent, y: rowRect.minY - CGFloat(row.pictureRow) * rowH,
+                                   width: row.pictureSize.width, height: row.pictureSize.height)
+                NSGraphicsContext.saveGraphicsState()
+                NSBezierPath(rect: rowRect).addClip()
+                picture.draw(in: whole, from: .zero, operation: .sourceOver, fraction: 1,
+                             respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high])
+                Platinum.outline(whole, Platinum.shadow)
+                NSGraphicsContext.restoreGraphicsState()
             }
             // An inactive window's selection is an outline.
             if isMarked(r) && (outlineCursor || !active) {

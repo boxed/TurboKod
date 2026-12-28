@@ -157,6 +157,14 @@ core's: while the item is `active` the box has the keyboard, and a click in the
 view calls `tk_desktop_chat_focus`. The draft outlives the view (a hidden
 pane, a change of look), but isn't shared with the cells or the phone.
 
+Pictures — what a `Read` of an image read (`ChatText.image`), and image files
+Claude's text links to (`ChatMarkdown.images`, relative ones in the project) —
+show as thumbnails everywhere, and a click shows the file: `ChatThumbnail` in
+`ChatView` (the phone gets the bytes over SSH), picture rows in `PlatinumChat`
+(each 16-point row draws its slice, `PlatinumRows.Row.picture`), and in the
+cells a `HOST_IMAGE` host item `ClaudeView` reserves rows for, which only the
+Swift host draws (`Canvas.host_draws_images`).
+
 The phone's side (`ChatScreen.swift`) is in [remote.md](remote.md).
 
 ## Checks
