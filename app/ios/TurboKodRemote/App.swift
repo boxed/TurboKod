@@ -1,3 +1,4 @@
+import Network
 import SwiftUI
 import UIKit
 
@@ -217,8 +218,17 @@ final class Connection: ObservableObject {
             forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
         ) { [weak self] _ in
             // Back from the background, the connection may well be gone:
-            // find out now rather than at the next heartbeat.
-            Task { @MainActor in self?.check() }
+            // find out now rather than at the next heartbeat. A link that
+            // gave up while the app wasn't looking tries again.
+            Task { @MainActor in self?.kick() }
+        }
+        NetworkWatch.start()
+        NotificationCenter.default.addObserver(forName: NetworkWatch.changed, object: nil, queue: .main) {
+            [weak self] _ in
+            // Another Wi-Fi, back online, or a VPN (Tailscale) coming up:
+            // sockets on the old path are likely dead, and a Mac that
+            // couldn't be reached may be reachable now.
+            Task { @MainActor in self?.kick() }
         }
         NotificationCenter.default.addObserver(
             forName: UIApplication.willResignActiveNotification, object: nil, queue: .main
@@ -328,24 +338,71 @@ final class Connection: ObservableObject {
         retry = Task { await retryLoop(lastReason) }
     }
 
+    /// Set by `kick` while a retry waits or is under way: the schedule
+    /// starts over, now.
+    private var kicked = false
+    /// The last retry gave up because the host key changed.
+    private var hostKeyRefused = false
+
+    /// The app came to the foreground or the network changed: a link that's
+    /// up is checked, one waiting to retry stops waiting, one that gave up
+    /// (or a first connect that failed) tries again. Not a changed host
+    /// key, which only the user can settle.
+    func kick() {
+        switch state {
+        case .ready:
+            switch link {
+            case .up: check()
+            case .retrying: kicked = true
+            case .down:
+                if !hostKeyRefused { reconnect() }
+            }
+        case .failed:
+            if started { Task { await connect() } }
+        case .connecting, .trust:
+            break
+        }
+    }
+
     private func retryLoop(_ first: String) async {
         var reason = first
         defer { retry = nil }
-        for (retryIndex, delay) in backoff.enumerated() {
-            for left in stride(from: delay, to: 0, by: -1) {
-                link = .retrying(attempt: retryIndex + 1, wait: left, reason: reason)
+        kicked = false
+        hostKeyRefused = false
+        var attempt = 0
+        while attempt < backoff.count {
+            var left = backoff[attempt]
+            while left > 0 && !kicked {
+                link = .retrying(attempt: attempt + 1, wait: left, reason: reason)
+                try? await Task.sleep(for: .seconds(1))
+                left -= 1
+            }
+            if kicked {
+                kicked = false
+                attempt = 0
+            }
+            // Attempts made in the background (a silent push woke the app,
+            // or it's about to be suspended) fail for want of a network and
+            // would use the schedule up before the user is back.
+            while UIApplication.shared.applicationState == .background {
                 try? await Task.sleep(for: .seconds(1))
             }
-            link = .retrying(attempt: retryIndex + 1, wait: 0, reason: reason)
+            link = .retrying(attempt: attempt + 1, wait: 0, reason: reason)
             do {
                 try await open()
                 return
             } catch SSHError.hostKeyChanged(let key) {
                 // Not something to retry past.
                 reason = SSHError.hostKeyChanged(key).localizedDescription
+                hostKeyRefused = true
                 break
             } catch {
                 reason = error.localizedDescription
+            }
+            attempt += 1
+            if kicked {
+                kicked = false
+                attempt = 0
             }
         }
         lastReason = reason
@@ -402,5 +459,34 @@ final class Connection: ObservableObject {
         var paneBg: Int?
         var editorBg: Int?
         var palette: [Int]?
+    }
+}
+
+/// Posts `changed` on the main queue when the phone's network changes in a
+/// way that matters to a connection: it comes back, or the interfaces it can
+/// use do (another Wi-Fi, cellular, a VPN such as Tailscale coming or
+/// going). The first report, at start, isn't a change.
+enum NetworkWatch {
+    static let changed = Notification.Name("TurboKodNetworkChanged")
+    @MainActor private static var monitor: NWPathMonitor?
+    @MainActor private static var last: String?
+
+    @MainActor static func start() {
+        guard monitor == nil else { return }
+        let m = NWPathMonitor()
+        m.pathUpdateHandler = { path in
+            let interfaces = path.availableInterfaces.map(\.name).sorted().joined(separator: ",")
+            let satisfied = path.status == .satisfied
+            DispatchQueue.main.async { seen(satisfied ? interfaces : nil) }
+        }
+        m.start(queue: DispatchQueue(label: "NetworkWatch"))
+        monitor = m
+    }
+
+    /// `interfaces`: nil while there's no network.
+    @MainActor private static func seen(_ interfaces: String?) {
+        defer { last = interfaces ?? "" }
+        guard let interfaces, let before = last, interfaces != before else { return }
+        NotificationCenter.default.post(name: changed, object: nil)
     }
 }

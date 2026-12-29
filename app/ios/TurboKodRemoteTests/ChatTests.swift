@@ -172,10 +172,10 @@ final class ChatTests: XCTestCase {
         try await tests.screen(NavigationStack { ProjectView(connection: connection, project: info) },
                                "chat-project", seconds: 3)
         try await tests.screen(NavigationStack { ProjectsView(connection: connection) }, "chat-inbox", seconds: 4) { window in
-            // "Needs you" over "Open" and what opens a project.
+            // The Mac's stats, then "Needs you" over "Open" and what opens a project.
             let list = try XCTUnwrap(tests.list(tests.navigation(window.rootViewController)?.topViewController?.view))
-            XCTAssertEqual(list.numberOfSections, 3)
-            XCTAssertEqual(list.numberOfItems(inSection: 0), 1, "the chat")
+            XCTAssertEqual(list.numberOfSections, 4)
+            XCTAssertEqual(list.numberOfItems(inSection: 1), 1, "the chat")
         }
         session.choose(session.choices[0])
         try await wait("the answer to count") { session.items.last?.text == "Behavior: allow" }

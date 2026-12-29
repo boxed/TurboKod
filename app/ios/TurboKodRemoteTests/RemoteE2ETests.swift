@@ -787,7 +787,9 @@ final class RemoteE2ETests: XCTestCase {
 
     /// The link's reconnects: a dropped connection is retried on the
     /// backoff and comes back; attempts that keep failing give up with the
-    /// reason; a changed host key gives up at once; Reconnect tries again.
+    /// reason; a kick (foreground, network change) tries again and cuts a
+    /// wait short; a changed host key gives up at once, kick or not;
+    /// Reconnect tries again.
     func testReconnectsThenGivesUp() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let pem = env["TK_E2E_KEY"], let hostKey = env["TK_E2E_HOSTKEY"],
@@ -827,18 +829,36 @@ final class RemoteE2ETests: XCTestCase {
         XCTAssertEqual(attempts, [1, 2, 3, 4])
         if case .down(let reason) = connection.link { XCTAssertTrue(reason.contains("refused"), reason) }
 
-        // Reconnect, with the right key: up again.
+        // Back in the foreground or on another network, with the right key:
+        // a link that gave up tries again by itself.
         connection.softwareKeyPEM = pem
-        connection.reconnect()
-        try await waitFor("reconnected by hand") { connection.link == .up && connection.generation == 3 }
+        connection.kick()
+        try await waitFor("reconnected by a kick") { connection.link == .up && connection.generation == 3 }
 
-        // A changed host key isn't retried past.
+        // A kick cuts a retry's wait short.
+        connection.backoff = [60]
+        connection.ssh?.close()
+        try await waitFor("waiting to retry") {
+            if case .retrying(_, let wait, _) = connection.link { return wait > 0 }; return false
+        }
+        connection.kick()
+        try await waitFor("retried at the kick") { connection.link == .up && connection.generation == 4 }
+        connection.backoff = [0, 0, 0, 0]
+
+        // A changed host key isn't retried past, not even on a kick.
         seen = []
         KnownHosts.set(host.hostPort, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEXAMPLE")
         connection.ssh?.close()
         try await waitFor("gave up on the host key") { if case .down = connection.link { return true }; return false }
+        connection.kick()
+        try await Task.sleep(for: .milliseconds(300))
         let tried = Set(seen.compactMap { if case .retrying(let a, _, _) = $0 { return a }; return nil })
         XCTAssertEqual(tried, [1])
+        if case .down = connection.link {} else { XCTFail("\(connection.link)") }
+
+        // Reconnect, the key trusted again: up again.
         KnownHosts.set(host.hostPort, hostKey)
+        connection.reconnect()
+        try await waitFor("reconnected by hand") { connection.link == .up && connection.generation == 5 }
     }
 }
