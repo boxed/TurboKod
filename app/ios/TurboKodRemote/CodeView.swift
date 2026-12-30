@@ -21,7 +21,7 @@ struct CodeScreen: View {
     @State private var file: FileText?
     @State private var doc: EditorDoc?
     @State private var error: String?
-    @State private var wrap: Bool?
+    @ObservedObject private var settings = PhoneSettings.shared
     @State private var editors: [EditorInfo] = []
     /// Bumped to put the Mac's cursor at the golden-ratio line again.
     @State private var jump = 0
@@ -65,12 +65,14 @@ struct CodeScreen: View {
             if tabs.count > 1 { tabStrip }
             ZStack(alignment: .bottom) {
                 if let doc, let file {
-                    CodeGrid(doc: doc, view: file.view, wrap: wrap ?? true,
+                    CodeGrid(doc: doc, view: settings.view(file.view),
                              line: following ? (macTop ?? 0)
                                 : shown == nil ? (row ?? (file.open ? file.row : 0)) : (file.open ? file.row : 0),
                              jumpTo: following ? macTop.map { (jump, $0) } : jump == 0 ? nil : (jump, macCursor ?? 0),
-                             atTop: following, redraw: redraw,
-                             bg: connection.editorBg, swipe: { step($0) }, onLine: { offer.line($0) })
+                             atTop: following, redraw: redraw, family: settings.codeFont,
+                             palette: EditorCore.shared.paletteVersion, bg: EditorCore.shared.editorBg,
+                             path: file.path, project: project,
+                             swipe: { step($0) }, onLine: { offer.line($0) })
                         .ignoresSafeArea(edges: .bottom)
                 } else if let error {
                     Text(error).foregroundStyle(.red).padding().frame(maxHeight: .infinity)
@@ -106,9 +108,7 @@ struct CodeScreen: View {
                     .foregroundStyle(following ? Color.green : Color.primary)
             }
             .accessibilityLabel(following ? "Stop following the Mac" : "Follow the Mac")
-            Button { wrap = !(wrap ?? true) } label: {
-                Image(systemName: wrap ?? true ? "text.alignleft" : "arrow.left.and.right.text.vertical")
-            }
+            viewMenu
             Button { Task { await load(fresh: true) } } label: { Image(systemName: "arrow.clockwise") }
         }
         .task {
@@ -121,7 +121,40 @@ struct CodeScreen: View {
             guard let p, let file else { return }
             offer.show(file: p, line: file.open ? file.row : 0, host: connection.hello?.hostname ?? connection.host.hostname)
         }
-        .onDisappear { offer.stop() }
+        // Following is watching the Mac's screen: don't let the phone's lock.
+        .onChange(of: following) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
+        .onDisappear {
+            offer.stop()
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+    }
+
+    /// How the code is shown: the phone's choices (`PhoneSettings`), also
+    /// in Settings, each of which can be left to the Mac.
+    private var viewMenu: some View {
+        Menu {
+            Section("Wrap") {
+                Picker("Wrap", selection: $settings.wrap) {
+                    ForEach(PhoneSettings.Wrap.allCases) { Text($0.label(mac: file?.view.wrapMode)).tag($0) }
+                }
+                .pickerStyle(.inline)
+            }
+            Section("Line numbers") {
+                Picker("Line numbers", selection: $settings.lineNumbers) {
+                    ForEach(PhoneSettings.LineNumbers.allCases) { Text($0.label(mac: file?.view.lineNumbers)).tag($0) }
+                }
+                .pickerStyle(.inline)
+            }
+            Picker("Font", selection: $settings.codeFont) {
+                ForEach(CellFamily.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.menu)
+            ThemePicker(theme: $settings.theme, macName: connection.macThemeName)
+                .pickerStyle(.menu)
+        } label: {
+            Image(systemName: "textformat")
+        }
+        .accessibilityLabel("View options")
     }
 
     private var tabStrip: some View {
@@ -188,7 +221,6 @@ struct CodeScreen: View {
                     }.value
                     guard following else { return }
                     d.follow(anchorRow: f.anchorRow ?? 0, anchorCol: f.anchorCol ?? 0, row: f.row ?? 0, col: f.col ?? 0)
-                    if wrap == nil { wrap = text.view.wrapMode != 0 }
                     have = (f.path, f.change ?? -1)
                     cache[f.path] = (text, d)
                     shown = f.path
@@ -225,7 +257,6 @@ struct CodeScreen: View {
                 return d
             }.value
             guard want == current else { return }  // another tab meanwhile
-            if wrap == nil { wrap = f.view.wrapMode != 0 }
             cache[f.path] = (f, d)
             if shown != nil { shown = f.path }
             file = f
@@ -355,8 +386,8 @@ private struct ZoomableImage: UIViewRepresentable {
 
 struct CodeGrid: UIViewRepresentable {
     let doc: EditorDoc
+    /// The settings to lay it out with (`PhoneSettings.view`).
     let view: ViewSettings
-    let wrap: Bool
     /// The buffer line to show at the golden-ratio line when `doc` arrives.
     let line: Int
     /// A request (numbered, so each is done once) to show a line there.
@@ -366,7 +397,14 @@ struct CodeGrid: UIViewRepresentable {
     var atTop = false
     /// Bumped when the doc changed under the view (its selection).
     var redraw = 0
+    var family: CellFamily = PhoneSettings.shared.codeFont
+    /// `EditorCore.paletteVersion`: a new theme repaints.
+    var palette = 0
     let bg: UInt32
+    /// The file, absolute on the Mac, and its project: a long press on a
+    /// line number copies `path:line`. nil: no such menu.
+    var path: String?
+    var project: String?
     /// A sideways swipe: 1 for the next file, -1 for the previous.
     var swipe: (Int) -> Void = { _ in }
     /// The buffer line at the golden-ratio line, as the view scrolls.
@@ -379,9 +417,13 @@ struct CodeGrid: UIViewRepresentable {
         v.onSwipe = swipe
         v.onLine = onLine
         v.atTop = atTop
-        v.show(doc, view: view, wrap: wrap, line: line)
-        if redraw != v.redrawn {
+        v.path = path
+        v.project = project
+        v.setFamily(family)
+        v.show(doc, view: view, line: line)
+        if redraw != v.redrawn || palette != v.palette {
             v.redrawn = redraw
+            v.palette = palette
             v.repaint()
         }
         if let (n, line) = jumpTo, n != v.jumped {
@@ -398,11 +440,15 @@ final class CodeGridView: UIScrollView {
     private let canvas = CodeCanvas()
     private var doc: EditorDoc?
     private var view: ViewSettings?
-    private var wrap = true
+    private var wrap: Bool { (view?.wrapMode ?? 1) != 0 }
     private var cols = 0
     private var pendingLine: Int?
-    private var pinchStart = 0
-    private static let faceKey = "codeCellPx"
+    private var pinchStart = CellFace(px: CellFace.defaultPx)
+    var palette = 0
+    var path: String?
+    var project: String?
+    /// The buffer line whose number was long-pressed, for the menu.
+    private var gutterLine: Int?
     var onSwipe: (Int) -> Void = { _ in }
     var onLine: (Int) -> Void = { _ in }
     private var lineReported = -1
@@ -420,8 +466,7 @@ final class CodeGridView: UIScrollView {
         indicatorStyle = .white
         canvas.isUserInteractionEnabled = false
         addSubview(canvas)
-        let saved = UserDefaults.standard.integer(forKey: Self.faceKey)
-        canvas.setFace(px: saved > 0 ? saved : CellFace.defaultPx)
+        canvas.face = CellFace.saved(.code, family: PhoneSettings.shared.codeFont)
         addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))
         // Selecting is the editor's own mouse handling (`EditorDoc.touch`):
         // a long press is the button held, then dragged; two and three taps
@@ -459,7 +504,15 @@ final class CodeGridView: UIScrollView {
         setContentOffset(CGPoint(x: -adjustedContentInset.left, y: clampY(y)), animated: animated)
     }
 
-    private lazy var editMenu = UIEditMenuInteraction(delegate: nil)
+    private lazy var editMenu = UIEditMenuInteraction(delegate: self)
+
+    /// Draw in another font, at the size last pinched to in it.
+    func setFamily(_ family: CellFamily) {
+        guard family != canvas.face.family else { return }
+        let keep = topLine()
+        canvas.face = CellFace.saved(.code, family: family)
+        relayout(keeping: keep)
+    }
 
     /// The cell under `p` (content coordinates): visual row, column.
     private func cellAt(_ point: CGPoint) -> (row: Int, x: Int) {
@@ -469,6 +522,19 @@ final class CodeGridView: UIScrollView {
     @objc private func pressed(_ g: UILongPressGestureRecognizer) {
         guard let doc else { return }
         var point = g.location(in: self)
+        if g.state == .began {
+            gutterLine = nil
+            let c = cellAt(point)
+            // On a line number: a menu to copy where it is, no selecting.
+            if path != nil, c.x < doc.gutter, c.row >= 0, c.row < doc.rows, doc.line(ofRow: c.row) >= 0 {
+                gutterLine = doc.line(ofRow: c.row)
+                editMenu.dismissMenu()
+                becomeFirstResponder()
+                editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point))
+                return
+            }
+        }
+        if gutterLine != nil { return }
         switch g.state {
         case .began:
             editMenu.dismissMenu()
@@ -512,6 +578,7 @@ final class CodeGridView: UIScrollView {
 
     private func showMenu(at point: CGPoint) {
         guard doc?.selection != nil else { return }
+        gutterLine = nil
         becomeFirstResponder()
         editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point))
     }
@@ -541,15 +608,14 @@ final class CodeGridView: UIScrollView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ doc: EditorDoc, view: ViewSettings, wrap: Bool, line: Int) {
+    func show(_ doc: EditorDoc, view: ViewSettings, line: Int) {
         let newDoc = doc !== self.doc
-        guard newDoc || wrap != self.wrap else { return }
+        guard newDoc || view != self.view else { return }
         let keep = newDoc ? nil : topLine()
         self.doc = doc
         self.view = view
-        self.wrap = wrap
         canvas.doc = doc
-        doc.setView(view, wrap: wrap)
+        doc.setView(view)
         if newDoc { pendingLine = line }
         cols = 0
         relayout(keeping: keep)
@@ -612,19 +678,42 @@ final class CodeGridView: UIScrollView {
     @objc private func pinched(_ g: UIPinchGestureRecognizer) {
         switch g.state {
         case .began:
-            pinchStart = canvas.face.px
+            pinchStart = canvas.face
         case .changed:
-            let px = CellFace.snapped(CGFloat(pinchStart) * g.scale)
-            if px != canvas.face.px {
+            let face = pinchStart.scaled(g.scale)
+            if face != canvas.face {
                 let keep = topLine()
-                canvas.setFace(px: px)
+                canvas.face = face
                 relayout(keeping: keep)
             }
         case .ended:
-            UserDefaults.standard.set(canvas.face.px, forKey: Self.faceKey)
+            canvas.face.save(.code)
         default:
             break
         }
+    }
+}
+
+extension CodeGridView: UIEditMenuInteractionDelegate {
+    /// On a line number, copying where it is: relative to the project (what
+    /// a terminal there or a chat takes) or absolute. Elsewhere Copy and
+    /// Select All, from the responder chain.
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
+                             suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard let line = gutterLine, let path else { return UIMenu(children: suggestedActions) }
+        return UIMenu(children: Self.references(path: path, project: project, line: line).map { text in
+            UIAction(title: "Copy \(text)") { _ in UIPasteboard.general.string = text }
+        })
+    }
+
+    /// `path:line` (1-based), relative to `project` when it's inside it,
+    /// then absolute.
+    static func references(path: String, project: String?, line: Int) -> [String] {
+        var places = [path]
+        if let project, path.hasPrefix(project.hasSuffix("/") ? project : project + "/") {
+            places.insert(String(path.dropFirst(project.count).drop { $0 == "/" }), at: 0)
+        }
+        return places.map { "\($0):\(line + 1)" }
     }
 }
 
@@ -642,14 +731,9 @@ extension CodeGridView: UIGestureRecognizerDelegate {
 /// Draws the rows of an `EditorDoc` under the scroll offset it's placed at.
 final class CodeCanvas: UIView {
     var doc: EditorDoc?
-    /// The Mac's VGA font, at the size pinched to.
-    private(set) var face = CellFace(px: CellFace.defaultPx)
+    /// The font chosen (`PhoneSettings.codeFont`), at the size pinched to.
+    var face = CellFace(px: CellFace.defaultPx) { didSet { setNeedsDisplay() } }
     var cell: CGSize { face.cell }
-
-    func setFace(px: Int) {
-        face = CellFace(px: px)
-        setNeedsDisplay()
-    }
 
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }

@@ -10,16 +10,18 @@ import UIKit
 /// Mac does on a Retina screen; an odd multiple of 16 draws the original
 /// pixels at 16 px and scales them up by a whole number, unsmoothed.
 ///
-/// Or (`init(points:)`, the terminal's) the system's monospaced font, drawn
-/// smoothed in a cell no bigger than its line: a third more columns and
-/// rows than the VGA font at its default size, and every size is drawable.
+/// Or (`init(points:family:)`, the terminal's by default) a monospaced font
+/// iOS has, drawn smoothed in a cell no bigger than its line: SF Mono gives a
+/// third more columns and rows than the VGA font at its default size, and
+/// every size is drawable.
 struct CellFace: Equatable {
     /// Cell height in device pixels.
     let px: Int
     /// The cell, in points.
     let cell: CGSize
-    /// The system font's size; nil for the VGA font.
+    /// The smoothed font's size; nil for the VGA font.
     let points: CGFloat?
+    let family: CellFamily
 
     static let pointSizes: ClosedRange<CGFloat> = 6...24
     static let defaultPoints: CGFloat = 10
@@ -44,15 +46,18 @@ struct CellFace: Equatable {
         let p = Self.sizes.min { abs($0 - px) < abs($1 - px) } ?? Self.defaultPx
         self.px = p
         points = nil
+        family = .vga
         let h = CGFloat(p) / Self.scale
         cell = CGSize(width: h / 2, height: h)
     }
 
-    /// The system's monospaced font at `points`, to the nearest half point.
-    init(points: CGFloat) {
+    /// A smoothed monospaced font at `points`, to the nearest half point
+    /// (SF Mono for `.vga`, which has no such sizes).
+    init(points: CGFloat, family: CellFamily = .sfMono) {
         let size = min(max((points * 2).rounded() / 2, Self.pointSizes.lowerBound), Self.pointSizes.upperBound)
         self.points = size
-        let font = Self.systemFont(size)
+        self.family = family == .vga ? .sfMono : family
+        let font = Self.textFont(self.family, size)
         let advance = ("0" as NSString).size(withAttributes: [.font: font]).width
         // Whole device pixels, so cells' backgrounds meet; the width rounded
         // down, so a box's lines do too.
@@ -60,10 +65,41 @@ struct CellFace: Equatable {
         cell = CGSize(width: max((advance * Self.scale).rounded(.down), 1) / Self.scale, height: CGFloat(px) / Self.scale)
     }
 
-    private static func systemFont(_ points: CGFloat) -> UIFont { .monospacedSystemFont(ofSize: points, weight: .regular) }
+    private static func textFont(_ family: CellFamily, _ points: CGFloat) -> UIFont {
+        family.postScriptName.flatMap { UIFont(name: $0, size: points) }
+            ?? .monospacedSystemFont(ofSize: points, weight: .regular)
+    }
 
     /// The font its cells are drawn in.
-    var font: UIFont { points.map(Self.systemFont) ?? Self.font(points: cell.height) }
+    var font: UIFont { points.map { Self.textFont(family, $0) } ?? Self.font(points: cell.height) }
+
+    /// `scale` times this face, as a pinch makes it: the VGA font's nearest
+    /// sharp size, another's nearest half point.
+    func scaled(_ scale: CGFloat) -> CellFace {
+        if let points { return CellFace(points: points * scale, family: family) }
+        return CellFace(px: Self.snapped(CGFloat(px) * scale))
+    }
+
+    /// The face `area` was last pinched to in `family`. The VGA font keeps
+    /// its size apart from the others, which share one in points.
+    static func saved(_ area: CellArea, family: CellFamily) -> CellFace {
+        let defaults = UserDefaults.standard
+        if family == .vga {
+            let px = defaults.integer(forKey: area.pxKey)
+            return CellFace(px: px > 0 ? px : defaultPx)
+        }
+        let points = defaults.double(forKey: area.pointsKey)
+        return CellFace(points: points > 0 ? points : defaultPoints, family: family)
+    }
+
+    /// Remember this face's size for `area`.
+    func save(_ area: CellArea) {
+        if let points {
+            UserDefaults.standard.set(Double(points), forKey: area.pointsKey)
+        } else {
+            UserDefaults.standard.set(px, forKey: area.pxKey)
+        }
+    }
 
     /// The size nearest `px` that `sizes` offers.
     static func snapped(_ px: CGFloat) -> Int {
@@ -79,6 +115,40 @@ struct CellFace: Equatable {
         return UIFont(name: postScriptName, size: points)
             ?? .monospacedSystemFont(ofSize: points * 0.8, weight: .regular)
     }
+}
+
+/// The fonts a cell grid can be drawn in: the Mac's VGA font (bundled) and
+/// the monospaced fonts every iPhone has.
+enum CellFamily: String, CaseIterable, Identifiable {
+    case vga, sfMono, menlo, courier
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .vga: "IBM VGA"
+        case .sfMono: "SF Mono"
+        case .menlo: "Menlo"
+        case .courier: "Courier New"
+        }
+    }
+
+    /// nil: the VGA font (`CellFace.font(points:)`) or the system's.
+    var postScriptName: String? {
+        switch self {
+        case .vga, .sfMono: nil
+        case .menlo: "Menlo-Regular"
+        case .courier: "CourierNewPSMT"
+        }
+    }
+}
+
+/// Where a grid of cells is drawn: each has its font and remembers its size.
+enum CellArea {
+    case code, terminal
+
+    var pxKey: String { self == .code ? "codeCellPx" : "terminalCellPx" }
+    var pointsKey: String { self == .code ? "codeFontPoints" : "terminalFontPoints" }
 }
 
 /// One cell to draw.

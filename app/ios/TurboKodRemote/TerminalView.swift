@@ -52,11 +52,11 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     var onResize: (Int, Int) -> Void = { _, _ in }
     var onTitle: (String) -> Void = { _ in }
 
-    /// The system's monospaced font, at the size pinched to (remembered).
+    /// The font chosen (`PhoneSettings.terminalFont`), at the size pinched
+    /// to (remembered).
     private(set) var face = CellFace(points: CellFace.defaultPoints)
     private var cell: CGSize { face.cell }
-    private var pinchStart: CGFloat = 0
-    private static let faceKey = "terminalFontPoints"
+    private var pinchStart = CellFace(points: CellFace.defaultPoints)
     private var scrollCarry: CGFloat = 0
     private var lastTitle = ""
     /// Ctrl and Alt from the key bar: on for the next key, or locked on.
@@ -71,8 +71,7 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         super.init(frame: frame)
         isOpaque = true
         contentMode = .redraw
-        let saved = UserDefaults.standard.double(forKey: Self.faceKey)
-        setFace(CellFace(points: saved > 0 ? saved : CellFace.defaultPoints))
+        setFace(CellFace.saved(.terminal, family: PhoneSettings.shared.terminalFont))
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
         addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:))))
         addInteraction(editMenu)
@@ -88,6 +87,11 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         face = newFace
         setNeedsLayout()
         setNeedsDisplay()
+    }
+
+    /// Draw in another font, at the size last pinched to in it.
+    func setFamily(_ family: CellFamily) {
+        if family != face.family { setFace(CellFace.saved(.terminal, family: family)) }
     }
 
     /// Program output arrived.
@@ -522,12 +526,12 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     @objc private func pinched(_ g: UIPinchGestureRecognizer) {
         switch g.state {
         case .began:
-            pinchStart = face.points ?? CellFace.defaultPoints
+            pinchStart = face
         case .changed:
-            let pinched = CellFace(points: pinchStart * g.scale)
+            let pinched = pinchStart.scaled(g.scale)
             if pinched != face { setFace(pinched) }
         case .ended:
-            UserDefaults.standard.set(Double(face.points ?? CellFace.defaultPoints), forKey: Self.faceKey)
+            face.save(.terminal)
         default:
             break
         }
@@ -851,6 +855,15 @@ final class TerminalController: UIViewController {
         attach()
     }
 
+    /// The theme or the font changed (Settings, or the code view's menu).
+    func restyle(family: CellFamily) {
+        canvas.setFamily(family)
+        if canvas.palette.bg != palette.bg || canvas.palette.ansi != palette.ansi || canvas.palette.fg != palette.fg {
+            canvas.palette = palette
+            view.backgroundColor = UIColor(rgb: palette.bg)
+        }
+    }
+
     /// The link changed: after a reconnect, attach on the new connection.
     func linkChanged() {
         guard connection.generation != attachedOn else { return }
@@ -915,6 +928,7 @@ func shq(_ text: String) -> String {
 
 struct TerminalScreen: UIViewControllerRepresentable {
     @ObservedObject var connection: Connection
+    @ObservedObject private var settings = PhoneSettings.shared
     let terminal: TerminalInfo
 
     func makeUIViewController(context: Context) -> TerminalController {
@@ -923,5 +937,6 @@ struct TerminalScreen: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: TerminalController, context: Context) {
         controller.linkChanged()
+        controller.restyle(family: settings.terminalFont)
     }
 }

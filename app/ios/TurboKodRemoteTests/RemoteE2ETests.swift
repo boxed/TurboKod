@@ -629,7 +629,9 @@ final class RemoteE2ETests: XCTestCase {
         XCTAssertEqual(theme.palette.count, 256)
         EditorCore.shared.setPalette(theme.palette.map { UInt32($0) })
         let doc = EditorDoc(text: file.text, path: file.path)
-        doc.setView(file.view, wrap: true)
+        var wrapped = file.view
+        if wrapped.wrapMode == 0 { wrapped.wrapMode = 1 }
+        doc.setView(wrapped)
         doc.layout(cols: 40)
         XCTAssertGreaterThanOrEqual(doc.rows, 2)
 
@@ -776,7 +778,7 @@ final class RemoteE2ETests: XCTestCase {
         let grid = CodeGridView()
         grid.frame = CGRect(x: 0, y: 0, width: 390, height: 160)
         grid.backgroundColor = UIColor(rgb: UInt32(theme.editorBg))
-        grid.show(doc, view: file.view, wrap: true, line: 0)
+        grid.show(doc, view: wrapped, line: 0)
         grid.layoutIfNeeded()
         try snapshot(grid, "code")
 

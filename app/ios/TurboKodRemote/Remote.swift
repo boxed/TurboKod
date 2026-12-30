@@ -248,7 +248,7 @@ struct Entry: Decodable, Identifiable, Hashable {
 }
 
 /// The Mac's view settings a file is laid out with (`read`'s `view`).
-struct ViewSettings: Decodable {
+struct ViewSettings: Decodable, Equatable {
     var wrapMode: Int
     var lineNumbers: Bool
     var smartWrapCommaThreshold: Int

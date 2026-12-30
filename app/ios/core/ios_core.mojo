@@ -24,6 +24,7 @@ from turbokod.geometry import Point, Rect
 from turbokod.highlight import GrammarRegistry
 from turbokod.spell import Speller
 from turbokod.string_utils import string_from_address
+from turbokod.theme import built_in_themes, default_theme_name, theme_by_name
 
 
 comptime _MAX_ROWS = 400_000
@@ -38,9 +39,8 @@ struct Core(Movable):
     def __init__(out self):
         self.registry = GrammarRegistry()
         self.speller = Speller()
-        self.palette = List[UInt32]()
-        for _ in range(256):
-            self.palette.append(UInt32(0))
+        # The Mac's default theme until a Mac (or the phone's choice) says.
+        self.palette = theme_by_name(default_theme_name()).palette.copy()
 
 
 struct Doc(Movable):
@@ -91,6 +91,42 @@ def tk_ios_core_set_palette(core: Int, rgb_ptr: Int, n: Int) abi("C"):
     var p = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=rgb_ptr)
     for slot in range(min(n, 256)):
         _core(core)[].palette[slot] = p.unsafe_offset(slot)[]
+
+
+@export
+def tk_ios_theme_count() abi("C") -> Int:
+    """How many themes the Mac ships (``built_in_themes``): the phone can
+    draw in any of them, not only the one the Mac has picked."""
+    return len(built_in_themes())
+
+
+@export
+def tk_ios_theme_name(index: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+    """Theme ``index``'s name: its length in bytes, copied to ``out_ptr``
+    when it fits in ``cap``; 0 past the list."""
+    var themes = built_in_themes()
+    if index < 0 or index >= len(themes):
+        return 0
+    var bytes = themes[index].name.as_bytes()
+    if len(bytes) <= cap:
+        var out = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
+        for offset in range(len(bytes)):
+            out.unsafe_offset(offset)[] = bytes[offset]
+    return len(bytes)
+
+
+@export
+def tk_ios_theme_palette(index: Int, out_ptr: Int) abi("C") -> Int:
+    """Theme ``index``'s 256 colors as ``0xRRGGBB``, into ``out_ptr``
+    (room for 256); the count written, 0 past the list."""
+    var themes = built_in_themes()
+    if index < 0 or index >= len(themes):
+        return 0
+    var out = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
+    ref palette = themes[index].palette
+    for slot in range(len(palette)):
+        out.unsafe_offset(slot)[] = palette[slot]
+    return len(palette)
 
 
 @export
@@ -214,6 +250,12 @@ def tk_ios_doc_layout(doc: Int, cols: Int) abi("C") -> Int:
 def tk_ios_doc_width(doc: Int) abi("C") -> Int:
     """Cells per row of the last layout."""
     return _doc(doc)[].width if doc != 0 else 0
+
+
+@export
+def tk_ios_doc_gutter(doc: Int) abi("C") -> Int:
+    """Cells the left gutter (line numbers, marks) takes on each row."""
+    return _doc(doc)[].ed._gutters().total() if doc != 0 else 0
 
 
 @export

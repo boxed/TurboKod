@@ -230,6 +230,7 @@ struct GitView: View {
 /// the diff grammar, as the Mac colors one.
 struct DiffScreen: View {
     @ObservedObject var connection: Connection
+    @ObservedObject private var settings = PhoneSettings.shared
     let title: String
     let command: String
     @State private var doc: EditorDoc?
@@ -242,7 +243,8 @@ struct DiffScreen: View {
     var body: some View {
         Group {
             if let doc {
-                CodeGrid(doc: doc, view: Self.view, wrap: false, line: 0, jumpTo: nil, bg: connection.editorBg)
+                CodeGrid(doc: doc, view: Self.view, line: 0, jumpTo: nil, family: settings.codeFont,
+                         palette: EditorCore.shared.paletteVersion, bg: EditorCore.shared.editorBg)
                     .ignoresSafeArea(edges: .bottom)
             } else if empty {
                 Text("No differences.").foregroundStyle(.secondary)

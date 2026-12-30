@@ -1,3 +1,4 @@
+import Combine
 import Network
 import SwiftUI
 import UIKit
@@ -181,9 +182,15 @@ final class Connection: ObservableObject {
     private(set) var ssh: SSHConnection?
     private(set) var remote: RemoteClient?
     private(set) var hello: Hello?
-    private(set) var palette = TermPalette.fallback
+    /// The terminals' colors: the phone's theme (`PhoneSettings.theme`) or
+    /// the Mac's.
+    @Published private(set) var palette = TermPalette.fallback
     /// The theme's editor background, for what's around the code.
-    private(set) var editorBg: UInt32 = 0x0000AA
+    @Published private(set) var editorBg: UInt32 = 0x0000AA
+    /// The Mac's theme (`theme`): its 256 colors, its name.
+    private var macPalette: [UInt32]?
+    private(set) var macThemeName: String?
+    private var themeWatch: AnyCancellable?
 
     /// The link once connected: a drop is retried on `backoff`, then given
     /// up on until the user asks (`LinkBanner` shows it).
@@ -214,6 +221,10 @@ final class Connection: ObservableObject {
 
     init(host: MacHost) {
         self.host = host
+        // `$theme` sends the new name before the property has it.
+        themeWatch = PhoneSettings.shared.$theme.dropFirst().sink { [weak self] name in
+            self?.applyTheme(name)
+        }
         NotificationCenter.default.addObserver(
             forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -299,11 +310,11 @@ final class Connection: ObservableObject {
         if let t = try? await remote.request("theme", as: Theme.self), let ansi = t.ansi, ansi.count == 16 {
             palette = TermPalette(ansi: ansi.map { UInt32($0) }, fg: UInt32(t.paneFg ?? 0xAAAAAA),
                                   bg: UInt32(t.paneBg ?? 0))
-            if let all = t.palette, all.count == 256 {
-                EditorCore.shared.setPalette(all.map { UInt32($0) })
-            }
+            if let all = t.palette, all.count == 256 { macPalette = all.map { UInt32($0) } }
+            macThemeName = t.name
             editorBg = UInt32(t.editorBg ?? 0x0000AA)
         }
+        applyTheme()
         remote.onClose = { [weak self, weak remote] in
             guard let self, let remote, self.remote === remote else { return }
             self.dropped(remote.closeReason)
@@ -453,7 +464,19 @@ final class Connection: ObservableObject {
         await connect()
     }
 
+    /// Draw in the phone's theme `name`, or with none (or one it hasn't
+    /// got) the Mac's. Terminals take the ANSI 16 and the pane colors from
+    /// the palette, as the Mac's `theme` answer does.
+    private func applyTheme(_ name: String? = nil) {
+        let name = name ?? PhoneSettings.shared.theme
+        guard let all = EditorCore.shared.themePalette(named: name) ?? macPalette else { return }
+        palette = TermPalette(ansi: Array(all[0..<16]), fg: all[26], bg: all[25])
+        editorBg = all[16]
+        EditorCore.shared.setPalette(all)
+    }
+
     private struct Theme: Decodable {
+        var name: String?
         var ansi: [Int]?
         var paneFg: Int?
         var paneBg: Int?

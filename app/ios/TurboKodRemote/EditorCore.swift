@@ -15,13 +15,48 @@ final class EditorCore: @unchecked Sendable {
             FileManager.default.changeCurrentDirectoryPath(res)
         }
         handle = tk_ios_core_new()
+        var out = [UInt32](repeating: 0, count: 256)
+        // The default theme's, as the core starts with.
+        _ = out.withUnsafeMutableBufferPointer { tk_ios_theme_palette(0, $0.baseAddress) }
+        palette = out
     }
 
-    /// The theme's 256 colors (`theme`'s `palette`).
+    /// The colors docs paint in: the Mac's default theme until `setPalette`.
+    private(set) var palette: [UInt32]
+    /// Bumped by every `setPalette`, for views to repaint on.
+    private(set) var paletteVersion = 0
+    /// The editor's background in `palette`.
+    var editorBg: UInt32 { palette.count > 16 ? palette[16] : 0x0000AA }
+
+    /// The theme's 256 colors (`theme`'s `palette`, or one of `themeNames`).
     func setPalette(_ rgb: [UInt32]) {
         lock.lock()
         defer { lock.unlock() }
+        guard rgb.count == 256, rgb != palette else { return }
         rgb.withUnsafeBufferPointer { tk_ios_core_set_palette(handle, $0.baseAddress, Int64($0.count)) }
+        palette = rgb
+        paletteVersion += 1
+    }
+
+    /// The themes the Mac ships, in its Settings' order.
+    private(set) lazy var themeNames: [String] = {
+        lock.lock()
+        defer { lock.unlock() }
+        return (0..<Int(tk_ios_theme_count())).map { index in
+            var buf = [UInt8](repeating: 0, count: 128)
+            let n = buf.withUnsafeMutableBufferPointer { tk_ios_theme_name(Int64(index), $0.baseAddress, 128) }
+            return String(decoding: buf.prefix(Int(min(n, 128))), as: UTF8.self)
+        }
+    }()
+
+    /// The theme by that name's 256 colors; nil for a name it hasn't got.
+    func themePalette(named name: String) -> [UInt32]? {
+        guard let index = themeNames.firstIndex(of: name) else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        var out = [UInt32](repeating: 0, count: 256)
+        let n = out.withUnsafeMutableBufferPointer { tk_ios_theme_palette(Int64(index), $0.baseAddress) }
+        return n == 256 ? out : nil
     }
 }
 
@@ -65,13 +100,12 @@ final class EditorDoc: @unchecked Sendable {
         tk_ios_doc_no_spelling(handle)
     }
 
-    /// The Mac's settings; `wrap` off overrides its wrap mode with none,
-    /// on with its mode (soft if the Mac doesn't wrap).
-    func setView(_ v: ViewSettings, wrap: Bool) {
+    /// The view settings: the Mac's, with the phone's choices over them
+    /// (`PhoneSettings.view`).
+    func setView(_ v: ViewSettings) {
         core.lock.lock()
         defer { core.lock.unlock() }
-        let mode = wrap ? (v.wrapMode != 0 ? v.wrapMode : 1) : 0
-        tk_ios_doc_set_view(handle, Int64(mode), v.lineNumbers ? 1 : 0, Int64(v.smartWrapCommaThreshold),
+        tk_ios_doc_set_view(handle, Int64(v.wrapMode), v.lineNumbers ? 1 : 0, Int64(v.smartWrapCommaThreshold),
                             v.compressKwargs ? 1 : 0, Int64(v.indentSize))
     }
 
@@ -100,6 +134,13 @@ final class EditorDoc: @unchecked Sendable {
         defer { core.lock.unlock() }
         rows = Int(tk_ios_doc_layout(handle, Int64(cols)))
         width = Int(tk_ios_doc_width(handle))
+    }
+
+    /// Cells the line numbers and marks take on the left of every row.
+    var gutter: Int {
+        core.lock.lock()
+        defer { core.lock.unlock() }
+        return Int(tk_ios_doc_gutter(handle))
     }
 
     func row(ofLine line: Int) -> Int {
