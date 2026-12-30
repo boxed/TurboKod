@@ -10,9 +10,10 @@ Shared fixtures live in ``tests/support.mojo`` and
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
 from turbokod.canvas import (
-    Canvas, HOST_HSCROLL, HOST_SURFACE_MAIN, HOST_SURFACE_SETTINGS,
-    HOST_VSCROLL, SCALE_ONE,
+    Canvas, HOST_HSCROLL, HOST_IMAGE, HOST_SURFACE_MAIN, HOST_SURFACE_SETTINGS,
+    HOST_VSCROLL, HostItem, SCALE_ONE,
 )
+from turbokod.cell import Cell
 from turbokod.cell import FONT_TERMINAL, FONT_UI
 from turbokod.colors import Attr, BLACK, BLUE, WHITE, default_attr
 from turbokod.grid_frame import GridFrame
@@ -166,6 +167,85 @@ def test_grid_frame_begins_cleared_to_the_background() raises:
         assert_equal(cell.glyph, String(" "))
         assert_true(cell.attr == bg)
         assert_equal(cell.font, FONT_TERMINAL)
+
+
+def _picture(x: Int, y: Int, w: Int, h: Int) -> HostItem:
+    """A ``HOST_IMAGE`` over cells ``x, y`` .. ``x + w, y + h``."""
+    return HostItem(
+        HOST_IMAGE, x * SCALE_ONE, y * SCALE_ONE, w * SCALE_ONE, h * SCALE_ONE,
+        False, False, y * SCALE_ONE, (y + h) * SCALE_ONE, default_attr(), 0,
+        String("/p/shot.png"),
+    )
+
+
+def test_a_host_item_nothing_covers_shows_whole() raises:
+    var canvas = Canvas(20, 10)
+    canvas.add_host_item(_picture(2, 2, 6, 4))
+    # Painting beside it doesn't touch it.
+    _ = canvas.put_text(Point(0, 0), String("title"), default_attr(), 20)
+    canvas.settle_host_items()
+    assert_equal(len(canvas.host_items), 1)
+    assert_equal(len(canvas.host_items[0].visible), 0)
+
+
+def test_what_is_painted_over_a_host_item_stays_on_top() raises:
+    """A popup painted after a picture covers it: the host draws the
+    picture only where its cells weren't painted over."""
+    var canvas = Canvas(20, 10)
+    canvas.add_host_item(_picture(2, 2, 6, 4))
+    # A popup over its right half, rows 3 and 4.
+    canvas.fill(Rect(5, 3, 12, 5), String(" "), Attr(WHITE, BLUE))
+    canvas.settle_host_items()
+    assert_equal(len(canvas.host_items), 1)
+    ref visible = canvas.host_items[0].visible
+    # The top row whole, the left half of rows 3-4, the bottom row whole.
+    assert_equal(len(visible), 3)
+    assert_true(visible[0] == Rect(2000, 2000, 8000, 3000))
+    assert_true(visible[1] == Rect(2000, 3000, 5000, 5000))
+    assert_true(visible[2] == Rect(2000, 5000, 8000, 6000))
+    var shown = 0
+    for ref part in visible:
+        shown += part.width() // SCALE_ONE * (part.height() // SCALE_ONE)
+    assert_equal(shown, 24 - 6)
+
+
+def test_a_host_item_painted_over_entirely_is_dropped() raises:
+    var canvas = Canvas(20, 10)
+    canvas.add_host_item(_picture(2, 2, 3, 2))
+    canvas.add_host_item(_picture(10, 2, 3, 2))
+    canvas.darken_rect(Rect(1, 1, 6, 5))
+    canvas.set(11, 3, Cell(String("x"), default_attr()))
+    canvas.settle_host_items()
+    assert_equal(len(canvas.host_items), 1)
+    assert_equal(canvas.host_items[0].x, 10000)
+    # Around the one cell: the row above, either side of it, nothing below.
+    assert_equal(len(canvas.host_items[0].visible), 3)
+
+
+def test_a_sub_grids_host_items_are_covered_in_the_frame() raises:
+    """A pane's grid at the screen's cell size is copied in: its items keep
+    their place, what the grid painted over them still hides them, and so
+    does what the frame paints over the pane later."""
+    var parent = Canvas(20, 10)
+    parent.add_host_item(_picture(0, 0, 2, 2))
+    var f = GridFrame.empty(FONT_TERMINAL)
+    var grid = f.begin(parent, Rect(4, 2, 14, 8), default_attr())
+    # Items are placed from the grid's corner (4, 2): cells 5..9 and
+    # 10..12 across, 3..5 down.
+    grid.add_host_item(_picture(1, 1, 4, 2))
+    grid.add_host_item(_picture(6, 1, 2, 2))
+    grid.set(11, 4, Cell(String("x"), default_attr()))
+    f.end(parent, grid^)
+    # A dialog over the first picture's left column.
+    parent.fill(Rect(0, 3, 6, 5), String(" "), Attr(WHITE, BLUE))
+    parent.settle_host_items()
+    assert_equal(len(parent.host_items), 3)
+    assert_equal(len(parent.host_items[0].visible), 0)
+    assert_equal(parent.host_items[1].x, 5000)
+    assert_equal(len(parent.host_items[1].visible), 1)
+    assert_true(parent.host_items[1].visible[0] == Rect(6000, 3000, 9000, 5000))
+    assert_equal(parent.host_items[2].x, 10000)
+    assert_equal(len(parent.host_items[2].visible), 2)
 
 
 def main() raises:

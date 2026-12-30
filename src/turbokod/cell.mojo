@@ -42,6 +42,12 @@ struct Cell(ImplicitlyCopyable, Movable):
     cell, 0 for none (``Canvas.place_sub_grid``). Any write clears it, so
     whatever is painted over a sub-grid later stays on top of it. Not part
     of ``==`` either."""
+    var host: UInt16
+    """1 + the index of the ``Canvas`` host item (``HostItem``) drawn over
+    this cell, 0 for none (``Canvas.add_host_item``). Any write clears it,
+    as ``sub``: the host draws an item only over the cells still carrying
+    its tag (``Canvas.settle_host_items``), so a popup or a dialog painted
+    over it later stays on top. Not part of ``==``."""
 
     def __init__(out self):
         self.glyph = String(" ")
@@ -49,6 +55,7 @@ struct Cell(ImplicitlyCopyable, Movable):
         self.width = 1
         self.font = FONT_UI
         self.sub = 0
+        self.host = 0
 
     def __init__(out self, glyph: String, attr: Attr):
         self.glyph = glyph
@@ -56,6 +63,7 @@ struct Cell(ImplicitlyCopyable, Movable):
         self.width = cell_width(glyph)
         self.font = FONT_UI
         self.sub = 0
+        self.host = 0
 
     def __init__(out self, glyph: String, attr: Attr, width: Int, font: UInt8 = FONT_UI):
         self.glyph = glyph
@@ -63,6 +71,7 @@ struct Cell(ImplicitlyCopyable, Movable):
         self.width = width
         self.font = font
         self.sub = 0
+        self.host = 0
 
     def __eq__(self, other: Cell) -> Bool:
         return self.glyph == other.glyph and self.attr == other.attr and self.width == other.width

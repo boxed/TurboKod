@@ -163,7 +163,6 @@ where ``Canvas.host_draws_images``; draw-only, like the bars."""
 
 
 
-@fieldwise_init
 struct HostItem(Copyable, Movable):
     """A piece of framework chrome the host draws over the frame in its own
     look (``Canvas.host_draws_chrome``), instead of the cells. The cells under
@@ -202,6 +201,51 @@ struct HostItem(Copyable, Movable):
     var label: String
     """Text the host draws on it: a ``HOST_DOCK_TAB``'s panel title;
     empty otherwise."""
+    var visible: List[Rect]
+    """The parts of it nothing was painted over, in the same thousandths as
+    ``x`` / ``y``, when something was (``Canvas.settle_host_items``); empty
+    when all of it shows. An item painted over entirely isn't sent."""
+
+    def __init__(
+        out self, kind: HostKind, x: Int, y: Int, w: Int, h: Int,
+        side_by_side: Bool, active: Bool, knob_a: Int, knob_b: Int,
+        attr: Attr, tag: Int, label: String,
+    ):
+        self.kind = kind
+        self.x = x
+        self.y = y
+        self.w = w
+        self.h = h
+        self.side_by_side = side_by_side
+        self.active = active
+        self.knob_a = knob_a
+        self.knob_b = knob_b
+        self.attr = attr
+        self.tag = tag
+        self.label = label
+        self.visible = List[Rect]()
+
+    def cells(self) -> Rect:
+        """The cells it covers, in its canvas's cells counted from the
+        canvas's corner (``x`` / ``y`` are), a part-covered cell included."""
+        return Rect(
+            _floor_div(self.x, SCALE_ONE), _floor_div(self.y, SCALE_ONE),
+            -_floor_div(-(self.x + self.w), SCALE_ONE),
+            -_floor_div(-(self.y + self.h), SCALE_ONE),
+        )
+
+
+comptime _MAX_HOST_TAG = 65535
+"""The most host items a canvas tags cells for (``Cell.host`` is 16 bits);
+past it an item counts as never painted over."""
+
+
+def _floor_div(a: Int, b: Int) -> Int:
+    """``a / b`` rounded down, for a negative ``a`` too."""
+    var q = a // b
+    if q * b > a:
+        q -= 1
+    return q
 
 
 @fieldwise_init
@@ -294,7 +338,83 @@ struct Canvas(Copyable, Movable):
         self.caret_on = parent.caret_on
 
     def add_host_item(mut self, var item: HostItem):
+        """Have the host draw ``item`` over the cells it covers, painted
+        already: whatever is painted over them from now on is on top of it
+        (``Cell.host``, ``settle_host_items``)."""
+        self._tag_host_cells(item, len(self.host_items))
         self.host_items.append(item^)
+
+    def _tag_host_cells(mut self, item: HostItem, index: Int):
+        """Mark ``item``'s cells as showing host item ``index``."""
+        if index + 1 > _MAX_HOST_TAG:
+            return
+        var tag = UInt16(index + 1)
+        var cells = item.cells()
+        var clip = Rect(
+            self.origin.x + cells.a.x, self.origin.y + cells.a.y,
+            self.origin.x + cells.b.x, self.origin.y + cells.b.y,
+        ).intersect(self.bounds())
+        for y in range(clip.a.y, clip.b.y):
+            for x in range(clip.a.x, clip.b.x):
+                self.cells[self._index(x, y)].host = tag
+
+    def settle_host_items(mut self):
+        """Once the frame is painted: keep of each host item only what
+        nothing was painted over (``HostItem.visible``), and drop the ones
+        painted over entirely. A popup, a dialog or a menu painted over a
+        picture or a scroll bar then hides it, as it would hide cells."""
+        var kept = List[HostItem]()
+        for item_index in range(len(self.host_items)):
+            var item = self.host_items[item_index].copy()
+            if item_index + 1 > _MAX_HOST_TAG:
+                kept.append(item^)
+                continue
+            var tag = UInt16(item_index + 1)
+            var cells = item.cells()
+            var clip = Rect(
+                self.origin.x + cells.a.x, self.origin.y + cells.a.y,
+                self.origin.x + cells.b.x, self.origin.y + cells.b.y,
+            ).intersect(self.bounds())
+            # Runs of its cells a row, a run merged into the one above when
+            # they span the same columns.
+            var runs = List[Rect]()
+            var shown = 0
+            for y in range(clip.a.y, clip.b.y):
+                var x = clip.a.x
+                while x < clip.b.x:
+                    if self.cells[self._index(x, y)].host != tag:
+                        x += 1
+                        continue
+                    var start = x
+                    while x < clip.b.x and self.cells[self._index(x, y)].host == tag:
+                        x += 1
+                    shown += x - start
+                    var merged = False
+                    for ref run in runs:
+                        if run.b.y == y and run.a.x == start and run.b.x == x:
+                            run.b.y = y + 1
+                            merged = True
+                            break
+                    if not merged:
+                        runs.append(Rect(start, y, x, y + 1))
+            if shown == 0:
+                continue
+            if shown < clip.width() * clip.height() or clip != Rect(
+                self.origin.x + cells.a.x, self.origin.y + cells.a.y,
+                self.origin.x + cells.b.x, self.origin.y + cells.b.y,
+            ):
+                var whole = Rect(item.x, item.y, item.x + item.w, item.y + item.h)
+                for ref run in runs:
+                    var part = Rect(
+                        (run.a.x - self.origin.x) * SCALE_ONE,
+                        (run.a.y - self.origin.y) * SCALE_ONE,
+                        (run.b.x - self.origin.x) * SCALE_ONE,
+                        (run.b.y - self.origin.y) * SCALE_ONE,
+                    ).intersect(whole)
+                    if not part.is_empty():
+                        item.visible.append(part)
+            kept.append(item^)
+        self.host_items = kept^
 
     def scale_of(self, slot: UInt8) -> Tuple[Int, Int]:
         """Area ``slot``'s cell size, in thousandths of this canvas's."""
@@ -317,6 +437,10 @@ struct Canvas(Copyable, Movable):
         until something paints over them."""
         var scale = self.scale_of(slot)
         self.misplaced_chrome += grid.misplaced_chrome
+        var unscaled = (scale[0] == SCALE_ONE and scale[1] == SCALE_ONE) \
+            or len(self.sub_grids) >= MAX_SUB_GRIDS
+        # Its items' tags (``Cell.host``) count from here in this canvas.
+        var first_item = len(self.host_items)
         # The grid's host chrome, from its cells into this canvas's.
         for ref host_item in grid.host_items:
             var it = host_item.copy()
@@ -331,8 +455,7 @@ struct Canvas(Copyable, Movable):
                 it.knob_a = rect.a.y * SCALE_ONE + it.knob_a * scale[1] // SCALE_ONE
                 it.knob_b = rect.a.y * SCALE_ONE + it.knob_b * scale[1] // SCALE_ONE
             self.host_items.append(it^)
-        if (scale[0] == SCALE_ONE and scale[1] == SCALE_ONE) \
-                or len(self.sub_grids) >= MAX_SUB_GRIDS:
+        if unscaled:
             var clip = rect.intersect(self.bounds())
             for y in range(clip.a.y, clip.b.y):
                 var grid_y = y - rect.a.y
@@ -342,7 +465,13 @@ struct Canvas(Copyable, Movable):
                     var grid_x = x - rect.a.x
                     if grid_x >= grid.width:
                         break
-                    self.cells[self._index(x, y)] = grid.cells[grid_y * grid.width + grid_x]
+                    ref cell = self.cells[self._index(x, y)]
+                    cell = grid.cells[grid_y * grid.width + grid_x]
+                    # The grid's item tags, renumbered for this canvas: what
+                    # the grid painted over its own items still hides them.
+                    if cell.host != 0:
+                        var index = first_item + Int(cell.host) - 1
+                        cell.host = UInt16(index + 1) if index + 1 <= _MAX_HOST_TAG else 0
             return
         var cells = List[Cell]()
         swap(cells, grid.cells)
@@ -353,7 +482,13 @@ struct Canvas(Copyable, Movable):
         var clip = rect.intersect(self.bounds())
         for y in range(clip.a.y, clip.b.y):
             for x in range(clip.a.x, clip.b.x):
-                self.cells[self._index(x, y)].sub = tag
+                ref cell = self.cells[self._index(x, y)]
+                cell.sub = tag
+                cell.host = 0
+        # At its own cell size, the grid's items cover this canvas's cells.
+        for item_index in range(first_item, len(self.host_items)):
+            var item = self.host_items[item_index].copy()
+            self._tag_host_cells(item, item_index)
 
     def resize(mut self, width: Int, height: Int):
         self.width = width
@@ -388,6 +523,7 @@ struct Canvas(Copyable, Movable):
         if self.in_bounds(x, y):
             cell.font = self.font
             cell.sub = 0
+            cell.host = 0
             self.cells[self._index(x, y)] = cell^
 
     def clear(mut self, attr: Attr = default_attr()):
@@ -545,6 +681,7 @@ struct Canvas(Copyable, Movable):
         ref c = self.cells[self._index(x, y)]
         c.attr = attr
         c.sub = 0
+        c.host = 0
 
     def attr_at(self, x: Int, y: Int) -> Attr:
         """The attribute at ``(x, y)`` (the default attr out of bounds) —
@@ -573,6 +710,7 @@ struct Canvas(Copyable, Movable):
                 ref c = self.cells[self._index(x, y)]
                 c.attr = shadow
                 c.sub = 0
+                c.host = 0
 
     def draw_box(mut self, rect: Rect, attr: Attr, double_line: Bool = False):
         if rect.width() < 2 or rect.height() < 2:

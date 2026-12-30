@@ -11933,6 +11933,10 @@ protocol HostItemView: NSView {
 /// when its item changed. A subclass reads its own fields in ``apply``.
 class HostItemBase: NSView, HostItemView {
     private var last: NSDictionary?
+    /// Where it shows, in its own coordinates, when the core painted
+    /// something over the rest (`visible`: a popup, a dialog); nil when
+    /// all of it does.
+    private var shows: [NSRect]?
 
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -11944,11 +11948,33 @@ class HostItemBase: NSView, HostItemView {
         apply(o)
         let f = hostItemFrame(o)
         if frame != f { frame = f }
+        shows = (o["visible"] as? [[Int]]).map { parts in
+            parts.compactMap { p in
+                guard p.count == 4 else { return nil }
+                return NSRect(x: CGFloat(p[0]) / 1000 * CELL_W - f.minX, y: CGFloat(p[1]) / 1000 * CELL_H - f.minY,
+                              width: CGFloat(p[2]) / 1000 * CELL_W, height: CGFloat(p[3]) / 1000 * CELL_H)
+            }
+        }
         needsDisplay = true
         return true
     }
 
     func apply(_ o: [String: Any]) {}
+
+    /// What the item looks like; drawn only where it shows.
+    func drawItem(_ dirtyRect: NSRect) {}
+
+    /// Clipped to its bounds, which a view's drawing no longer is by default
+    /// since macOS 14 (a picture half scrolled out of a chat spilled over
+    /// the pane's header), and to the parts nothing covers.
+    final override func draw(_ dirtyRect: NSRect) {
+        NSGraphicsContext.saveGraphicsState()
+        let clip = NSBezierPath()
+        for part in shows ?? [bounds] { clip.appendRect(part.intersection(bounds)) }
+        clip.addClip()
+        drawItem(dirtyRect)
+        NSGraphicsContext.restoreGraphicsState()
+    }
 }
 
 /// A picture in a Claude chat drawn in cells (`HOST_IMAGE`): fitted at
@@ -11981,7 +12007,7 @@ final class HostImage: HostItemBase {
         return image
     }
 
-    override func draw(_ dirtyRect: NSRect) {
+    override func drawItem(_ dirtyRect: NSRect) {
         guard let image, image.size.width > 0, image.size.height > 0, height > 0 else { return }
         let scale = min(bounds.width / image.size.width, height / image.size.height, 1)
         let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
@@ -12009,7 +12035,7 @@ final class SplitDivider: HostItemBase {
         active = o["active"] as? Bool ?? false
     }
 
-    override func draw(_ dirtyRect: NSRect) {
+    override func drawItem(_ dirtyRect: NSRect) {
         // What it divides is native (the test results' table and text), so
         // the window's background and a separator, as `NSSplitView` draws.
         NSColor.windowBackgroundColor.setFill()
@@ -12052,7 +12078,7 @@ final class HostScrollBar: HostItemBase {
         ink = lum < 128 ? .white : .black
     }
 
-    override func draw(_ dirtyRect: NSRect) {
+    override func drawItem(_ dirtyRect: NSRect) {
         bg.setFill()
         bounds.fill()
         let thick: CGFloat = 5
@@ -12082,7 +12108,7 @@ final class PlatinumHostScrollBar: HostItemBase {
         knob = hostKnob(o, horizontal: horizontal)
     }
 
-    override func draw(_ dirtyRect: NSRect) {
+    override func drawItem(_ dirtyRect: NSRect) {
         let active = Platinum.active(self)
         guard horizontal else {
             Self.vertical(bounds, box: CELL_H, knob: knob, active: active)
@@ -12178,7 +12204,7 @@ final class PlatinumSplitDivider: HostItemBase {
         active = o["active"] as? Bool ?? false
     }
 
-    override func draw(_ dirtyRect: NSRect) {
+    override func drawItem(_ dirtyRect: NSRect) {
         let r = bounds
         Platinum.fill(r, active ? Platinum.mid : Platinum.face)
         // Edges against the content on either side, then the bevel.
@@ -12229,7 +12255,7 @@ final class DockTab: HostItemBase {
         active = o["active"] as? Bool ?? false
     }
 
-    override func draw(_ dirtyRect: NSRect) {
+    override func drawItem(_ dirtyRect: NSRect) {
         let r = bounds
         if platinum {
             Platinum.fill(r, active ? Platinum.face : Platinum.mid)

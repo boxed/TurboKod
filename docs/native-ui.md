@@ -248,6 +248,19 @@ hairline). They only draw; the blank cells under them keep the mouse. All
 of a surface's items come from one `tk_desktop_host_items(h, surface)` and
 are laid out by `pollHostItems`.
 
+An item sits *in* the frame, not on top of it: whatever the core paints
+over its cells after adding it (a popup, a dialog, a menu in cells, a
+shadow) hides that part of it, as it would hide cells. `add_host_item`
+tags the cells under the item (`Cell.host`); any write clears a cell's
+tag, as for a sub-grid's `Cell.sub`; and `Canvas.settle_host_items`, once
+the frame is painted, keeps of each item the parts still tagged
+(`HostItem.visible`, sent as `visible` only when something covers it) and
+drops one covered entirely. `HostItemBase` draws only there, and never
+outside its bounds, which macOS 14 stopped clipping a view's drawing to.
+So an item must be added *after* the cells under it are written (every
+producer blanks or fills first). The native panes the host lays over a
+pane's body (`HOST_UI`, `HOST_CHAT`, the test results) aren't clipped.
+
 The test results view goes further: its header, list and detail are
 `HOST_TEST_*` regions tagged with their pane, and `TestResultsHost` fills
 them with native views — `MacTestHeader` (progress bar, SF Symbol counts,

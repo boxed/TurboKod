@@ -126,6 +126,7 @@ def _pack_surface(
     """Pack ``canvas``, keep its host items for ``tk_desktop_host_items``
     and the canvas itself for the surface's next frame."""
     var n = pack_canvas(canvas, cols, rows, out_ptr, cap)
+    canvas.settle_host_items()
     swap(_desk(handle)[].host_items[surface], canvas.host_items)
     _desk(handle)[].return_frame_canvas(surface, canvas^)
     return n
@@ -2305,7 +2306,9 @@ def tk_desktop_host_items(
     left edge, ``active`` the panel focused); ``tag`` the instance the host
     asks the core about (a test results view, a ``"ui"`` pane, a dock
     tab's panel), 0 otherwise; the rect in thousandths of
-    a cell; a split's orientation (``side``: halves left / right) and
+    a cell; ``visible``, when something was painted over part of it, the
+    ``[x, y, w, h]`` parts it shows in (same units: draw only there), an
+    item painted over entirely being left out; a split's orientation (``side``: halves left / right) and
     whether it's dragged; a scroll bar's thumb span along it (``ka`` ..
     ``kb``, same units); the colors the core would have used (0xRRGGBB).
     Draw-only: the cells under an item take the mouse. 0 when none."""
@@ -2329,6 +2332,16 @@ def tk_desktop_host_items(
         object.put(String("fg"), json_int(_attr_rgb(desktop, it.attr, True)))
         object.put(String("bg"), json_int(_attr_rgb(desktop, it.attr, False)))
         object.put(String("tag"), json_int(it.tag))
+        if len(it.visible) > 0:
+            var parts = json_array()
+            for ref part in it.visible:
+                var rect = json_array()
+                rect.append(json_int(part.a.x))
+                rect.append(json_int(part.a.y))
+                rect.append(json_int(part.width()))
+                rect.append(json_int(part.height()))
+                parts.append(rect)
+            object.put(String("visible"), parts)
         array.append(object)
     if array.array_len() == 0:
         return 0
