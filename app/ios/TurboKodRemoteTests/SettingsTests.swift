@@ -38,8 +38,10 @@ final class SettingsTests: XCTestCase {
         defer { (settings.theme, settings.codeFont, settings.wrap) = before }
         settings.theme = EditorCore.shared.themeNames.first ?? ""
         settings.codeFont = .vga
-        settings.wrap = .mac
+        settings.wrap = .soft
         try await render("settings")
+        settings.wrap = .smart
+        try await render("settings-smart")
         settings.theme = "One Light"
         settings.codeFont = .menlo
         settings.wrap = .smart

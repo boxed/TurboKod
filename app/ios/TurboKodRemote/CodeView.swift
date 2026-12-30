@@ -447,8 +447,10 @@ final class CodeGridView: UIScrollView {
     var palette = 0
     var path: String?
     var project: String?
-    /// The buffer line whose number was long-pressed, for the menu.
-    private var gutterLine: Int?
+    /// Selecting: the editor's held button (`pressed`).
+    private var press: UILongPressGestureRecognizer!
+    /// The visual row whose line number the context menu is for.
+    private var menuRow: Int?
     var onSwipe: (Int) -> Void = { _ in }
     var onLine: (Int) -> Void = { _ in }
     private var lineReported = -1
@@ -471,9 +473,12 @@ final class CodeGridView: UIScrollView {
         // Selecting is the editor's own mouse handling (`EditorDoc.touch`):
         // a long press is the button held, then dragged; two and three taps
         // are a double and triple click (word, line).
-        let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed(_:)))
+        press = UILongPressGestureRecognizer(target: self, action: #selector(pressed(_:)))
         press.minimumPressDuration = 0.3
         addGestureRecognizer(press)
+        // A line number held: copy where it is, as a context menu, which
+        // opens while the finger is still down.
+        addInteraction(UIContextMenuInteraction(delegate: self))
         let triple = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
         triple.numberOfTapsRequired = 3
         let double = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
@@ -504,7 +509,7 @@ final class CodeGridView: UIScrollView {
         setContentOffset(CGPoint(x: -adjustedContentInset.left, y: clampY(y)), animated: animated)
     }
 
-    private lazy var editMenu = UIEditMenuInteraction(delegate: self)
+    private lazy var editMenu = UIEditMenuInteraction(delegate: nil)
 
     /// Draw in another font, at the size last pinched to in it.
     func setFamily(_ family: CellFamily) {
@@ -522,19 +527,6 @@ final class CodeGridView: UIScrollView {
     @objc private func pressed(_ g: UILongPressGestureRecognizer) {
         guard let doc else { return }
         var point = g.location(in: self)
-        if g.state == .began {
-            gutterLine = nil
-            let c = cellAt(point)
-            // On a line number: a menu to copy where it is, no selecting.
-            if path != nil, c.x < doc.gutter, c.row >= 0, c.row < doc.rows, doc.line(ofRow: c.row) >= 0 {
-                gutterLine = doc.line(ofRow: c.row)
-                editMenu.dismissMenu()
-                becomeFirstResponder()
-                editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point))
-                return
-            }
-        }
-        if gutterLine != nil { return }
         switch g.state {
         case .began:
             editMenu.dismissMenu()
@@ -578,7 +570,6 @@ final class CodeGridView: UIScrollView {
 
     private func showMenu(at point: CGPoint) {
         guard doc?.selection != nil else { return }
-        gutterLine = nil
         becomeFirstResponder()
         editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point))
     }
@@ -694,16 +685,52 @@ final class CodeGridView: UIScrollView {
     }
 }
 
-extension CodeGridView: UIEditMenuInteractionDelegate {
+extension CodeGridView: UIContextMenuInteractionDelegate {
+    /// The visual row whose line number is under `point` (content
+    /// coordinates); nil off the gutter or with no file to name.
+    private func gutterRow(at point: CGPoint) -> Int? {
+        guard let doc, path != nil else { return nil }
+        let c = cellAt(point)
+        guard c.x < doc.gutter, c.row >= 0, c.row < doc.rows, doc.line(ofRow: c.row) >= 0 else { return nil }
+        return c.row
+    }
+
     /// On a line number, copying where it is: relative to the project (what
-    /// a terminal there or a chat takes) or absolute. Elsewhere Copy and
-    /// Select All, from the responder chain.
-    func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
-                             suggestedActions: [UIMenuElement]) -> UIMenu? {
-        guard let line = gutterLine, let path else { return UIMenu(children: suggestedActions) }
-        return UIMenu(children: Self.references(path: path, project: project, line: line).map { text in
-            UIAction(title: "Copy \(text)") { _ in UIPasteboard.general.string = text }
-        })
+    /// a terminal there or a chat takes) or absolute. Elsewhere none, and
+    /// holding selects (`pressed`).
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
+                                configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
+        guard let doc, let path, let row = gutterRow(at: location) else { return nil }
+        menuRow = row
+        let texts = Self.references(path: path, project: project, line: doc.line(ofRow: row))
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
+            UIMenu(children: texts.map { text in
+                UIAction(title: "Copy \(text)", image: UIImage(systemName: "doc.on.doc")) { _ in
+                    UIPasteboard.general.string = text
+                }
+            })
+        }
+    }
+
+    /// The pressed row lifts out, not the whole view.
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
+                                highlightPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? {
+        rowPreview()
+    }
+
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
+                                dismissalPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? {
+        rowPreview()
+    }
+
+    private func rowPreview() -> UITargetedPreview? {
+        guard let row = menuRow, canvas.window != nil else { return nil }
+        let rect = CGRect(x: 0, y: CGFloat(row) * canvas.cell.height - canvas.frame.minY,
+                          width: canvas.bounds.width, height: canvas.cell.height)
+        let parameters = UIPreviewParameters()
+        parameters.visiblePath = UIBezierPath(roundedRect: rect.insetBy(dx: 0, dy: -2), cornerRadius: 4)
+        parameters.backgroundColor = backgroundColor
+        return UITargetedPreview(view: canvas, parameters: parameters)
     }
 
     /// `path:line` (1-based), relative to `project` when it's inside it,
@@ -721,6 +748,8 @@ extension CodeGridView: UIGestureRecognizerDelegate {
     /// Sideways swipes change files only while nothing scrolls sideways:
     /// with long lines unwrapped, a sideways drag is for scrolling.
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        // Held on a line number is the context menu's, not a selection.
+        if g === press, gutterRow(at: g.location(in: self)) != nil { return false }
         if g is UISwipeGestureRecognizer {
             return contentSize.width <= bounds.width - adjustedContentInset.left - adjustedContentInset.right + 1
         }

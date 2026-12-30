@@ -114,7 +114,7 @@ struct SettingsView: View {
                 CodeGrid(doc: Self.sample, view: settings.view(Self.sampleView), line: 0, jumpTo: nil,
                          family: settings.codeFont, palette: EditorCore.shared.paletteVersion,
                          bg: EditorCore.shared.editorBg)
-                    .frame(height: 130)
+                    .frame(height: 175)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                     .background(Color(uiColor: UIColor(rgb: EditorCore.shared.editorBg)))
@@ -132,7 +132,9 @@ struct SettingsView: View {
             } header: {
                 Text("Code")
             } footer: {
-                Text("Pinch the code or a terminal to change its size. The theme colors terminals too.")
+                Text("Soft wraps long lines between words; smart also breaks a call that doesn't fit "
+                     + "one argument a line. Pinch the code or a terminal to change its size. "
+                     + "The theme colors terminals too.")
             }
             Section("Terminal") {
                 Picker("Font", selection: $settings.terminalFont) {
@@ -158,12 +160,14 @@ struct SettingsView: View {
         .toolbar { Button("Done") { dismiss() } }
     }
 
-    /// What the preview shows: a function with a line long enough to wrap.
+    /// What the preview shows: a comment too long for the screen, which
+    /// soft and smart wrap alike fold between words, and a call too long
+    /// for it, which smart wrap breaks one argument a line.
     private static let sampleText = """
         def greet(name, greeting="Hello"):
-            # Say hello, the way the Mac would.
-            message = f"{greeting}, {name}!"  # a comment long enough to show how lines wrap here
-            return message.upper() if len(name) > 3 else message
+            # Say hello the way the Mac would, in a comment long enough to wrap.
+            message = format_greeting(greeting, name, punctuation="!", shout=False)
+            return message
         """
 
     private static let sampleView = ViewSettings(wrapMode: 1, lineNumbers: true, smartWrapCommaThreshold: -1,
