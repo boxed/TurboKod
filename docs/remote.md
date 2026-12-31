@@ -86,6 +86,7 @@ they don't know.
 | `recent_projects` | | `[{root, name, open}]`: what the Project menu lists (`Desktop._project_menu_paths`) |
 | `browse` | `dir` (optional: `$HOME`) | `{dir, parent, entries: [{name, git}]}`: the folders anywhere on the Mac, dotfolders left out, `git` for a checkout |
 | `open_project` | `path` | `{root}`: asks the app to open it, as `tk <path>` does |
+| `close_project` | `path`, `repo` (default false) | `{closing}`: asks the app to close the window on `path`, as its close box does (unsaved edits stay drafts, tmux terminals keep running), or with `repo` every window of the repository whose main checkout is `path`, its tasks' too; the roots asked to close. A `path` no window has is refused. The phone offers it on an open project's row (swipe left or long press: the repository's windows) and on an open task's |
 | `stats` | | `{ready, cpu, cores, load, top: [{pid, cpu, user, name}], disks: [{path, name, total, free}], claude}`: how busy the Mac is ([below](#how-busy-the-mac-is)); `ready` false and the rest absent until the sampler's first sample, `cpu` null until its second |
 | `keychain` | | `{locked, known, login_locked}`: whether the Mac's keys are locked away, as the app sees it: the login keychain (`login_locked`) or the keybag that locks with the screen (`known` false when macOS wouldn't say) |
 | `unlock_keychain` | `password` | the same: unlocks both with the Mac password; `wrong password` when it isn't, another error if the keybag stays locked |
@@ -104,13 +105,16 @@ compress_kwargs, indent_size}`, the settings plus the file's `.editorconfig`
 indent. A file over 8 MB is refused, since the answer is built on the host's
 main thread.
 
-`open_project`, `new_project`, `new_task`, `new_terminal`, `new_chat`, `terminal_seen`, `chat_seen` and `unlock_keychain` are the requests that change anything. A window can only
+`open_project`, `close_project`, `new_project`, `new_task`, `new_terminal`, `new_chat`, `terminal_seen`, `chat_seen` and `unlock_keychain` are the requests that change anything. A window can only
 be made by the host, so the answer just queues the path in the shim
 (`tk_rsock_request_open`); the Swift host takes the queue right after
 `tk_remote_poll` (`tk_remote_take_open`) and opens each path through
 `openDroppedPath`, the `tk <path>` entry: the project's window comes
 forward if it's open, else a new one opens at its remembered frame. The
-client sees it in `projects` once it's there. The host also passes the menu
+client sees it in `projects` once it's there. `close_project` queues roots the same
+way (`tk_rsock_request_close` / `tk_remote_take_close`), and the host closes
+each one's window through `windowShouldClose`, the ones out of sight first,
+as a project tab's close button does. The host also passes the menu
 bar's Desktop to `tk_remote_poll`, after the windows', so the Project menu
 answers with no window open.
 

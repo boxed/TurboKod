@@ -567,6 +567,15 @@ def tk_remote_take_open(buf: Int, cap: Int) abi("C") -> Int:
 
 
 @export
+def tk_remote_take_close(buf: Int, cap: Int) abi("C") -> Int:
+    """The next project root a remote client asked to close
+    (``close_project``) into ``buf``: its length, or -1 when there is none.
+    The host calls it after ``tk_remote_poll`` and closes each one's window
+    as its close box does."""
+    return external_call["tk_rsock_take_close", Int](buf, cap)
+
+
+@export
 def tk_desktop_pty_pending(handle: Int) abi("C") -> Int32:
     """1 while one of the Desktop's pty panes has output its next tick
     would read (``Desktop.pty_output_pending``) — which window a pty wake

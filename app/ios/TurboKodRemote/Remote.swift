@@ -151,6 +151,10 @@ struct Opened: Decodable {
     var root: String
 }
 
+struct Closing: Decodable {
+    var closing: [String]
+}
+
 /// Whether the Mac's keys are locked away (`keychain`), by the login
 /// keychain's lock or with the screen: `known` is false when macOS
 /// wouldn't say.
@@ -415,6 +419,12 @@ final class RemoteClient {
     /// Ask the Mac to open `path` as a project; the path it opens, resolved.
     func openProject(_ path: String) async throws -> String {
         try await request("open_project", ["path": path], as: Opened.self).root
+    }
+    /// Ask the Mac to close the window on `root`, as its close box does, or
+    /// with `repo` every window of the repository whose main checkout is
+    /// `root`; the roots it closes. Unsaved edits stay drafts on the Mac.
+    func closeProject(_ root: String, repo: Bool = false) async throws -> [String] {
+        try await request("close_project", ["path": root, "repo": repo], as: Closing.self).closing
     }
     func keychain() async throws -> KeychainState { try await request("keychain", as: KeychainState.self) }
     func stats() async throws -> MacStats { try await request("stats", as: MacStats.self) }

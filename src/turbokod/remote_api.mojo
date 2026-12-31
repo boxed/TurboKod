@@ -15,8 +15,9 @@ Terminals aren't relayed: tmux is already where they live, so the client
 attaches to the session itself over a second SSH channel. This only says
 which sessions are the project's.
 
-Read-only but for nine things: ``open_project`` asks the host to open a
-project window, as ``tk <path>`` does, ``new_project`` makes a folder and
+Read-only but for ten things: ``open_project`` asks the host to open a
+project window, as ``tk <path>`` does, ``close_project`` to close one (or
+every window of a repository), as its close box does, ``new_project`` makes a folder and
 opens it so, ``new_task`` makes a task, as File ▸ New task… does,
 ``new_terminal`` opens a terminal or Claude pane, as File ▸ New terminal
 pane and File ▸ New Claude pane do, ``unlock_keychain`` unlocks the login
@@ -457,6 +458,35 @@ def _open_project(path_arg: String) raises -> JsonValue:
     return object^
 
 
+def _close_project(desks: List[Int], root: String, repo: Bool) raises -> JsonValue:
+    """Ask the host to close the window that has ``root`` open, as its
+    close box does, or with ``repo`` every window of the repository whose
+    main checkout is ``root``, its tasks' too. Unsaved edits are kept as
+    drafts, as on any close. The host does it after this answer
+    (``tk_rsock_request_close``); the answer is the roots asked to close."""
+    var roots = List[String]()
+    for ref desk in desks:
+        ref desktop = _desk(desk)[]
+        if not desktop.project:
+            continue
+        var project = desktop.project.value()
+        if project == root or (repo and desktop.task_group() == root):
+            roots.append(project)
+    if len(roots) == 0:
+        raise Error("project not open: " + root)
+    var closing = json_array()
+    for ref project in roots:
+        var rc = external_call["tk_rsock_request_close", Int32](
+            project.unsafe_ptr(), len(project.as_bytes()),
+        )
+        if rc != 0:
+            raise Error("can't close: " + project)
+        closing.append_owned(json_str(project))
+    var object = json_object()
+    object.put_owned(String("closing"), closing^)
+    return object^
+
+
 def _new_task(desks: List[Int], req: JsonValue) raises -> JsonValue:
     """Make a task in the repository whose main checkout is ``group``, as
     the New Task dialog does (``Desktop.start_task``), in a Desktop of that
@@ -805,6 +835,12 @@ def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
         return _browse(json_get_string(req, String("dir"), String("")))
     if op == String("open_project"):
         return _open_project(json_get_string(req, String("path"), String("")))
+    if op == String("close_project"):
+        return _close_project(
+            desks,
+            json_get_string(req, String("path"), String("")),
+            json_get_bool(req, String("repo"), False),
+        )
     if op == String("new_project"):
         return _new_project(
             json_get_string(req, String("dir"), String("")),

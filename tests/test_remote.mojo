@@ -321,6 +321,57 @@ def test_open_project_queues_it_for_the_host() raises:
     assert_false(json_get_bool(bad, String("ok"), True))
 
 
+def _take_closes() -> List[String]:
+    var out = List[String]()
+    var buffer = List[UInt8](length=4096, fill=UInt8(0))
+    while True:
+        var n = Int(external_call["tk_rsock_take_close", Int](buffer.unsafe_ptr(), 4096))
+        if n < 0:
+            break
+        out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=n))))
+    return out^
+
+
+def test_close_project_queues_its_windows_for_the_host() raises:
+    """``close_project`` queues the window on a root for the host to close;
+    with ``repo``, every window of the repository, its tasks' too. Another
+    repository's window, and a root no window has, aren't queued."""
+    var root = _project(String("_remote_close"))
+    var task = join_path(parent_path(root), String("app.tasks/fix"))
+    _ = _run_git(root, string_list(String("worktree"), String("add"), String("-q"), String("-b"), String("fix"), task))
+    var other = _project(String("_remote_close_other"))
+    var main = _heap_desktop()
+    _desk(main)[].open_project(root)
+    var tasked = _heap_desktop()
+    _desk(tasked)[].open_project(task)
+    var elsewhere = _heap_desktop()
+    _desk(elsewhere)[].open_project(other)
+    var desks = List[Int]()
+    desks.append(main)
+    desks.append(tasked)
+    desks.append(elsewhere)
+    var one = _result(desks, String("{\"id\": 1, \"op\": \"close_project\", \"path\": ") + _q(task) + String("}"))
+    assert_equal(one.object_get(String("closing")).value().array_len(), 1)
+    var closes = _take_closes()
+    assert_equal(len(closes), 1)
+    assert_equal(closes[0], task)
+    _ = _result(desks, String("{\"id\": 2, \"op\": \"close_project\", \"path\": ") + _q(root) + String(", \"repo\": true}"))
+    closes = _take_closes()
+    assert_equal(len(closes), 2)
+    assert_equal(closes[0], root)
+    assert_equal(closes[1], task)
+    # Without ``repo`` the main checkout's root is only its own window.
+    _ = _result(desks, String("{\"id\": 3, \"op\": \"close_project\", \"path\": ") + _q(root) + String("}"))
+    closes = _take_closes()
+    assert_equal(len(closes), 1)
+    var missing = _ask(desks, String("{\"id\": 4, \"op\": \"close_project\", \"path\": \"/nope\", \"repo\": true}"))
+    assert_true("not open" in json_get_string(missing, String("error")))
+    assert_equal(len(_take_closes()), 0)
+    _free_desktop(main)
+    _free_desktop(tasked)
+    _free_desktop(elsewhere)
+
+
 def test_new_project_makes_a_repository_and_queues_it() raises:
     """``new_project`` makes the folder, a git repository by default (so
     it opens as itself, not as a checkout it's inside), and queues it for

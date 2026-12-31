@@ -3056,6 +3056,21 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             if n < 0 { break }
             openDroppedPath(String(decoding: buf[0..<Int(n)], as: UTF8.self))
         }
+        // Projects a client asked to close, as their close boxes close them:
+        // the ones out of sight first, so the one on screen hands its frame
+        // to a window that's staying (as `closeProjectTab` does).
+        var closing: [CellView] = []
+        while true {
+            let n = buf.withUnsafeMutableBufferPointer { tk_remote_take_close($0.baseAddress, 4096) }
+            if n < 0 { break }
+            if let view = viewForTask(String(decoding: buf[0..<Int(n)], as: UTF8.self)),
+               !closing.contains(where: { $0 === view }) {
+                closing.append(view)
+            }
+        }
+        for view in closing.filter({ isHiddenTask($0) }) + closing.filter({ !isHiddenTask($0) }) {
+            if let window = view.window { _ = windowShouldClose(window) }
+        }
     }
 
     /// A pty has output (main queue, from the wake callback), or the last

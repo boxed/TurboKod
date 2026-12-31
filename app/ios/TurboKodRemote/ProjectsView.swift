@@ -94,6 +94,22 @@ private struct TaskRow: View {
     }
 }
 
+extension View {
+    /// Close an open project's window(s) on the Mac from its row: a swipe
+    /// to the left, or a long press. Not a full swipe, which a scroll can
+    /// set off; closing loses nothing (unsaved edits stay drafts, tmux
+    /// terminals keep running), but it's a window on the Mac.
+    func closeProjectActions(_ label: String, _ close: @escaping () -> Void) -> some View {
+        self
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(action: close) { Label(label, systemImage: "xmark") }.tint(.red)
+            }
+            .contextMenu {
+                Button(action: close) { Label(label, systemImage: "xmark") }
+            }
+    }
+}
+
 /// `~/x` for a path in a home folder on the Mac.
 func abbreviatedPath(_ path: String) -> String {
     let parts = path.split(separator: "/", omittingEmptySubsequences: false)
@@ -162,10 +178,15 @@ struct ProjectsView: View {
                         WorkBadges(dirty: false, unpushed: 0, unseen: open.map(\.unseen).reduce(0, +))
                     }
                     // Only the main checkout open: straight to it.
-                    if open.count == 1, open[0].root == open[0].group {
-                        NavigationLink(value: open[0]) { row }
-                    } else {
-                        NavigationLink(value: entry.repo) { row }
+                    Group {
+                        if open.count == 1, open[0].root == open[0].group {
+                            NavigationLink(value: open[0]) { row }
+                        } else {
+                            NavigationLink(value: entry.repo) { row }
+                        }
+                    }
+                    .closeProjectActions(open.count == 1 ? "Close" : "Close \(open.count) Windows") {
+                        close(entry.repo)
                     }
                 }
             }
@@ -239,6 +260,21 @@ struct ProjectsView: View {
                 let root = try await remote.openProject(path)
                 opening = root
                 await waitForOpen(root)
+            } catch {
+                if connection.link == .up { self.error = error.localizedDescription }
+            }
+        }
+    }
+
+    /// Close every window of `repo` on the Mac (its tasks' too), as their
+    /// close boxes do: the row goes at once, and the next load agrees.
+    private func close(_ repo: RepoInfo) {
+        guard let remote = connection.remote else { return }
+        Task {
+            do {
+                _ = try await remote.closeProject(repo.group, repo: true)
+                projects.removeAll { $0.group == repo.group }
+                await load()
             } catch {
                 if connection.link == .up { self.error = error.localizedDescription }
             }
@@ -383,6 +419,7 @@ struct RepoView: View {
             ForEach(tasks) { t in
                 if t.live {
                     NavigationLink(value: t.project(group: repo.group)) { TaskRow(task: t, current: false) }
+                        .closeProjectActions("Close") { close(t) }
                 } else {
                     TaskRow(task: t, current: false)
                 }
@@ -401,6 +438,19 @@ struct RepoView: View {
         .onChange(of: newTask) { tapped?.waiting = nil }
         .refreshable { await load() }
         .task { await poll(every: 3) { await load() } }
+    }
+
+    /// Close the task's window on the Mac, as its close box does.
+    private func close(_ task: TaskInfo) {
+        guard let remote = connection.remote else { return }
+        Task {
+            do {
+                _ = try await remote.closeProject(task.path)
+                await load()
+            } catch {
+                if connection.link == .up { self.error = error.localizedDescription }
+            }
+        }
     }
 
     private func load() async {

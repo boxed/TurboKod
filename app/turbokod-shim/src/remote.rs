@@ -248,18 +248,37 @@ pub unsafe extern "C" fn tk_rsock_reply(conn: u64, buf: *const u8, len: isize) -
 /// `tk_remote_poll` and opens them as it opens a `tk <path>`.
 static OPENS: LazyLock<Mutex<VecDeque<Vec<u8>>>> = LazyLock::new(|| Mutex::new(VecDeque::new()));
 
+/// Project roots a client asked the app to close (`close_project`), taken
+/// by the host the same way and closed as a window's close box closes it.
+static CLOSES: LazyLock<Mutex<VecDeque<Vec<u8>>>> = LazyLock::new(|| Mutex::new(VecDeque::new()));
+
+unsafe fn push_path(queue: &Mutex<VecDeque<Vec<u8>>>, buf: *const u8, len: isize) -> c_int {
+    if buf.is_null() || len <= 0 {
+        return -1;
+    }
+    let path = std::slice::from_raw_parts(buf, len as usize).to_vec();
+    queue.lock().unwrap().push_back(path);
+    0
+}
+
+unsafe fn take_path(queue: &Mutex<VecDeque<Vec<u8>>>, buf: *mut u8, cap: isize) -> isize {
+    let mut q = queue.lock().unwrap();
+    let Some(path) = q.front() else { return -1 };
+    if path.len() as isize > cap {
+        return -1;
+    }
+    let path = q.pop_front().unwrap();
+    std::ptr::copy_nonoverlapping(path.as_ptr(), buf, path.len());
+    path.len() as isize
+}
+
 /// Queue `len` bytes at `buf`, a path, for the host to open.
 ///
 /// # Safety
 /// `buf` must point to `len` readable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn tk_rsock_request_open(buf: *const u8, len: isize) -> c_int {
-    if buf.is_null() || len <= 0 {
-        return -1;
-    }
-    let path = std::slice::from_raw_parts(buf, len as usize).to_vec();
-    OPENS.lock().unwrap().push_back(path);
-    0
+    push_path(&OPENS, buf, len)
 }
 
 /// The next queued path into `buf`: its length, or -1 when none is queued
@@ -269,12 +288,23 @@ pub unsafe extern "C" fn tk_rsock_request_open(buf: *const u8, len: isize) -> c_
 /// `buf` must point to `cap` writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn tk_rsock_take_open(buf: *mut u8, cap: isize) -> isize {
-    let mut q = OPENS.lock().unwrap();
-    let Some(path) = q.front() else { return -1 };
-    if path.len() as isize > cap {
-        return -1;
-    }
-    let path = q.pop_front().unwrap();
-    std::ptr::copy_nonoverlapping(path.as_ptr(), buf, path.len());
-    path.len() as isize
+    take_path(&OPENS, buf, cap)
+}
+
+/// Queue `len` bytes at `buf`, a project root, for the host to close.
+///
+/// # Safety
+/// `buf` must point to `len` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn tk_rsock_request_close(buf: *const u8, len: isize) -> c_int {
+    push_path(&CLOSES, buf, len)
+}
+
+/// The next queued root to close into `buf`, as `tk_rsock_take_open`.
+///
+/// # Safety
+/// `buf` must point to `cap` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn tk_rsock_take_close(buf: *mut u8, cap: isize) -> isize {
+    take_path(&CLOSES, buf, cap)
 }

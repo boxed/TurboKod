@@ -60,6 +60,7 @@ int32_t tk_remote_listen(void (*callback)(void));
 int64_t tk_remote_poll(int64_t handles, int64_t n);
 void    tk_remote_close(void);
 int64_t tk_remote_take_open(uint8_t *buf, int64_t cap);
+int64_t tk_remote_take_close(uint8_t *buf, int64_t cap);
 int32_t tk_desktop_pty_pending(int64_t h);
 // 1 while the Desktop has frame-sliced work under way that the user is
 // waiting on (a big file's syntax coloring below the first screen, the
